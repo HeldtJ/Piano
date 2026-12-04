@@ -88,6 +88,7 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
     <input id="busca-q" class="campo" type="search" placeholder="Buscar em tudo" aria-label="Buscar" autocomplete="off">
     <div id="busca-res" hidden></div>
   </div>
+  <button id="btn-instalar" class="ib" type="button" aria-label="Instalar aplicativo" title="Instalar aplicativo" hidden><svg class="ic" aria-hidden="true"><use href="#i-baixar"/></svg></button>
   <button id="btn-progresso" class="ib" type="button" aria-label="Progresso e backup"><svg class="ic" aria-hidden="true"><use href="#i-progresso"/></svg></button>
   <button id="btn-tema" class="ib" type="button" aria-label="Alternar entre tema claro e escuro"><svg class="ic ic-lua" aria-hidden="true"><use href="#i-lua"/></svg><svg class="ic ic-sol" aria-hidden="true"><use href="#i-sol"/></svg></button>
 </header>
