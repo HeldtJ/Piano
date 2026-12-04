@@ -1,0 +1,32 @@
+{
+  "id": "./",
+  "name": "PianoPractice — Guia de Partituras e Teclado",
+  "short_name": "PianoPractice",
+  "description": "Plataforma interativa offline de estudo de partituras para piano: claves de Sol e Fá, armaduras de clave, flashcards, treino prático e entrada Web MIDI USB.",
+  "lang": "pt-BR",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f6f2",
+  "theme_color": "#f7f6f2",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
