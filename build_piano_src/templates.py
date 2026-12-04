@@ -14,13 +14,33 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
 <meta name="color-scheme" content="light dark">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="PianoPractice">
 <meta name="description" content="Guia interativo offline para estudo de partituras de piano: leitura nas claves de Sol e Fá, Dó central (C4), transposição de oitavas, armaduras de clave, acordes, treino prático e Web MIDI.">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png">
-<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
 <title>{{TITULO}}</title>
+<script>
+/* Captura beforeinstallprompt o mais cedo possível (antes do parse completo da página). */
+(function () {
+  window.__pwaCaptureReady = true;
+  window.__pwaInstallPrompt = null;
+  window.__pwaInstalled = false;
+  window.addEventListener('beforeinstallprompt', function (ev) {
+    ev.preventDefault();
+    window.__pwaInstallPrompt = ev;
+    window.__pwaInstalled = false;
+    if (typeof window.__onPwaInstallChange === 'function') window.__onPwaInstallChange(false);
+  });
+  window.addEventListener('appinstalled', function () {
+    window.__pwaInstallPrompt = null;
+    window.__pwaInstalled = true;
+    if (typeof window.__onPwaInstallChange === 'function') window.__onPwaInstallChange(true);
+  });
+})();
+</script>
 <script>
 /* Aplica o tema antes de desenhar a página, para não piscar. */
 (function () {
@@ -108,9 +128,12 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
 'use strict';
 {{JS}}
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-  window.addEventListener('load', function () {
-    navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(function () {});
-  });
+  navigator.serviceWorker.register('./sw.js', {
+    scope: './',
+    updateViaCache: 'none'
+  }).then(function (reg) {
+    if (reg && typeof reg.update === 'function') reg.update().catch(function () {});
+  }).catch(function () {});
 }
 })();
 </script>

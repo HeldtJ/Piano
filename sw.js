@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_VERSION = 'v3';
+const CACHE_VERSION = 'v4';
 const CORE_CACHE = 'pianopractice-core-' + CACHE_VERSION;
 
 const CORE_ASSETS = [
@@ -15,62 +15,122 @@ const CORE_ASSETS = [
   './favicon.ico'
 ];
 
+function resolveScopedUrl(rel) {
+  return new URL(rel, self.registration.scope).href;
+}
+
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CORE_CACHE)
-      .then((cache) => cache.addAll(CORE_ASSETS))
-      .then(() => self.skipWaiting())
-  );
+  event.waitUntil((async () => {
+    const cache = await caches.open(CORE_CACHE);
+    await Promise.all(
+      CORE_ASSETS.map(async (rel) => {
+        const fullUrl = resolveScopedUrl(rel);
+        const res = await fetch(new Request(fullUrl, { cache: 'no-store' }));
+        if (!res.ok) {
+          throw new Error('Falha ao armazenar recurso inicial: ' + fullUrl + ' (' + res.status + ')');
+        }
+        await cache.put(fullUrl, res);
+      })
+    );
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(
-        keys
-          .filter((key) => key.startsWith('pianopractice-') && key !== CORE_CACHE)
-          .map((key) => caches.delete(key))
-      ))
-      .then(() => self.clients.claim())
-  );
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(
+      keys
+        .filter((key) => key.startsWith('pianopractice-') && key !== CORE_CACHE)
+        .map((key) => caches.delete(key))
+    );
+    await self.clients.claim();
+  })());
 });
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
+async function handleNetworkFirst(request, cacheKey, fallbackUrl, mirrorUrl) {
+  const cache = await caches.open(CORE_CACHE);
+  const prevRes = await cache.match(cacheKey);
+  try {
+    const netRes = await fetch(new Request(request, { cache: 'no-store' }));
+    if (netRes && netRes.ok) {
+      try {
+        await cache.put(cacheKey, netRes.clone());
+        if (mirrorUrl && mirrorUrl !== cacheKey) {
+          await cache.put(mirrorUrl, netRes.clone());
+        }
+      } catch (_) {}
+      return netRes;
+    }
+    if (prevRes) return prevRes;
+    if (fallbackUrl) {
+      const fb = await cache.match(fallbackUrl);
+      if (fb) return fb;
+    }
+    return netRes;
+  } catch (err) {
+    if (prevRes) return prevRes;
+    if (fallbackUrl) {
+      const fb = await cache.match(fallbackUrl);
+      if (fb) return fb;
+    }
+    return new Response('', { status: 503, statusText: 'Offline' });
+  }
+}
+
+async function handleCoreAsset(request, cacheKey) {
+  const cache = await caches.open(CORE_CACHE);
+  const cachedRes = await cache.match(cacheKey);
+  if (cachedRes) return cachedRes;
+  try {
+    const netRes = await fetch(new Request(request, { cache: 'no-store' }));
+    if (netRes && netRes.ok) {
+      try {
+        await cache.put(cacheKey, netRes.clone());
+      } catch (_) {}
+    }
+    return netRes;
+  } catch (err) {
+    return new Response('', { status: 503, statusText: 'Offline' });
+  }
+}
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
 
-  const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
+  const reqUrl = new URL(req.url);
+  if (reqUrl.origin !== self.location.origin) return;
 
-  // Navigation requests (index.html): network-first with offline cache fallback
-  if (req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('/index.html')) {
-    event.respondWith(
-      fetch(req)
-        .then((res) => {
-          if (res && res.ok) {
-            const copy = res.clone();
-            caches.open(CORE_CACHE).then((cache) => cache.put('./index.html', copy)).catch(() => {});
-          }
-          return res;
-        })
-        .catch(() => caches.match('./index.html').then((cached) => cached || caches.match('./')))
-    );
+  const scopeUrl = new URL(self.registration.scope);
+  if (!reqUrl.pathname.startsWith(scopeUrl.pathname)) return;
+
+  const relPath = reqUrl.pathname.slice(scopeUrl.pathname.length);
+  const cacheKey = reqUrl.origin + reqUrl.pathname;
+
+  if (
+    req.mode === 'navigate' ||
+    relPath === '' ||
+    relPath === 'index.html' ||
+    relPath === 'manifest.webmanifest'
+  ) {
+    const fallbackUrl =
+      relPath === 'manifest.webmanifest' ? null
+        : relPath === 'index.html' ? resolveScopedUrl('./')
+        : resolveScopedUrl('./index.html');
+    const mirrorUrl =
+      relPath === '' ? resolveScopedUrl('./index.html')
+        : relPath === 'index.html' ? resolveScopedUrl('./')
+        : null;
+    event.respondWith(handleNetworkFirst(req, cacheKey, fallbackUrl, mirrorUrl));
     return;
   }
 
-  // Static assets (manifest, icons): cache-first with background refresh
-  event.respondWith(
-    caches.match(req).then((cached) => {
-      const networkFetch = fetch(req)
-        .then((res) => {
-          if (res && res.ok) {
-            const copy = res.clone();
-            caches.open(CORE_CACHE).then((cache) => cache.put(req, copy)).catch(() => {});
-          }
-          return res;
-        })
-        .catch(() => cached);
-      return cached || networkFetch;
-    })
-  );
+  event.respondWith(handleCoreAsset(req, cacheKey));
 });

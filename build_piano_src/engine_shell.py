@@ -1163,14 +1163,13 @@ function vInicio(m) {
   if (TEM.cards) {
     botoes.appendChild(h('a', { class: 'btn fantasma grande', href: '#/cards' }, 'Revisar Flashcards'));
   }
-  if (podeMostrarInstalacao()) {
-    botoes.appendChild(h('button', {
-      id: 'btn-instalar-home',
-      class: 'btn fantasma grande',
-      type: 'button',
-      onclick: acionarInstalacao
-    }, ic('baixar'), promptInstalacao ? 'Instalar aplicativo' : 'Instalar no dispositivo'));
-  }
+  botoes.appendChild(h('button', {
+    id: 'btn-instalar-home',
+    class: 'btn primario grande',
+    type: 'button',
+    hidden: !podeInstalarDireto(),
+    onclick: acionarInstalacao
+  }, ic('baixar'), 'Instalar aplicativo'));
 
   pagina.appendChild(h('section', { class: 'hero' },
     META.disciplina ? h('p', { class: 'sobre', text: META.disciplina }) : null,
@@ -1474,68 +1473,94 @@ function abrirProgresso() {
 }
 
 /* ---------- Instalação PWA ---------- */
-var promptInstalacao = null;
-var appJaInstalado = false;
-try {
-  appJaInstalado = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-} catch (e) { appJaInstalado = false; }
-
-function podeMostrarInstalacao() {
-  if (appJaInstalado) return false;
+function emModoStandalone() {
   try {
-    return location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+    return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   } catch (e) { return false; }
 }
 
+var promptInstalacao = window.__pwaInstallPrompt || null;
+var appJaInstalado = Boolean(window.__pwaInstalled) || emModoStandalone();
+var instalacaoEmAndamento = false;
+
+function podeInstalarDireto() {
+  return !appJaInstalado && !instalacaoEmAndamento && Boolean(promptInstalacao);
+}
+
 function atualizarBotoesInstalacao() {
-  var mostrar = podeMostrarInstalacao();
+  var mostrar = podeInstalarDireto();
   var bTopo = $('#btn-instalar');
-  if (bTopo) bTopo.hidden = !mostrar;
+  if (bTopo) {
+    bTopo.hidden = !mostrar;
+    if (mostrar) bTopo.disabled = false;
+  }
   var bHome = $('#btn-instalar-home');
   if (bHome) {
     bHome.hidden = !mostrar;
-    if (mostrar) {
-      bHome.textContent = '';
-      bHome.appendChild(ic('baixar'));
-      bHome.appendChild(document.createTextNode(promptInstalacao ? 'Instalar aplicativo' : 'Instalar no dispositivo'));
-    }
+    if (mostrar) bHome.disabled = false;
   }
 }
 
-function abrirAjudaInstalacao() {
-  abrirDialogo(h('div', { class: 'dlg' },
-    h('h2', { text: 'Instalar PianoPractice no dispositivo' }),
-    h('p', { text: 'Você pode instalar esta plataforma como aplicativo independente para estudar offline e usar o piano via cabo USB-MIDI no Chrome.' }),
-    h('ul', { class: 'lista' },
-      h('li', null, h('strong', { text: 'Android (Chrome): ' }), 'toque no menu ⋮ no canto superior direito e escolha "Instalar aplicativo" (ou "Adicionar à tela inicial").'),
-      h('li', null, h('strong', { text: 'iPhone / iPad (Safari): ' }), 'toque no botão Compartilhar e escolha "Adicionar à Tela de Início".'),
-      h('li', null, h('strong', { text: 'Computador (Chrome / Edge): ' }), 'clique no ícone de instalação na barra de endereços ou abra o menu ⋮ → Instalar aplicativo.')),
-    h('p', { class: 'nota', text: 'Dica para Casio AP-470 no Android: use o Chrome com o cabo USB-B + adaptador OTG conectado na porta traseira USB TO HOST do piano.' }),
-    h('div', { class: 'linha-botoes' },
-      promptInstalacao ? h('button', { class: 'btn primario', type: 'button', onclick: function () { fecharDialogo(); acionarInstalacao(); } }, ic('baixar'), 'Instalar agora') : null,
-      h('button', { class: 'btn fantasma', type: 'button', onclick: fecharDialogo }, 'Fechar'))));
+function sincronizarPromptInstalacao(foiInstalado) {
+  if (foiInstalado) {
+    appJaInstalado = true;
+    promptInstalacao = null;
+    atualizarBotoesInstalacao();
+    aviso('PianoPractice instalado no dispositivo.');
+    return;
+  }
+  if (emModoStandalone()) {
+    appJaInstalado = true;
+    promptInstalacao = null;
+    atualizarBotoesInstalacao();
+    return;
+  }
+  if (window.__pwaInstallPrompt) {
+    appJaInstalado = false;
+    window.__pwaInstalled = false;
+    promptInstalacao = window.__pwaInstallPrompt;
+  } else {
+    promptInstalacao = null;
+    if (window.__pwaInstalled) appJaInstalado = true;
+  }
+  atualizarBotoesInstalacao();
 }
 
 function acionarInstalacao() {
-  if (promptInstalacao) {
-    var ev = promptInstalacao;
-    promptInstalacao = null;
-    try {
-      ev.prompt();
-      Promise.resolve(ev.userChoice).then(function (choice) {
-        if (choice && choice.outcome === 'accepted') {
-          appJaInstalado = true;
-          aviso('Instalação do PianoPractice iniciada.');
-        }
-        atualizarBotoesInstalacao();
-      }).catch(function () { atualizarBotoesInstalacao(); });
-    } catch (e) {
-      atualizarBotoesInstalacao();
-      abrirAjudaInstalacao();
+  var ev = promptInstalacao || window.__pwaInstallPrompt;
+  if (!ev || instalacaoEmAndamento) return;
+  instalacaoEmAndamento = true;
+  promptInstalacao = null;
+  if (window.__pwaInstallPrompt === ev) window.__pwaInstallPrompt = null;
+
+  var bTopo = $('#btn-instalar');
+  var bHome = $('#btn-instalar-home');
+  if (bTopo) bTopo.disabled = true;
+  if (bHome) bHome.disabled = true;
+
+  var finalizar = function (choice) {
+    instalacaoEmAndamento = false;
+    if (choice && choice.outcome === 'accepted') {
+      if (!window.__pwaInstallPrompt) {
+        appJaInstalado = true;
+        window.__pwaInstalled = true;
+      }
+      aviso('Instalação do PianoPractice iniciada.');
     }
-    return;
+    var curTopo = $('#btn-instalar');
+    var curHome = $('#btn-instalar-home');
+    if (curTopo) curTopo.disabled = false;
+    if (curHome) curHome.disabled = false;
+    atualizarBotoesInstalacao();
+  };
+
+  try {
+    Promise.resolve(ev.prompt())
+      .then(function () { return ev.userChoice; })
+      .then(finalizar, function () { finalizar(null); });
+  } catch (e) {
+    finalizar(null);
   }
-  abrirAjudaInstalacao();
 }
 
 /* ---------- Roteador ---------- */
@@ -1634,18 +1659,21 @@ function iniciar() {
   $('#btn-tema').addEventListener('click', alternarTema);
   $('#btn-progresso').addEventListener('click', abrirProgresso);
   if ($('#btn-instalar')) $('#btn-instalar').addEventListener('click', acionarInstalacao);
-  window.addEventListener('beforeinstallprompt', function (e) {
-    e.preventDefault();
-    promptInstalacao = e;
-    atualizarBotoesInstalacao();
-  });
-  window.addEventListener('appinstalled', function () {
-    promptInstalacao = null;
-    appJaInstalado = true;
-    atualizarBotoesInstalacao();
-    aviso('PianoPractice instalado no dispositivo.');
-  });
-  atualizarBotoesInstalacao();
+  window.__onPwaInstallChange = sincronizarPromptInstalacao;
+  if (!window.__pwaCaptureReady) {
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      window.__pwaInstallPrompt = e;
+      window.__pwaInstalled = false;
+      sincronizarPromptInstalacao(false);
+    });
+    window.addEventListener('appinstalled', function () {
+      window.__pwaInstallPrompt = null;
+      window.__pwaInstalled = true;
+      sincronizarPromptInstalacao(true);
+    });
+  }
+  sincronizarPromptInstalacao(false);
   $('#btn-busca').addEventListener('click', function () {
     var t = $('.topo'); t.classList.toggle('com-busca');
     if (t.classList.contains('com-busca')) $('#busca-q').focus();
