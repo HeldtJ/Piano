@@ -703,11 +703,12 @@ def test_6_practical_training_and_c4_fix(browser, runner: TestRunner):
         key_affects=True,
         include_acc=False,
     )
-    svg_txt_true = page.locator("#principal svg").first.text_content() or ""
+    # A pauta usa glifos vetoriais (Bravura) marcados com data-glyph, não mais texto Unicode.
+    sharps_true = page.locator('#principal svg').first.locator('[data-glyph="sharp"]').count()
     runner.check(
         "G Major with keySigAffectsNotes=true draws sharp key sig on prompt staff",
-        "♯" in svg_txt_true,
-        repr(svg_txt_true),
+        sharps_true >= 1,
+        f"sharp glyphs={sharps_true}",
     )
     runner.check(
         "G Major with keySigAffectsNotes=true maps F line to F# (MIDI 54/66/78)",
@@ -724,11 +725,11 @@ def test_6_practical_training_and_c4_fix(browser, runner: TestRunner):
         key_affects=False,
         include_acc=False,
     )
-    svg_txt_false = page.locator("#principal svg").first.text_content() or ""
+    sharps_false = page.locator('#principal svg').first.locator('[data-glyph="sharp"]').count()
     runner.check(
         "G Major with keySigAffectsNotes=false draws NO contradictory sharp key sig on prompt staff",
-        "♯" not in svg_txt_false,
-        repr(svg_txt_false),
+        sharps_false == 0,
+        f"sharp glyphs={sharps_false}",
     )
     runner.check(
         "G Major with keySigAffectsNotes=false keeps natural F (MIDI 53/65/77)",
@@ -825,20 +826,22 @@ def test_6_practical_training_and_c4_fix(browser, runner: TestRunner):
     page.wait_for_timeout(100)
     treble_targets = page.evaluate("""() => {
         const svg = document.querySelector('#principal svg');
-        const lines = Array.from(svg.querySelectorAll('line')).filter(l => l.getAttribute('x1') === '28' && l.getAttribute('x2') === '378');
+        const lines = Array.from(svg.querySelectorAll('line[data-staff-line]'));
         return lines.map(l => {
             const r = l.getBoundingClientRect();
-            return { y1: Number(l.getAttribute('y1')), x: r.left + r.width * 0.55, y: r.top };
+            return { idx: Number(l.getAttribute('data-staff-line')), y1: Number(l.getAttribute('y1')), x: r.left + r.width * 0.55, y: r.top + r.height / 2 };
         });
     }""")
     runner.check("Escrita treble staff has 5 horizontal lines", len(treble_targets) == 5, str(treble_targets))
-    for y_svg, expected_step, note_lbl in ((120, 2, "E4"), (88, 6, "B4"), (56, 10, "F5")):
-        pt = next(t for t in treble_targets if t["y1"] == y_svg)
+    # Linhas da pauta de Sol, de cima para baixo: idx 0=F5, 2=B4, 4=E4.
+    for line_idx, expected_step, note_lbl in ((4, 2, "E4"), (2, 6, "B4"), (0, 10, "F5")):
+        y_svg = line_idx
+        pt = next(t for t in treble_targets if t["idx"] == line_idx)
         page.mouse.click(pt["x"], pt["y"])
         page.wait_for_timeout(100)
         got_step = get_train_state(page).get("placedStep")
         runner.check(
-            f"Escrita: clicking directly on treble {note_lbl} <line y={y_svg}> sets placedStep={expected_step}",
+            f"Escrita: clicking directly on treble {note_lbl} <line #{y_svg}> sets placedStep={expected_step}",
             got_step == expected_step,
             f"got placedStep={got_step}",
         )
