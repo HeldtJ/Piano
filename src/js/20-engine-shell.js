@@ -554,6 +554,12 @@ function tabela(b) {
 }
 
 function figura(b) {
+  if (b.pauta && window.PianoModules && typeof window.PianoModules.renderStaffFigure === 'function') {
+    var fig = window.PianoModules.renderStaffFigure(b.pauta);
+    return h('figure', { class: 'figura' },
+      h('div', { class: 'svg-caixa svg-caixa-pauta', role: 'group', 'aria-label': b.titulo ? limpo(b.titulo) : 'Figura' }, fig),
+      (b.titulo || b.legenda) ? h('figcaption', null, b.titulo ? h('strong', { text: b.titulo + (b.legenda ? '. ' : '') }) : null, b.legenda ? fmt(b.legenda) : null) : null);
+  }
   var svg = svgSeguro(b.svg || '');
   if (!svg) return null;
   if (b.titulo) svg.setAttribute('aria-label', limpo(b.titulo));
