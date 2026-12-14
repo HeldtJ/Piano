@@ -1,10 +1,4 @@
-"""CSS Styles for Guia de Partituras e Teclado para Piano.
-Adota integralmente os tokens, tipografia, espacamentos, componentes e breakpoints
-de engine.css (plataforma-estudos-medicina), adicionando estilos adaptativos ao tema
-claro/escuro para partituras SVG, teclado rolavel/arrastavel, treino pratico, MIDI e ferramentas.
-"""
 
-CSS_STYLES = r'''
 /* ============================================================
    engine.css — visual único da plataforma de estudo
    Mobile primeiro. Tema claro/escuro por [data-theme]. Acento por [data-acento].
@@ -857,4 +851,3 @@ a.pp-linha:hover .pp-rot { color: var(--ac); }
   .key-white { width: 34px; height: 112px; }
   .key-black { width: 22px; height: 66px; }
 }
-'''

@@ -1,9 +1,4 @@
-"""Interactive Piano Modules, Theme-Adaptive SVG Renderers, Practical Training Engine & Web MIDI
-Exports `JS_PIANO_MODULES` which registers `window.PianoModules`:
-  { renderTool, renderTraining, renderFlashcardStaffSvg, initMidi, handleMidiMessage, getMidiStatus, getState }
-"""
 
-JS_PIANO_MODULES = r'''
 (function () {
   'use strict';
 
@@ -4286,4 +4281,3 @@ JS_PIANO_MODULES = r'''
     cleanup
   };
 })();
-'''

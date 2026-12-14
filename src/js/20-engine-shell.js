@@ -1,10 +1,4 @@
-"""JavaScript Engine Shell (Modalidade Completa) para o Guia de Partituras e Teclado.
-Replica fielmente os modulos 00-base, 10-conteudo, 15-progresso, 20-cards e 40-shell
-da skill de referencia, substituindo Questoes/Simulado pelo Modulo de Treino Pratico,
-integrando flashcards visuais de pauta, caderno de erros combinado e rotas das 4 ferramentas.
-"""
 
-JS_ENGINE_SHELL = r'''
 /* ==========================================================================
    ENGINE SHELL — MODALIDADE COMPLETA (BASE, CONTEUDO, PROGRESSO, CARDS, SHELL)
    ========================================================================== */
@@ -1722,4 +1716,3 @@ if (document.readyState === 'loading') {
 } else {
   setTimeout(iniciar, 0);
 }
-'''
