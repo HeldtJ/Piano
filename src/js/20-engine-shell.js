@@ -29,6 +29,7 @@ CARD_CATEGORIAS.forEach(function (x) { CAT_ROTULO[x[0]] = x[1]; });
 var FERRAMENTAS = [
   {
     id: 'partitura',
+    curto: 'Partitura e teclado',
     rotulo: 'Partitura & Teclado',
     icone: 'musica',
     topico: 'leitura-claves',
@@ -36,6 +37,7 @@ var FERRAMENTAS = [
   },
   {
     id: 'transposicao',
+    curto: 'Transposição',
     rotulo: 'Laboratório de Transposição',
     icone: 'oitava',
     topico: 'oitavas-transposicao',
@@ -43,6 +45,7 @@ var FERRAMENTAS = [
   },
   {
     id: 'tonalidades',
+    curto: 'Círculo de quintas',
     rotulo: 'Círculo de Quintas & 24 Tonalidades',
     icone: 'circulo-quintas',
     topico: 'tonalidades-armaduras',
@@ -50,6 +53,7 @@ var FERRAMENTAS = [
   },
   {
     id: 'acordes',
+    curto: 'Acordes',
     rotulo: 'Dicionário de Acordes',
     icone: 'acorde',
     topico: 'acordes-harmonia',
@@ -1025,26 +1029,6 @@ function vErros(m) {
       h('h1', { text: 'Caderno de Erros' }),
       h('p', { class: 'resumo', text: 'Reúne os flashcards marcados como errados e as notas ou armaduras com maior taxa de erro no treino prático.' })));
 
-    var msgImport = h('p', { class: 'erro-form', role: 'alert', hidden: true });
-    var arqImport = h('input', {
-      type: 'file',
-      accept: 'application/json,.json',
-      hidden: true,
-      onchange: function () {
-        if (arqImport.files[0]) {
-          msgImport.hidden = false;
-          importarProgresso(arqImport.files[0], msgImport);
-        }
-      }
-    });
-
-    pagina.appendChild(h('div', { class: 'backup-bar' },
-      h('span', { class: 'backup-bar-tit', text: 'Persistência e backup local (' + KEY + '):' }),
-      h('button', { class: 'btn pequeno fantasma', type: 'button', onclick: exportarProgresso }, ic('baixar'), 'Exportar JSON'),
-      h('button', { class: 'btn pequeno fantasma', type: 'button', onclick: function () { arqImport.click(); } }, ic('subir'), 'Importar JSON'),
-      h('button', { class: 'btn pequeno perigo', type: 'button', onclick: limparTodosDados }, ic('lixeira'), 'Limpar Dados'),
-      arqImport,
-      msgImport));
 
     if (!cs.length && !trErros.length) {
       pagina.appendChild(h('div', { class: 'vazio-caixa' },
@@ -1141,47 +1125,58 @@ function cartaoTopico(t) {
         h('span', { class: 'tc-pct', text: p + '%' }))));
 }
 
+function saudacao() {
+  var hr = new Date().getHours();
+  return hr < 5 ? 'Boa noite' : hr < 12 ? 'Bom dia' : hr < 18 ? 'Boa tarde' : 'Boa noite';
+}
+
+function atalhoInicio(href, icone, titulo, valor, detalhe, destaque) {
+  return h('a', { class: 'atalho' + (destaque ? ' atalho-destaque' : ''), href: href },
+    h('span', { class: 'atalho-ic' }, ic(icone)),
+    h('span', { class: 'atalho-corpo' },
+      h('span', { class: 'atalho-tit', text: titulo }),
+      detalhe ? h('span', { class: 'atalho-det', text: detalhe }) : null),
+    valor !== null && valor !== undefined ? h('span', { class: 'atalho-valor', text: valor }) : null);
+}
+
 function vInicio(m) {
   var pagina = h('div', { class: 'pagina inicio' });
-  var ce = contarErros();
-  var botoes = h('div', { class: 'linha-botoes' });
-  botoes.appendChild(h('a', { class: 'btn primario grande', href: '#/treino' }, ic('checar'), 'Treino Rápido'));
-  if (ce > 0) {
-    botoes.appendChild(h('a', { class: 'btn fantasma grande', href: '#/treino?focus=errors&clef=grand' }, 'Reforçar Erros (' + ce + ')'));
-  }
-  botoes.appendChild(h('a', { class: 'btn fantasma grande', href: '#/x-partitura' }, ic('musica'), 'Partitura & Teclado'));
-  botoes.appendChild(h('a', { class: 'btn fantasma grande', href: '#/x-acordes' }, ic('acorde'), 'Acordes'));
-  botoes.appendChild(h('button', {
-    id: 'btn-instalar-home',
-    class: 'btn primario grande',
-    type: 'button',
-    hidden: !podeInstalarDireto(),
-    onclick: acionarInstalacao
-  }, ic('baixar'), 'Instalar aplicativo'));
+  var ce = contarErros(), dv = contarDevidos(), tr = estatTreino();
+  var ult = TOPO[S.cfg.ultimoTopico] || TOP[0];
 
+  pagina.appendChild(h('header', { class: 'inicio-cabeca' },
+    h('p', { class: 'inicio-saud', text: saudacao() }),
+    h('h1', { text: 'O que vamos praticar hoje?' })));
+
+  // Cartão principal: começar o treino ou continuar o estudo
+  var heroAcoes = h('div', { class: 'linha-botoes' },
+    h('a', { class: 'btn primario grande', href: '#/treino' }, ic('checar'), 'Começar treino'),
+    ult ? h('a', { class: 'btn fantasma grande', href: hrefTopico(ult) }, ic('livro'), 'Continuar estudo') : null,
+    h('button', {
+      id: 'btn-instalar-home',
+      class: 'btn fantasma grande',
+      type: 'button',
+      hidden: !podeInstalarDireto(),
+      onclick: acionarInstalacao
+    }, ic('baixar'), 'Instalar app'));
   pagina.appendChild(h('section', { class: 'hero hero-app' },
-    h('p', { class: 'sobre', text: 'PIANOPRACTICE · PRÁTICA DIÁRIA' }),
-    h('h1', { text: META.titulo || 'Guia de Partituras e Teclado para Piano' }),
-    h('p', { class: 'resumo', text: 'Leitura nas claves de Sol e Fá, armaduras, acordes e treino direto no teclado ou piano USB-MIDI.' }),
-    botoes));
+    h('div', { class: 'hero-txt' },
+      h('p', { class: 'sobre', text: 'Treino rápido' }),
+      h('h2', { class: 'hero-tit', text: 'Leia a nota e toque no teclado' }),
+      h('p', { class: 'resumo', text: ult ? 'Último tópico: ' + (ult.curto || limpo(ult.titulo)) + ' · ' + progressoTopico(ult) + '% estudado.' : 'Pauta, teclado na tela ou piano MIDI pelo cabo USB.' }),
+      heroAcoes),
+    h('div', { class: 'hero-arte', 'aria-hidden': 'true' }, ic('logo'))));
+
+  // Atalhos com números (substituem os cartões de estatística)
+  var atalhos = h('div', { class: 'atalhos' });
+  if (TEM.cards) atalhos.appendChild(atalhoInicio('#/cards', 'cartas', 'Flashcards', String(dv), dv ? 'para revisar hoje' : 'em dia', dv > 0));
+  if (TEM.treino) atalhos.appendChild(atalhoInicio('#/treino', 'alvo', 'Precisão no treino', tr.respondidas > 0 ? tr.pct + '%' : '—', tr.respondidas > 0 ? plural(tr.respondidas, 'nota avaliada', 'notas avaliadas') : 'pronto para começar'));
+  if (TEM.erros) atalhos.appendChild(atalhoInicio(ce ? '#/treino?focus=errors&clef=grand' : '#/erros', 'caderno', 'Caderno de erros', String(ce), ce ? 'toque para reforçar' : 'nada pendente', ce > 0));
+  pagina.appendChild(atalhos);
 
   pagina.appendChild(painelGeral());
 
-  var dv = contarDevidos();
-  var tr = estatTreino();
-  var tiles = [
-    ['#/treino', 'Precisão no treino', tr.respondidas > 0 ? tr.pct + '%' : '—', tr.respondidas > 0 ? plural(tr.respondidas, 'nota avaliada', 'notas avaliadas') : 'pronto para começar'],
-    ['#/cards', 'Flashcards para hoje', String(dv), 'de ' + CARDS.length + ' no total'],
-    ['#/erros', 'Caderno de erros', String(ce), ce ? 'itens para reforçar' : 'nada pendente']
-  ];
-  pagina.appendChild(h('div', { class: 'estatisticas' }, tiles.map(function (x) {
-    return h('a', { class: 'estat', href: x[0] },
-      h('span', { class: 'estat-r', text: x[1] }),
-      h('span', { class: 'estat-n', text: x[2] }),
-      h('span', { class: 'estat-s', text: x[3] }));
-  })));
-
-  pagina.appendChild(h('h2', { class: 'titulo-secao', text: 'Ferramentas Musicais Interativas' }));
+  pagina.appendChild(h('h2', { class: 'titulo-secao', text: 'Ferramentas' }));
   pagina.appendChild(h('div', { class: 'grade-ferramentas' }, FERRAMENTAS.map(function (f) {
     return h('a', { class: 'ferramenta-cartao', href: '#/x-' + f.id },
       h('span', { class: 'fc-ic' }, ic(f.icone)),
@@ -1191,7 +1186,7 @@ function vInicio(m) {
   })));
 
   if (TOP.length) {
-    pagina.appendChild(h('h2', { class: 'titulo-secao', text: 'Tópicos de Estudo' }));
+    pagina.appendChild(h('h2', { class: 'titulo-secao', text: 'Tópicos de estudo' }));
     pagina.appendChild(h('div', { class: 'grade-topicos' }, TOP.map(cartaoTopico)));
   }
 
@@ -1201,7 +1196,7 @@ function vInicio(m) {
 
 /* ---------- Navegação Lateral e Inferior ---------- */
 function itemNav(href, icone, rotulo, ativo, badge) {
-  return h('a', { class: 'nav-item' + (ativo ? ' ativo' : ''), href: href, 'aria-current': ativo ? 'page' : null },
+  return h('a', { class: 'nav-item' + (ativo ? ' ativo' : ''), href: href, title: rotulo, 'aria-current': ativo ? 'page' : null },
     ic(icone), h('span', { class: 'nav-rot', text: rotulo }), badge ? h('span', { class: 'nav-badge', text: badge }) : null);
 }
 
@@ -1219,7 +1214,7 @@ function montarNav() {
 
   var fx = h('div', { class: 'nav-grupo' }, h('p', { class: 'nav-titulo', text: 'Ferramentas' }));
   FERRAMENTAS.forEach(function (f) {
-    fx.appendChild(itemNav('#/x-' + f.id, f.icone, f.rotulo, v === 'x-' + f.id));
+    fx.appendChild(itemNav('#/x-' + f.id, f.icone, f.curto || f.rotulo, v === 'x-' + f.id));
   });
   EXTRAS.forEach(function (ex) {
     if (!FERRAMENTA_POR_ID[ex.id]) {
@@ -1232,14 +1227,26 @@ function montarNav() {
     var gt = h('div', { class: 'nav-grupo' }, h('p', { class: 'nav-titulo', text: 'Estudo Teórico' }));
     TOP.forEach(function (t) {
       var p = progressoTopico(t), ativo = tid === t.id;
-      gt.appendChild(h('a', { class: 'nav-top ' + corTopico(t) + (ativo ? ' ativo' : ''), href: hrefTopico(t), 'aria-current': ativo ? 'page' : null },
+      gt.appendChild(h('a', { class: 'nav-top ' + corTopico(t) + (ativo ? ' ativo' : ''), href: hrefTopico(t), title: limpo(t.titulo), 'aria-current': ativo ? 'page' : null },
         h('span', { class: 'nav-num', text: t.numero || (t._i + 1) }),
-        h('span', { class: 'nav-rot', text: limpo(t.titulo) }),
+        h('span', { class: 'nav-rot', text: t.curto || limpo(t.titulo) }),
         h('span', { class: 'nav-pct', text: p + '%', 'aria-label': p + ' por cento concluído' })));
     });
     if (TEM.glossario) gt.appendChild(itemNav('#/glossario', 'lista', 'Glossário', v === 'glossario'));
     L.appendChild(gt);
   }
+
+  var compacta = !!S.cfg.navCompacta;
+  L.appendChild(h('button', {
+    class: 'nav-recolher', type: 'button',
+    'aria-label': compacta ? 'Expandir menu lateral' : 'Recolher menu lateral',
+    title: compacta ? 'Expandir menu' : 'Recolher menu',
+    onclick: function () {
+      S.cfg.navCompacta = !S.cfg.navCompacta; salvar();
+      document.body.classList.toggle('nav-compacta', !!S.cfg.navCompacta);
+      montarNav();
+    }
+  }, ic('recolher'), h('span', { class: 'nav-rot', text: compacta ? 'Expandir' : 'Recolher menu' })));
 
   montarInferior();
 }
@@ -1254,7 +1261,7 @@ function montarInferior() {
   }
   it.push(bi('#/', 'casa', 'Início', v === 'inicio'));
   it.push(bi('#/treino', 'checar', 'Treino', v === 'treino'));
-  it.push(bi('#/x-partitura', 'musica', 'Pauta', v === 'x-partitura'));
+  it.push(bi('#/x-partitura', 'musica', 'Partitura', v === 'x-partitura'));
   if (TEM.cards) it.push(bi('#/cards', 'cartas', 'Cartas', v === 'cards', contarDevidos() || null));
   it.push(bi('#/x-acordes', 'acorde', 'Acordes', v === 'x-acordes'));
   B.textContent = '';
@@ -1357,19 +1364,36 @@ function executarBusca() {
 }
 
 /* ---------- Tema Claro / Escuro ---------- */
+function sistemaEscuro() {
+  try { return matchMedia('(prefers-color-scheme: dark)').matches; } catch (e) { return false; }
+}
+function temaEfetivo() { return S.tema || (sistemaEscuro() ? 'dark' : 'light'); }
 function aplicarTema(t) {
   document.documentElement.setAttribute('data-theme', t);
   var mt = document.querySelector('meta[name="theme-color"]');
   if (mt) mt.setAttribute('content', t === 'dark' ? '#0f1218' : '#f7f6f2');
 }
-function alternarTema() {
-  var novo = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-  S.tema = novo; salvar(); aplicarTema(novo);
+/* pref: 'light' | 'dark' | null (segue o sistema) */
+function definirTema(pref) {
+  S.tema = (pref === 'light' || pref === 'dark') ? pref : null;
+  salvar(); aplicarTema(temaEfetivo());
+}
+function alternarTema() { definirTema(temaEfetivo() === 'dark' ? 'light' : 'dark'); }
+
+function acentoAtual() {
+  if (S.cfg && ACENTOS.indexOf(S.cfg.acento) >= 0) return S.cfg.acento;
+  return ACENTOS.indexOf(META.cor) >= 0 ? META.cor : 'azul';
+}
+function aplicarAcento() { document.documentElement.setAttribute('data-acento', acentoAtual()); }
+function definirAcento(c) {
+  if (ACENTOS.indexOf(c) < 0) return;
+  S.cfg.acento = c; salvar(); aplicarAcento();
 }
 
 /* ---------- Progresso, Backup e Limpeza ---------- */
 function abrirDialogo(conteudo) {
   var d = $('#dialogo'); d.textContent = '';
+  d.className = '';
   d.appendChild(conteudo);
   if (d.showModal) { if (!d.open) d.showModal(); } else d.setAttribute('open', '');
 }
@@ -1400,7 +1424,7 @@ function importarProgresso(arquivo, msg) {
       if (!o || typeof o !== 'object' || !o.estado || typeof o.estado !== 'object') throw new Error('formato');
       if (o.plataforma && o.plataforma !== KEY) { msg.textContent = 'Este arquivo pertence a outra plataforma e não foi importado.'; return; }
       S = limparEstado(o.estado); salvar();
-      if (S.tema) aplicarTema(S.tema);
+      aplicarTema(temaEfetivo()); aplicarAcento();
       SESS = {}; fecharDialogo(); rota(); aviso('Progresso importado com sucesso.');
     } catch (e) {
       msg.textContent = 'Não foi possível ler esse arquivo. Use um backup JSON exportado por esta plataforma.';
@@ -1418,13 +1442,14 @@ function limparTodosDados() {
       S = estadoVazio();
       try { localStorage.removeItem(KEY); } catch (e) { SEM_ARMAZENAMENTO = true; }
       SESS = {};
+      aplicarTema(temaEfetivo()); aplicarAcento();
       rota();
       aviso('Dados limpos.');
     }
   );
 }
 
-function abrirProgresso() {
+function montarPainelDados() {
   var ec = estatConteudo();
   var cc = estatCards();
   var tr = estatTreino();
@@ -1435,8 +1460,7 @@ function abrirProgresso() {
   ];
   var msg = h('p', { class: 'erro-form', role: 'alert' });
   var arq = h('input', { type: 'file', accept: 'application/json,.json', hidden: true, onchange: function () { if (arq.files[0]) importarProgresso(arq.files[0], msg); } });
-  abrirDialogo(h('div', { class: 'dlg' },
-    h('h2', { text: 'Progresso e backup' }),
+  return h('div', { class: 'painel-dados' },
     h('ul', { class: 'lista' }, linhas.map(function (l) { return h('li', { text: l }); })),
     h('p', { class: 'nota' }, SEM_ARMAZENAMENTO
       ? 'Este navegador bloqueou o armazenamento local. Exporte o backup em JSON para não perder seu histórico.'
@@ -1445,9 +1469,18 @@ function abrirProgresso() {
       h('button', { class: 'btn', type: 'button', onclick: exportarProgresso }, ic('baixar'), 'Exportar JSON'),
       h('button', { class: 'btn fantasma', type: 'button', onclick: function () { arq.click(); } }, ic('subir'), 'Importar JSON'),
       h('button', { class: 'btn perigo', type: 'button', onclick: limparTodosDados }, ic('lixeira'), 'Limpar Dados')),
-    arq, msg,
+    arq, msg);
+}
+
+function abrirConfiguracoes(secao) {
+  if (window.PianoModules && typeof window.PianoModules.openSettingsDialog === 'function') {
+    window.PianoModules.openSettingsDialog(secao);
+    return;
+  }
+  abrirDialogo(h('div', { class: 'dlg' }, h('h2', { text: 'Progresso e backup' }), montarPainelDados(),
     h('div', { class: 'linha-botoes' }, h('button', { class: 'btn fantasma', type: 'button', onclick: fecharDialogo }, 'Fechar'))));
 }
+function abrirProgresso() { abrirConfiguracoes('dados'); }
 
 /* ---------- Instalação PWA ---------- */
 function emModoStandalone() {
@@ -1613,7 +1646,10 @@ function rota() {
     : ferr ? ferr.rotulo
       : extra ? (extra.rotulo || extra.id)
         : TITULOS[ROTA.v];
-  document.title = t + ' · ' + (META.titulo || 'Guia de Partituras');
+  document.title = t + ' · PianoPractice';
+  var tCurto = ROTA.v === 'topico' && TOPO[ROTA.p[1]] ? (TOPO[ROTA.p[1]].curto || t) : ferr ? (ferr.curto || t) : t;
+  var ms = $('#marca-s'); if (ms) ms.textContent = ROTA.v === 'inicio' ? 'Prática diária' : limpo(tCurto);
+  document.body.setAttribute('data-rota', ROTA.v);
   window.scrollTo(0, 0);
   main.focus({ preventScroll: true });
   anunciar(t);
@@ -1625,22 +1661,14 @@ function iniciar() {
   if (_iniciado) return;
   _iniciado = true;
   carregar();
-  document.documentElement.setAttribute('data-acento', ACENTOS.indexOf(META.cor) >= 0 ? META.cor : 'azul');
-  if (S.tema) aplicarTema(S.tema);
-  $('#marca-t').textContent = META.titulo || 'Guia de Partituras';
-  $('#marca-s').textContent = META.subtitulo || '';
+  aplicarAcento();
+  aplicarTema(temaEfetivo());
+  $('#marca-t').textContent = META.marca || 'PianoPractice';
+  document.body.classList.toggle('nav-compacta', !!S.cfg.navCompacta);
 
   $('#btn-menu').addEventListener('click', function () { $('#lateral').classList.contains('aberta') ? fecharGaveta() : abrirGaveta(); });
   $('#veu').addEventListener('click', fecharGaveta);
-  $('#btn-tema').addEventListener('click', alternarTema);
-  $('#btn-progresso').addEventListener('click', abrirProgresso);
-  if ($('#btn-config')) {
-    $('#btn-config').addEventListener('click', function () {
-      if (window.PianoModules && typeof window.PianoModules.openSettingsDialog === 'function') {
-        window.PianoModules.openSettingsDialog();
-      }
-    });
-  }
+  $('#btn-config').addEventListener('click', function () { abrirConfiguracoes(); });
   if ($('#btn-instalar')) $('#btn-instalar').addEventListener('click', acionarInstalacao);
   window.__onPwaInstallChange = sincronizarPromptInstalacao;
   if (!window.__pwaCaptureReady) {
@@ -1709,7 +1737,18 @@ window.plural = plural;
 window.hoje = hoje;
 window.exportarProgresso = exportarProgresso;
 window.limparTodosDados = limparTodosDados;
-window.PianoShell = { iniciar: iniciar, rota: rota, ir: ir };
+window.PianoShell = {
+  iniciar: iniciar, rota: rota, ir: ir,
+  temaPreferido: function () { return S.tema; },
+  definirTema: definirTema,
+  ACENTOS: ACENTOS.slice(),
+  acentoAtual: acentoAtual,
+  definirAcento: definirAcento,
+  montarPainelDados: montarPainelDados,
+  podeInstalar: function () { return podeInstalarDireto(); },
+  instalar: acionarInstalacao,
+  fecharDialogo: fecharDialogo
+};
 
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', iniciar);
