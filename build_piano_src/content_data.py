@@ -83,7 +83,7 @@ APP_DATA = {
                                 ["1ª linha (inferior)", "`E4`", "Mi 4", "Duas teclas brancas acima de C4"],
                                 ["1º espaço", "`F4`", "Fá 4", "Logo abaixo da espiral de G4"],
                                 ["2ª linha (âncora)", "`G4`", "Sol 4", "Centro da espiral da clave de Sol"],
-                                ["2º espaço", "`A4`", "Lá 4", "Referência de afinação em 440 hertz"],
+                                ["2º espaço", "`A4`", "Lá 4", "Nota usada como referência de afinação"],
                                 ["3ª linha (central)", "`B4`", "Si 4", "Uma tecla branca abaixo de C5"],
                                 ["3º espaço", "`C5`", "Dó 5", "Uma oitava acima do Dó central"],
                                 ["4ª linha", "`D5`", "Ré 5", "Logo acima de C5"],
@@ -486,7 +486,7 @@ APP_DATA = {
         },
         {
             "termo": "Dó central (C4)",
-            "definicao": "Nota de referência central do piano, correspondente à tecla 40 de 88, frequência aproximada de 261,63 hertz e número 60 na interface digital de instrumentos musicais (MIDI). Escreve-se na linha suplementar central entre as duas claves."
+            "definicao": "Nota de referência central do piano, correspondente à tecla 40 de 88 e ao número 60 na interface digital de instrumentos musicais (MIDI). Escreve-se na linha suplementar central entre as duas claves."
         },
         {
             "termo": "Enarmonia",
@@ -668,7 +668,7 @@ APP_DATA = {
             "topico": "leitura-claves",
             "categoria": "claves-referencias",
             "frente": "Qual é a notação inglesa, o número da tecla (de 1 a 88) e o número MIDI do Dó central?",
-            "verso": "**C4** · **Tecla 40 de 88** · **Número MIDI 60**\n\nFrequência aproximada de 261,63 hertz.",
+            "verso": "**C4** · **Tecla 40 de 88** · **Número MIDI 60**",
             "dica": "Não confunda `C4` (MIDI 60) com `C3` (MIDI 48, uma oitava abaixo)."
         },
         {

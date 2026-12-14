@@ -461,11 +461,11 @@
 
     if (showT) {
       html += staffLinesMarkup(xStart, xEnd, tTop, sp);
-      html += glyphPath('gClef', clefX, stepToY(4, middleCY, sp), sp, 'var(--tx)', 'fill-opacity="0.88"');
+      html += glyphPath('gClef', clefX, stepToY(4, middleCY, sp), sp, 'var(--tx)', 'fill-opacity="0.78"');
     }
     if (showB) {
       html += staffLinesMarkup(xStart, xEnd, bTop, sp);
-      html += glyphPath('fClef', clefX, stepToY(-4, middleCY, sp), sp, 'var(--tx)', 'fill-opacity="0.88"');
+      html += glyphPath('fClef', clefX, stepToY(-4, middleCY, sp), sp, 'var(--tx)', 'fill-opacity="0.78"');
     }
 
     const yTop = showT ? tTop : bTop;
@@ -608,6 +608,16 @@
     return { width, height, middleCY, spacing: sp, html, minStep: win.lo, maxStep: win.hi };
   }
 
+  /**
+   * Evita que pautas compactas sejam ampliadas demais em telas largas (o que engrossa
+   * linhas, claves e notas): no máximo 110% do tamanho desenhado.
+   */
+  function capStaffScale(svg, width) {
+    if (!svg || !width) return;
+    svg.style.maxWidth = Math.round(width * 1.1) + 'px';
+    svg.style.marginInline = 'auto';
+  }
+
   function renderFlashcardStaffSvg(staffNote) {
     const svgNS = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(svgNS, 'svg');
@@ -641,6 +651,8 @@
     });
 
     svg.setAttribute('viewBox', `0 0 ${built.width} ${built.height}`);
+
+    capStaffScale(svg, built.width);
     svg.setAttribute('class', 'fc-staff-svg');
     svg.setAttribute('role', 'img');
     svg.setAttribute('aria-label', 'Partitura exibindo nota musical na clave para identificação');
@@ -764,9 +776,6 @@
   function getKeyOverlayHtml(key, format) {
     if (format === 'solfege') {
       return `${key.sharpSolfege}<span class="key-label-octave">${key.octave}</span>`;
-    }
-    if (format === 'freq') {
-      return `${Math.round(key.freq)}<span class="key-label-octave">Hz</span>`;
     }
     if (format === 'complete') {
       return `${key.sharpName}${key.octave}<span class="key-label-octave">${key.sharpSolfege}</span>`;
@@ -976,8 +985,7 @@
   const LABEL_FORMATS = [
     { id: 'anglo', label: 'Cifra (C4, F#3)' },
     { id: 'solfege', label: 'Solfejo (Dó 4)' },
-    { id: 'complete', label: 'Completo (C4 / Dó 4)' },
-    { id: 'freq', label: 'Frequência (Hz)' }
+    { id: 'complete', label: 'Completo (C4 / Dó 4)' }
   ];
   const TRAINING_CLEFS = [
     { id: 'treble', label: 'Clave de Sol' },
@@ -1854,7 +1862,7 @@
       </div>
       <div class="banner-col banner-sounding">
         <span class="banner-label">Tecla Real a Tocar no Piano</span>
-        <div class="banner-note-title" data-role="sounding-title">C4 (Dó 4 • 261.63 Hz)</div>
+        <div class="banner-note-title" data-role="sounding-title">C4 (Dó 4)</div>
         <div class="banner-sub" data-role="sounding-sub">Tecla 40 de 88 • Dó central (MIDI 60)</div>
       </div>
     `;
@@ -2128,7 +2136,7 @@
       if (soundingKey) {
         const keyIndex = soundingMidi - 20;
         banner.querySelector('[data-role="sounding-title"]').textContent =
-          `${soundingKey.fullNameSharp} (${soundingKey.fullSolfegeSharp} • ${soundingKey.freq.toFixed(1)} Hz)`;
+          `${soundingKey.fullNameSharp} (${soundingKey.fullSolfegeSharp})`;
         banner.querySelector('[data-role="sounding-sub"]').textContent =
           `Tecla ${keyIndex} de 88${soundingMidi === 60 ? ' • Dó central (MIDI 60)' : ''}`;
       }
@@ -2503,7 +2511,7 @@
         row.className = 'chord-voice-row';
         row.innerHTML = `
           <span><span class="voice-degree-badge voice-degree-${n.degreeLabel[0] || 'T'}">${n.degreeLabel}</span> <strong>${n.degreeName}</strong></span>
-          <span><strong>${n.fullName}</strong> (${n.solfege}) · ${n.freq.toFixed(1)} Hz · Tecla ${n.midi - 20}</span>
+          <span><strong>${n.fullName}</strong> (${n.solfege}) · Tecla ${n.midi - 20}</span>
         `;
         voicesEl.appendChild(row);
       });
@@ -2636,6 +2644,7 @@
       clef: 'grand', accType: keyObj.accType, accCount: keyObj.accCount, interactive: false, spacing: 15
     });
     svg.setAttribute('viewBox', `0 0 ${built.width} ${built.height.toFixed(1)}`);
+    capStaffScale(svg, built.width);
     svg.innerHTML = built.html;
   }
 
@@ -3389,6 +3398,7 @@
         : null
     });
     svg.setAttribute('viewBox', `0 0 ${built.width} ${built.height.toFixed(1)}`);
+    capStaffScale(svg, built.width);
     svg.innerHTML = built.html;
   }
 
@@ -3849,6 +3859,8 @@
         });
 
         svg.setAttribute('viewBox', `0 0 ${built.width} ${built.height.toFixed(1)}`);
+
+        capStaffScale(svg, built.width);
         svg.innerHTML = built.html;
 
         if (!t.isAdvancing) {
@@ -3926,6 +3938,7 @@
         const svg = card.querySelector('[data-role="arm-staff-svg"]');
         const built = buildCompactStaffMarkup({ clef: t.clef, accType: k.accType, accCount: k.accCount, interactive: false });
         svg.setAttribute('viewBox', `0 0 ${built.width} ${built.height}`);
+        capStaffScale(svg, built.width);
         svg.innerHTML = built.html;
 
         const choicesBox = card.querySelector('[data-role="arm-choices"]');
@@ -3961,6 +3974,7 @@
           const svg = card.querySelector('[data-role="builder-staff-svg"]');
           const built = buildCompactStaffMarkup({ clef: t.clef, accType: t.builderType, accCount: t.builderCount, interactive: false });
           svg.setAttribute('viewBox', `0 0 ${built.width} ${built.height}`);
+          capStaffScale(svg, built.width);
           svg.innerHTML = built.html;
         };
 
