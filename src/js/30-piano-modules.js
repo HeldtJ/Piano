@@ -461,11 +461,11 @@
 
     if (showT) {
       html += staffLinesMarkup(xStart, xEnd, tTop, sp);
-      html += glyphPath('gClef', clefX, stepToY(4, middleCY, sp), sp, 'var(--tx)', 'fill-opacity="0.88"');
+      html += glyphPath('gClef', clefX, stepToY(4, middleCY, sp), sp, 'var(--tx)', 'fill-opacity="0.78"');
     }
     if (showB) {
       html += staffLinesMarkup(xStart, xEnd, bTop, sp);
-      html += glyphPath('fClef', clefX, stepToY(-4, middleCY, sp), sp, 'var(--tx)', 'fill-opacity="0.88"');
+      html += glyphPath('fClef', clefX, stepToY(-4, middleCY, sp), sp, 'var(--tx)', 'fill-opacity="0.78"');
     }
 
     const yTop = showT ? tTop : bTop;
@@ -525,7 +525,7 @@
     html += glyphPath('noteBlack', n.x - hw, y, sp, fill, `opacity="${opacity}"`);
 
     if (n.label) {
-      html += `<text x="${(n.x + sp * 1.55).toFixed(2)}" y="${(y + sp * 0.28).toFixed(2)}" font-size="${Math.round(sp * 0.74)}" font-weight="800" fill="${n.labelColor || stroke}" font-family="var(--sans)">${n.label}</text>`;
+      html += `<text x="${(n.x + sp * 1.55).toFixed(2)}" y="${(y + sp * 0.28).toFixed(2)}" font-size="${Math.round(sp * 0.74)}" font-weight="800" fill="${n.labelColor || stroke}" stroke="var(--paper)" stroke-width="${(sp * 0.28).toFixed(2)}" stroke-linejoin="round" paint-order="stroke" font-family="var(--sans)">${n.label}</text>`;
     }
     return html;
   }
@@ -535,7 +535,7 @@
      ========================================================================== */
   function buildCompactStaffMarkup(options) {
     const clef = options.clef || 'treble';
-    const sp = options.spacing || (clef === 'grand' ? 13.5 : 15);
+    const sp = options.spacing || 15;
     const accType = options.accType || 'none';
     const accCount = options.accCount || 0;
     const note = options.note || null;
@@ -608,6 +608,96 @@
     return { width, height, middleCY, spacing: sp, html, minStep: win.lo, maxStep: win.hi };
   }
 
+  /**
+   * Evita que pautas compactas sejam ampliadas demais em telas largas (o que engrossa
+   * linhas, claves e notas): no máximo 110% do tamanho desenhado.
+   */
+  function capStaffScale(svg, width) {
+    if (!svg || !width) return;
+    svg.style.maxWidth = Math.round(width * 1.1) + 'px';
+    svg.style.marginInline = 'auto';
+  }
+
+  /**
+   * Figuras de pauta do conteúdo didático, desenhadas pelo mesmo motor do treino.
+   * spec = { pautas: [{ clave: 'treble'|'bass'|'grand', oitava: '8va'|'8vb', legenda,
+   *          notas: [{ nota: 'C4' | 'F#3', cor: 'ac'|'warn'|'ok'|'no'|'tx', rotulo }] }] }
+   */
+  function parseNoteName(txt) {
+    const m = /^([A-Ga-g])([#b]?)(-?\d)$/.exec(String(txt || '').trim());
+    if (!m) return null;
+    const letter = m[1].toUpperCase();
+    return { step: (parseInt(m[3], 10) - 4) * 7 + DIATONIC_OFFSETS[letter], acc: m[2] || null };
+  }
+
+  function renderStaffFigure(spec) {
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const wrap = document.createElement('div');
+    wrap.className = 'figura-pautas';
+    const pautas = (spec && Array.isArray(spec.pautas)) ? spec.pautas : [];
+    pautas.forEach(pz => {
+      const clef = (pz.clave === 'bass' || pz.clave === 'grand') ? pz.clave : 'treble';
+      const sp = 15;
+      const notas = (Array.isArray(pz.notas) ? pz.notas : []).map(n => {
+        const pn = parseNoteName(n.nota);
+        return pn ? { ...pn, cor: n.cor, rotulo: n.rotulo } : null;
+      }).filter(Boolean);
+      const steps = notas.map(n => n.step);
+      const range = [];
+      const shift = pz.oitava === '8va' ? 1 : (pz.oitava === '8vb' ? -1 : 0);
+      let bracketStep = null;
+      if (shift) {
+        bracketStep = shift > 0 ? Math.max(Math.max(...steps, 10) + 4, 13) : Math.min(Math.min(...steps, -10) - 4, clef === 'bass' ? -13 : -1);
+        range.push(bracketStep + (shift > 0 ? 2 : -2));
+      }
+      const win = staffWindow(clef, steps, range);
+      const height = (win.hi - win.lo) * sp / 2;
+      const middleCY = win.hi * sp / 2;
+      const xStart = clef === 'grand' ? 36 : 20;
+      const hasLabels = notas.some(n => n.rotulo);
+      const xEnd = hasLabels ? 400 : 240;
+      const width = xEnd + 14;
+      const sys = staffSystemMarkup({ clef, xStart, xEnd, middleCY, sp, midCGuide: clef === 'grand', midCStrong: notas.some(n => n.step === 0) });
+      let html = sys.html;
+      const noteX = sys.clefEndX + sp * 3.2;
+      notas.forEach(n => {
+        const col = `var(--${['ac', 'warn', 'ok', 'no', 'tx'].indexOf(n.cor) >= 0 ? n.cor : 'ac'})`;
+        html += noteMarkup({
+          x: noteX, step: n.step, clef, middleCY, sp, fill: col, accidental: n.acc,
+          stem: notas.length === 1, label: n.rotulo || null, labelColor: col
+        });
+      });
+      if (bracketStep !== null) {
+        const by = stepToY(bracketStep, middleCY, sp);
+        const col = shift > 0 ? 'var(--ac)' : 'var(--warn)';
+        const bx = noteX - sp * 2.2;
+        const bEnd = xEnd - sp * 1.2;
+        const hook = shift > 0 ? sp * 0.8 : -sp * 0.8;
+        html += `<text x="${bx.toFixed(1)}" y="${(by + sp * 0.32).toFixed(1)}" font-size="${Math.round(sp * 0.95)}" font-weight="800" font-style="italic" fill="${col}" font-family="serif">${shift > 0 ? '8va' : '8vb'}</text>`;
+        html += `<line x1="${(bx + sp * 2.1).toFixed(1)}" y1="${by.toFixed(1)}" x2="${bEnd.toFixed(1)}" y2="${by.toFixed(1)}" stroke="${col}" stroke-width="1.4" stroke-dasharray="5 4"/>`;
+        html += `<line x1="${bEnd.toFixed(1)}" y1="${by.toFixed(1)}" x2="${bEnd.toFixed(1)}" y2="${(by + hook).toFixed(1)}" stroke="${col}" stroke-width="1.4"/>`;
+      }
+      const svg = document.createElementNS(svgNS, 'svg');
+      svg.setAttribute('viewBox', `0 0 ${width} ${height.toFixed(1)}`);
+      svg.setAttribute('role', 'img');
+      svg.setAttribute('aria-label', pz.legenda || 'Pauta');
+      svg.setAttribute('class', 'figura-pauta-svg');
+      svg.innerHTML = html;
+      capStaffScale(svg, width);
+      const cell = document.createElement('div');
+      cell.className = 'figura-pauta';
+      cell.appendChild(svg);
+      if (pz.legenda) {
+        const cap = document.createElement('p');
+        cap.className = 'figura-pauta-leg';
+        cap.textContent = pz.legenda;
+        cell.appendChild(cap);
+      }
+      wrap.appendChild(cell);
+    });
+    return wrap;
+  }
+
   function renderFlashcardStaffSvg(staffNote) {
     const svgNS = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(svgNS, 'svg');
@@ -641,6 +731,8 @@
     });
 
     svg.setAttribute('viewBox', `0 0 ${built.width} ${built.height}`);
+
+    capStaffScale(svg, built.width);
     svg.setAttribute('class', 'fc-staff-svg');
     svg.setAttribute('role', 'img');
     svg.setAttribute('aria-label', 'Partitura exibindo nota musical na clave para identificação');
@@ -764,9 +856,6 @@
   function getKeyOverlayHtml(key, format) {
     if (format === 'solfege') {
       return `${key.sharpSolfege}<span class="key-label-octave">${key.octave}</span>`;
-    }
-    if (format === 'freq') {
-      return `${Math.round(key.freq)}<span class="key-label-octave">Hz</span>`;
     }
     if (format === 'complete') {
       return `${key.sharpName}${key.octave}<span class="key-label-octave">${key.sharpSolfege}</span>`;
@@ -976,8 +1065,7 @@
   const LABEL_FORMATS = [
     { id: 'anglo', label: 'Cifra (C4, F#3)' },
     { id: 'solfege', label: 'Solfejo (Dó 4)' },
-    { id: 'complete', label: 'Completo (C4 / Dó 4)' },
-    { id: 'freq', label: 'Frequência (Hz)' }
+    { id: 'complete', label: 'Completo (C4 / Dó 4)' }
   ];
   const TRAINING_CLEFS = [
     { id: 'treble', label: 'Clave de Sol' },
@@ -1854,7 +1942,7 @@
       </div>
       <div class="banner-col banner-sounding">
         <span class="banner-label">Tecla Real a Tocar no Piano</span>
-        <div class="banner-note-title" data-role="sounding-title">C4 (Dó 4 • 261.63 Hz)</div>
+        <div class="banner-note-title" data-role="sounding-title">C4 (Dó 4)</div>
         <div class="banner-sub" data-role="sounding-sub">Tecla 40 de 88 • Dó central (MIDI 60)</div>
       </div>
     `;
@@ -2128,7 +2216,7 @@
       if (soundingKey) {
         const keyIndex = soundingMidi - 20;
         banner.querySelector('[data-role="sounding-title"]').textContent =
-          `${soundingKey.fullNameSharp} (${soundingKey.fullSolfegeSharp} • ${soundingKey.freq.toFixed(1)} Hz)`;
+          `${soundingKey.fullNameSharp} (${soundingKey.fullSolfegeSharp})`;
         banner.querySelector('[data-role="sounding-sub"]').textContent =
           `Tecla ${keyIndex} de 88${soundingMidi === 60 ? ' • Dó central (MIDI 60)' : ''}`;
       }
@@ -2503,7 +2591,7 @@
         row.className = 'chord-voice-row';
         row.innerHTML = `
           <span><span class="voice-degree-badge voice-degree-${n.degreeLabel[0] || 'T'}">${n.degreeLabel}</span> <strong>${n.degreeName}</strong></span>
-          <span><strong>${n.fullName}</strong> (${n.solfege}) · ${n.freq.toFixed(1)} Hz · Tecla ${n.midi - 20}</span>
+          <span><strong>${n.fullName}</strong> (${n.solfege}) · Tecla ${n.midi - 20}</span>
         `;
         voicesEl.appendChild(row);
       });
@@ -2636,6 +2724,7 @@
       clef: 'grand', accType: keyObj.accType, accCount: keyObj.accCount, interactive: false, spacing: 15
     });
     svg.setAttribute('viewBox', `0 0 ${built.width} ${built.height.toFixed(1)}`);
+    capStaffScale(svg, built.width);
     svg.innerHTML = built.html;
   }
 
@@ -3389,6 +3478,7 @@
         : null
     });
     svg.setAttribute('viewBox', `0 0 ${built.width} ${built.height.toFixed(1)}`);
+    capStaffScale(svg, built.width);
     svg.innerHTML = built.html;
   }
 
@@ -3849,6 +3939,8 @@
         });
 
         svg.setAttribute('viewBox', `0 0 ${built.width} ${built.height.toFixed(1)}`);
+
+        capStaffScale(svg, built.width);
         svg.innerHTML = built.html;
 
         if (!t.isAdvancing) {
@@ -3926,6 +4018,7 @@
         const svg = card.querySelector('[data-role="arm-staff-svg"]');
         const built = buildCompactStaffMarkup({ clef: t.clef, accType: k.accType, accCount: k.accCount, interactive: false });
         svg.setAttribute('viewBox', `0 0 ${built.width} ${built.height}`);
+        capStaffScale(svg, built.width);
         svg.innerHTML = built.html;
 
         const choicesBox = card.querySelector('[data-role="arm-choices"]');
@@ -3961,6 +4054,7 @@
           const svg = card.querySelector('[data-role="builder-staff-svg"]');
           const built = buildCompactStaffMarkup({ clef: t.clef, accType: t.builderType, accCount: t.builderCount, interactive: false });
           svg.setAttribute('viewBox', `0 0 ${built.width} ${built.height}`);
+          capStaffScale(svg, built.width);
           svg.innerHTML = built.html;
         };
 
@@ -4249,6 +4343,7 @@
     renderTool,
     renderTraining,
     renderFlashcardStaffSvg,
+    renderStaffFigure,
     openSettingsDialog,
     initMidi,
     handleMidiMessage,

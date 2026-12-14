@@ -1020,3 +1020,10 @@ body.modo-foco .piano-panel-stage .key-black { height: 104px; }
 @media (display-mode: standalone), (display-mode: window-controls-overlay) {
   .pular { display: none; }
 }
+
+/* Figuras de pauta do conteúdo (mesmo motor do treino) */
+.figura-pautas { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: .5rem 1.5rem; width: 100%; }
+.figura-pauta { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; align-items: center; }
+.figura-pauta-svg { display: block; width: 100%; height: auto; color: var(--tx); }
+.figura-pauta-leg { margin: .25rem 0 0; font-size: .85rem; font-weight: 600; color: var(--mu); text-align: center; }
+.svg-caixa-pauta { background: var(--paper); border-color: var(--paper-bd); }

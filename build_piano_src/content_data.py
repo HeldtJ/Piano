@@ -57,7 +57,7 @@ APP_DATA = {
                             "t": "svg",
                             "titulo": "Mapa das referências principais na pauta dupla",
                             "legenda": "A linha tracejada central indica o Dó central (C4), conectando a quarta linha da clave de Fá (F3) e a segunda linha da clave de Sol (G4).",
-                            "svg": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 380 190' width='380' height='190'><g stroke='currentColor' stroke-width='1.3' fill='none' opacity='0.85'><line x1='45' y1='26' x2='350' y2='26'/><line x1='45' y1='38' x2='350' y2='38'/><line x1='45' y1='50' x2='350' y2='50'/><line x1='45' y1='62' x2='350' y2='62'/><line x1='45' y1='74' x2='350' y2='74'/><line x1='45' y1='114' x2='350' y2='114'/><line x1='45' y1='126' x2='350' y2='126'/><line x1='45' y1='138' x2='350' y2='138'/><line x1='45' y1='150' x2='350' y2='150'/><line x1='45' y1='162' x2='350' y2='162'/><line x1='45' y1='26' x2='45' y2='162' stroke-width='2'/></g><path d='M36 26 C24 62 24 62 18 94 C24 126 24 126 36 162' stroke='currentColor' stroke-width='2.2' fill='none'/><line x1='65' y1='94' x2='350' y2='94' stroke='var(--warn)' stroke-width='1.4' stroke-dasharray='4,4'/><text x='62' y='66' font-size='26' fill='var(--ac)' font-family='serif'>𝄞</text><text x='62' y='146' font-size='24' fill='var(--warn)' font-family='serif'>𝄢</text><circle cx='145' cy='126' r='6' fill='var(--warn)'/><text x='158' y='130' font-size='13' font-weight='700' fill='currentColor'>F3 (4ª linha da clave de Fá)</text><line x1='128' y1='94' x2='162' y2='94' stroke='var(--warn)' stroke-width='2'/><circle cx='145' cy='94' r='6' fill='var(--warn)'/><text x='158' y='98' font-size='13' font-weight='700' fill='var(--warn)'>C4 (Dó central · ponte)</text><circle cx='145' cy='62' r='6' fill='var(--ac)'/><text x='158' y='66' font-size='13' font-weight='700' fill='var(--ac)'>G4 (2ª linha da clave de Sol)</text></svg>"
+                            "pauta": {"pautas": [{"clave": "grand", "notas": [{"nota": "G4", "cor": "ac", "rotulo": "G4 · 2ª linha da clave de Sol"}, {"nota": "C4", "cor": "warn", "rotulo": "C4 · Dó central (ponte)"}, {"nota": "F3", "cor": "tx", "rotulo": "F3 · 4ª linha da clave de Fá"}]}]}
                         },
                         {
                             "t": "destaque",
@@ -83,7 +83,7 @@ APP_DATA = {
                                 ["1ª linha (inferior)", "`E4`", "Mi 4", "Duas teclas brancas acima de C4"],
                                 ["1º espaço", "`F4`", "Fá 4", "Logo abaixo da espiral de G4"],
                                 ["2ª linha (âncora)", "`G4`", "Sol 4", "Centro da espiral da clave de Sol"],
-                                ["2º espaço", "`A4`", "Lá 4", "Referência de afinação em 440 hertz"],
+                                ["2º espaço", "`A4`", "Lá 4", "Nota usada como referência de afinação"],
                                 ["3ª linha (central)", "`B4`", "Si 4", "Uma tecla branca abaixo de C5"],
                                 ["3º espaço", "`C5`", "Dó 5", "Uma oitava acima do Dó central"],
                                 ["4ª linha", "`D5`", "Ré 5", "Logo acima de C5"],
@@ -199,7 +199,7 @@ APP_DATA = {
                             "t": "svg",
                             "titulo": "Comparação visual: escrita sem 8va versus escrita com 8va",
                             "legenda": "A nota C6 exige duas linhas suplementares acima da clave de Sol; com a marcação 8va, ela é escrita no terceiro espaço (C5) e tocada uma oitava acima.",
-                            "svg": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 380 145' width='380' height='145'><g stroke='currentColor' stroke-width='1.2' fill='none' opacity='0.85'><line x1='20' y1='48' x2='175' y2='48'/><line x1='20' y1='60' x2='175' y2='60'/><line x1='20' y1='72' x2='175' y2='72'/><line x1='20' y1='84' x2='175' y2='84'/><line x1='20' y1='96' x2='175' y2='96'/><line x1='205' y1='48' x2='360' y2='48'/><line x1='205' y1='60' x2='360' y2='60'/><line x1='205' y1='72' x2='360' y2='72'/><line x1='205' y1='84' x2='360' y2='84'/><line x1='205' y1='96' x2='360' y2='96'/></g><line x1='86' y1='36' x2='118' y2='36' stroke='currentColor' stroke-width='1.5'/><line x1='86' y1='24' x2='118' y2='24' stroke='currentColor' stroke-width='1.5'/><circle cx='102' cy='24' r='5.5' fill='var(--no)'/><text x='98' y='128' text-anchor='middle' font-size='13' font-weight='700' fill='var(--no)'>Sem 8va: C6 (2 linhas extras)</text><path d='M255 30 L328 30 L328 40' stroke='var(--ac)' stroke-width='1.6' stroke-dasharray='4,3' fill='none'/><text x='232' y='34' font-size='13' font-style='italic' font-weight='800' fill='var(--ac)'>8va</text><circle cx='286' cy='66' r='5.5' fill='var(--ok)'/><text x='282' y='128' text-anchor='middle' font-size='13' font-weight='700' fill='var(--ok)'>Com 8va: lê C5, toca C6</text></svg>"
+                            "pauta": {"pautas": [{"clave": "treble", "notas": [{"nota": "C6", "cor": "no"}], "legenda": "Sem 8va: C6 com 2 linhas suplementares"}, {"clave": "treble", "oitava": "8va", "notas": [{"nota": "C5", "cor": "ok"}], "legenda": "Com 8va: lê C5 e toca C6"}]}
                         }
                     ]
                 },
@@ -486,7 +486,7 @@ APP_DATA = {
         },
         {
             "termo": "Dó central (C4)",
-            "definicao": "Nota de referência central do piano, correspondente à tecla 40 de 88, frequência aproximada de 261,63 hertz e número 60 na interface digital de instrumentos musicais (MIDI). Escreve-se na linha suplementar central entre as duas claves."
+            "definicao": "Nota de referência central do piano, correspondente à tecla 40 de 88 e ao número 60 na interface digital de instrumentos musicais (MIDI). Escreve-se na linha suplementar central entre as duas claves."
         },
         {
             "termo": "Enarmonia",
@@ -668,7 +668,7 @@ APP_DATA = {
             "topico": "leitura-claves",
             "categoria": "claves-referencias",
             "frente": "Qual é a notação inglesa, o número da tecla (de 1 a 88) e o número MIDI do Dó central?",
-            "verso": "**C4** · **Tecla 40 de 88** · **Número MIDI 60**\n\nFrequência aproximada de 261,63 hertz.",
+            "verso": "**C4** · **Tecla 40 de 88** · **Número MIDI 60**",
             "dica": "Não confunda `C4` (MIDI 60) com `C3` (MIDI 48, uma oitava abaixo)."
         },
         {
