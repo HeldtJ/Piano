@@ -28,5 +28,98 @@
       "type": "image/png",
       "purpose": "maskable"
     }
+  ],
+  "display_override": [
+    "window-controls-overlay",
+    "standalone"
+  ],
+  "orientation": "any",
+  "categories": [
+    "education",
+    "music"
+  ],
+  "launch_handler": {
+    "client_mode": "focus-existing"
+  },
+  "shortcuts": [
+    {
+      "name": "Treino prático",
+      "short_name": "Treino",
+      "description": "Ler notas na pauta e tocar no teclado",
+      "url": "./index.html#/treino",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Flashcards para hoje",
+      "short_name": "Flashcards",
+      "url": "./index.html#/cards",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Partitura e teclado",
+      "short_name": "Partitura",
+      "url": "./index.html#/x-partitura",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Dicionário de acordes",
+      "short_name": "Acordes",
+      "url": "./index.html#/x-acordes",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "./icons/screenshots/inicio-largo.png",
+      "sizes": "1280x800",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Início do PianoPractice"
+    },
+    {
+      "src": "./icons/screenshots/treino-largo.png",
+      "sizes": "1280x800",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Treino: leia a nota e toque no teclado"
+    },
+    {
+      "src": "./icons/screenshots/inicio-celular.png",
+      "sizes": "780x1688",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Início no celular"
+    },
+    {
+      "src": "./icons/screenshots/treino-celular.png",
+      "sizes": "780x1688",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Treino no celular"
+    }
   ]
 }

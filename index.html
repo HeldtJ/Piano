@@ -149,10 +149,13 @@ textarea.campo { resize: vertical; line-height: 1.5; }
 .ib { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 0; border-radius: 12px; background: none; color: var(--tx); cursor: pointer; flex: none; }
 .ib:hover { background: var(--surf2); }
 .ib .ic { width: 1.4rem; height: 1.4rem; }
-.marca { flex: 1; min-width: 0; min-height: 44px; display: flex; flex-direction: column; justify-content: center; line-height: 1.2; padding: 0 .25rem; }
+.marca { flex: 1; min-width: 0; min-height: 44px; display: flex; flex-direction: row; align-items: center; gap: .6rem; line-height: 1.2; padding: 0 .25rem; text-decoration: none; color: inherit; }
+.marca-txt { display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+.marca-logo { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--ac); color: var(--on-ac); box-shadow: 0 2px 6px color-mix(in srgb, var(--ac) 35%, transparent); }
+.marca-logo .ic { width: 22px; height: 22px; stroke-width: 1.6; }
 .marca b { display: block; font: 700 .98rem/1.2 var(--sans); letter-spacing: -.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.marca span { display: block; font-size: .76rem; color: var(--mu); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.marca span:empty { display: none; }
+#marca-s { display: block; font-size: .76rem; color: var(--mu); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#marca-s:empty { display: none; }
 .ic-sol { display: none; } [data-theme='dark'] .ic-sol { display: block; } [data-theme='dark'] .ic-lua { display: none; }
 .busca { position: relative; display: none; flex: 1 1 100%; order: 9; padding: 0 .25rem .5rem; }
 .com-busca .busca { display: block; }
@@ -741,14 +744,70 @@ a.pp-linha:hover .pp-rot { color: var(--ac); }
   box-shadow: 0 0 0 2px var(--surf);
 }
 
-.cfg-modal { display: flex; flex-direction: column; gap: .85rem; max-height: 82vh; overflow-y: auto; }
-.cfg-modal-head { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--bd2); padding-bottom: .45rem; }
-.cfg-modal-head h2 { margin: 0; font-size: 1.15rem; }
-.cfg-sec { display: flex; flex-direction: column; gap: .45rem; padding-bottom: .65rem; border-bottom: 1px solid var(--bd2); }
-.cfg-sec:last-of-type { border-bottom: 0; padding-bottom: 0; }
-.cfg-sec-tit { margin: 0; font-size: .76rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--mu); }
-.cfg-grid { display: grid; grid-template-columns: 1fr; gap: .55rem; }
-@media (min-width: 520px) { .cfg-grid { grid-template-columns: 1fr 1fr; } }
+.cfg-modal { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.cfg-modal-head { display: flex; align-items: center; justify-content: space-between; padding: .75rem .75rem .25rem 1.25rem; }
+.cfg-modal-head h2 { margin: 0; font: 700 1.25rem/1.2 var(--sans); }
+.cfg-nav { display: flex; gap: .4rem; overflow-x: auto; padding: .35rem 1.25rem .75rem; border-bottom: 1px solid var(--bd2); scrollbar-width: none; flex-shrink: 0; }
+.cfg-nav::-webkit-scrollbar { display: none; }
+.cfg-nav-chip { flex-shrink: 0; min-height: 34px; padding: .3rem .85rem; border-radius: 99px; border: 1px solid var(--bd); background: var(--surf); color: var(--mu); font: 600 .84rem/1 var(--sans); cursor: pointer; }
+.cfg-nav-chip.ativo { background: var(--ac-soft); border-color: transparent; color: var(--ac); }
+.cfg-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: .75rem 1.25rem 1rem; background: var(--bg); }
+.cfg-sec { margin: 0 0 1.1rem; scroll-margin-top: .5rem; }
+.cfg-sec-tit { display: flex; align-items: center; gap: .45rem; margin: .25rem .25rem .5rem; font-size: .76rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--mu); }
+.cfg-sec-tit .ic { width: 16px; height: 16px; }
+.cfg-card { background: var(--surf); border: 1px solid var(--bd); border-radius: var(--raio); padding: .2rem 1rem; }
+.cfg-row { display: flex; align-items: center; justify-content: space-between; gap: .9rem; min-height: 54px; padding: .55rem 0; border-bottom: 1px solid var(--bd2); }
+.cfg-card > .cfg-row:last-child, .cfg-card > :last-child .cfg-row:last-child { border-bottom: 0; }
+.cfg-row[hidden] { display: none; }
+.cfg-row-txt { display: flex; flex-direction: column; gap: .15rem; min-width: 0; flex: 1; }
+.cfg-row-tit { font-weight: 600; font-size: .95rem; }
+.cfg-row-hint { font-size: .8rem; color: var(--mu); line-height: 1.35; }
+.cfg-select { width: auto; min-width: 0; max-width: 58%; min-height: 40px; padding: .4rem .6rem; font-size: .9rem; }
+.cfg-sub { margin: .8rem 0 .1rem; font-size: .74rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--mu); }
+.cfg-acao { margin: .6rem 0 .8rem; }
+.cfg-range { width: min(52%, 220px); accent-color: var(--ac); }
+.cfg-switch { position: relative; display: inline-flex; flex-shrink: 0; width: 48px; height: 28px; cursor: pointer; }
+.cfg-switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
+.cfg-switch-track { width: 100%; height: 100%; border-radius: 99px; background: var(--bd); transition: background .18s; position: relative; }
+.cfg-switch-track::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .18s; }
+.cfg-switch input:checked + .cfg-switch-track { background: var(--ac); }
+.cfg-switch input:checked + .cfg-switch-track::after { transform: translateX(20px); }
+.cfg-switch input:focus-visible + .cfg-switch-track { outline: 2px solid var(--ac); outline-offset: 2px; }
+.cfg-seg { display: inline-flex; padding: 3px; border-radius: 12px; background: var(--surf2); border: 1px solid var(--bd2); flex-shrink: 0; }
+.cfg-seg button { min-height: 34px; padding: .3rem .7rem; border: 0; border-radius: 9px; background: transparent; color: var(--mu); font: 600 .84rem/1 var(--sans); cursor: pointer; }
+.cfg-seg button.ativo { background: var(--surf); color: var(--tx); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.cfg-swatches { display: flex; gap: .45rem; flex-wrap: wrap; justify-content: flex-end; }
+.cfg-swatch { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--surf); box-shadow: 0 0 0 1px var(--bd); cursor: pointer; padding: 0; background: var(--h-azul); }
+.cfg-swatch[data-acento='verde'] { background: var(--h-verde); }
+.cfg-swatch[data-acento='violeta'] { background: var(--h-violeta); }
+.cfg-swatch[data-acento='vinho'] { background: var(--h-vinho); }
+.cfg-swatch[data-acento='ambar'] { background: var(--h-ambar); }
+.cfg-swatch[data-acento='teal'] { background: var(--h-teal); }
+.cfg-swatch.ativo { box-shadow: 0 0 0 2px var(--tx); }
+.cfg-foot { display: flex; justify-content: flex-end; padding: .75rem 1.25rem calc(.75rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--bd2); background: var(--surf); flex-shrink: 0; }
+.cfg-foot .btn { min-width: 140px; }
+.midi-bar.midi-bar-expanded { display: block; border: 0; background: none; padding: .5rem 0 0; }
+.midi-bar-expanded .midi-status { margin-bottom: .55rem; }
+.midi-bar-expanded .midi-controls { margin-bottom: .35rem; }
+.painel-dados { padding: .6rem 0 .8rem; }
+.painel-dados .lista { margin: 0 0 .6rem; }
+.painel-dados .nota { font-size: .85rem; color: var(--mu); }
+/* Painel lateral à direita (desktop) e folha inferior (celular) */
+dialog.cfg-sheet { width: min(440px, 100vw); max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0 0 0 auto; border-radius: 20px 0 0 20px; overflow: hidden; animation: cfgEntraLado .26s cubic-bezier(.2,.8,.2,1); }
+dialog.cfg-sheet[open] { display: block; }
+@keyframes cfgEntraLado { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes cfgEntraBaixo { from { transform: translateY(60px); opacity: .4; } to { transform: none; opacity: 1; } }
+@media (max-width: 719px) {
+  dialog.cfg-sheet { width: 100vw; height: 92dvh; max-height: 92dvh; margin: auto 0 0 0; border-radius: 22px 22px 0 0; animation-name: cfgEntraBaixo; }
+  dialog.cfg-sheet .cfg-modal-head::before { content: ''; position: absolute; top: 7px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 4px; background: var(--bd); }
+  dialog.cfg-sheet .cfg-modal-head { position: relative; padding-top: 1rem; }
+  .cfg-row-txt { flex: 1; }
+  .cfg-select { max-width: 55%; }
+  .cfg-row.cfg-row-wide { flex-wrap: wrap; }
+  .cfg-row.cfg-row-wide > :last-child { width: 100%; max-width: none; justify-content: flex-start; }
+  .cfg-row.cfg-row-wide .cfg-seg { display: flex; }
+  .cfg-row.cfg-row-wide .cfg-seg button { flex: 1; }
+}
 
 /* Cabeçalhos compactos de app */
 .cabeca-compacta { display: flex; align-items: center; justify-content: space-between; margin: 0 0 .65rem; }
@@ -905,6 +964,116 @@ a.pp-linha:hover .pp-rot { color: var(--ac); }
   .key-black { width: 22px; height: 66px; }
 }
 
+
+/* ==========================================================================
+   APP SHELL v3 — cara de aplicativo (topo compacto, menu recolhível,
+   Início em painel, transições suaves e modo foco no treino)
+   ========================================================================== */
+.topo { backdrop-filter: saturate(1.4) blur(10px); -webkit-backdrop-filter: saturate(1.4) blur(10px); background: color-mix(in srgb, var(--surf) 88%, transparent); }
+.marca b { font-size: 1rem; }
+html { -webkit-tap-highlight-color: transparent; }
+body { overscroll-behavior-y: none; }
+.btn, .ib, .nav-item, .nav-top, .inf-item, .atalho, .btn-mini, .quiz-mode-btn { -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+
+/* Transição suave ao trocar de tela */
+@keyframes telaEntra { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+#principal > .pagina { animation: telaEntra .22s ease-out both; }
+
+/* Barra inferior com indicador "pílula" (estilo Android) */
+.inf-item .inf-ic { padding: .2rem 1.1rem; border-radius: 99px; transition: background .18s; }
+.inf-item.ativo .inf-ic { background: var(--ac-soft); }
+#inferior { background: color-mix(in srgb, var(--surf) 92%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+
+/* Menu lateral: títulos curtos e botão de recolher */
+.nav-rot { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nav-recolher { display: none; align-items: center; gap: .7rem; width: 100%; min-height: 44px; margin-top: .5rem; padding: .45rem .65rem; border: 0; border-radius: 12px; background: none; color: var(--mu); font: 600 .9rem/1.2 var(--sans); cursor: pointer; }
+.nav-recolher:hover { background: var(--surf2); color: var(--tx); }
+@media (min-width: 1024px) {
+  #lateral { transition: width .2s ease; }
+  #principal { transition: margin-left .2s ease; }
+  .nav-recolher { display: flex; }
+  body.nav-compacta { --lat-w: 76px; }
+  body.nav-compacta #lateral { padding-left: .6rem; padding-right: .6rem; overflow-x: hidden; }
+  body.nav-compacta .nav-titulo, body.nav-compacta .nav-rot, body.nav-compacta .nav-pct { display: none; }
+  body.nav-compacta .nav-titulo + * { margin-top: 0; }
+  body.nav-compacta .nav-grupo { margin-bottom: .6rem; padding-bottom: .6rem; border-bottom: 1px solid var(--bd2); }
+  body.nav-compacta .nav-item, body.nav-compacta .nav-top, body.nav-compacta .nav-recolher { justify-content: center; padding: .45rem; position: relative; }
+  body.nav-compacta .nav-item .nav-badge { position: absolute; top: 2px; right: 2px; min-width: 1.1rem; font-size: .62rem; line-height: 1.1rem; padding: 0 .25rem; }
+  body.nav-compacta .nav-recolher .ic { transform: scaleX(-1); }
+}
+
+/* Início em formato de painel */
+.inicio-cabeca { margin: .25rem 0 1rem; }
+.inicio-saud { margin: 0 0 .1rem; color: var(--mu); font-weight: 600; font-size: .92rem; }
+.inicio-cabeca h1 { margin: 0; font: 700 clamp(1.45rem, 4.2vw, 2rem)/1.15 var(--sans); letter-spacing: -.02em; }
+.hero.hero-app { position: relative; overflow: hidden; display: flex; align-items: center; gap: 1rem; padding: 1.25rem 1.25rem; border-radius: 22px; background: linear-gradient(135deg, var(--ac), color-mix(in srgb, var(--ac) 62%, #000)); border: 0; color: #fff; box-shadow: 0 10px 30px color-mix(in srgb, var(--ac) 30%, transparent); }
+[data-theme='dark'] .hero.hero-app { background: linear-gradient(135deg, color-mix(in srgb, var(--ac) 55%, var(--surf)), var(--surf2)); box-shadow: none; }
+.hero-app .hero-txt { position: relative; z-index: 1; flex: 1; min-width: 0; }
+.hero-app .sobre { color: rgba(255,255,255,.82); }
+.hero-app .hero-tit { margin: .1rem 0 .3rem; font: 700 clamp(1.2rem, 3.6vw, 1.55rem)/1.2 var(--sans); color: #fff; }
+.hero-app .resumo { color: rgba(255,255,255,.86); margin-bottom: .9rem; }
+.hero-app .btn.primario { background: #fff; border-color: #fff; color: color-mix(in srgb, var(--ac) 80%, #000); }
+.hero-app .btn.fantasma { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.45); color: #fff; }
+.hero-app .btn.fantasma:hover { background: rgba(255,255,255,.22); }
+.hero-arte { display: none; pointer-events: none; }
+.hero-arte .ic { width: 170px; height: 170px; stroke-width: 1.1; color: #fff; }
+@media (min-width: 720px) { .hero-arte { display: block; opacity: .9; margin-right: .5rem; } .hero-arte .ic { width: 120px; height: 120px; } }
+.atalhos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: .65rem; margin: .9rem 0; }
+.atalho { display: flex; align-items: center; gap: .8rem; padding: .85rem 1rem; min-height: 64px; border-radius: 16px; background: var(--surf); border: 1px solid var(--bd); color: var(--tx); text-decoration: none; transition: border-color .15s, transform .12s; }
+.atalho:hover { border-color: var(--ac); }
+.atalho:active { transform: scale(.985); }
+.atalho-ic { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--ac-soft); color: var(--ac); }
+.atalho-corpo { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.atalho-tit { font-weight: 650; font-size: .95rem; }
+.atalho-det { font-size: .8rem; color: var(--mu); }
+.atalho-valor { font: 700 1.5rem/1 var(--sans); font-variant-numeric: tabular-nums; }
+.atalho-destaque .atalho-valor { color: var(--ac); }
+.inicio .titulo-secao { font: 700 1.05rem/1.3 var(--sans); margin: 1.4rem 0 .65rem; }
+
+/* Treino: barra de ações com ícones e teclado maior no celular */
+.treino-top-actions .treino-cfg-toggle { margin-right: auto; }
+.treino-cfg-toggle { display: inline-flex; align-items: center; gap: .35rem; max-width: 60vw; }
+.treino-cfg-toggle .ic { width: 1rem; height: 1rem; }
+.treino-cfg-toggle [data-role='cfg-summary'] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.btn-mini-icon .ic { width: 1.05rem; height: 1.05rem; }
+.hud-pill .ic { width: .95rem; height: .95rem; vertical-align: -2px; }
+.btn-step .ic, .btn-chord-audio .ic { width: 1.05rem; height: 1.05rem; vertical-align: -3px; margin-right: .2rem; }
+@media (max-width: 719px) {
+  body[data-rota='treino'] .piano-panel-stage .key-white { height: 150px; }
+  body[data-rota='treino'] .piano-panel-stage .key-black { height: 92px; }
+}
+
+/* Modo foco: só pauta e teclado, em tela cheia */
+body.modo-foco .topo, body.modo-foco #lateral, body.modo-foco #inferior { display: none !important; }
+body.modo-foco #principal { margin-left: 0 !important; padding: .75rem max(.75rem, env(safe-area-inset-right)) max(.75rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left)); min-height: 100dvh; }
+body.modo-foco .pagina-treino-cabeca, body.modo-foco .cabeca-compacta { display: none; }
+body.modo-foco .treino-wrap { max-width: 1100px; margin: 0 auto; }
+body.modo-foco .piano-panel-stage .key-white { height: 170px; }
+body.modo-foco .piano-panel-stage .key-black { height: 104px; }
+.btn-mini.ativo-foco { background: var(--ac); color: var(--on-ac); border-color: var(--ac); }
+@media (max-width: 719px) {
+  .atalhos { grid-template-columns: repeat(3, 1fr); gap: .5rem; }
+  .atalho { flex-direction: column; align-items: flex-start; gap: .3rem; padding: .7rem .75rem; min-height: 0; }
+  .atalho-ic { width: 34px; height: 34px; border-radius: 10px; }
+  .atalho-tit { font-size: .78rem; line-height: 1.2; color: var(--mu); }
+  .atalho-det { display: none; }
+  .atalho-valor { font-size: 1.35rem; order: 3; }
+}
+
+/* Aviso de versão nova (service worker) */
+#aviso-atualizacao { position: fixed; z-index: 95; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: .6rem; width: max-content; max-width: min(94vw, 480px); padding: .45rem .45rem .45rem 1rem; border-radius: 14px; background: var(--tx); color: var(--bg); box-shadow: var(--sombra); font-size: .92rem; animation: telaEntra .25s ease-out; }
+#aviso-atualizacao .ib { color: var(--bg); width: 36px; height: 36px; }
+@media (min-width: 1024px) { #aviso-atualizacao { bottom: 1.5rem; } }
+
+/* Janela instalada no Windows com a barra de título integrada (Window Controls Overlay) */
+@media (display-mode: window-controls-overlay) {
+  .topo { -webkit-app-region: drag; app-region: drag; padding-left: max(.75rem, env(titlebar-area-x, 0px)); padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + .5rem); }
+  .topo button, .topo a, .topo input, .topo .busca, #busca-res { -webkit-app-region: no-drag; app-region: no-drag; }
+}
+@media (display-mode: standalone), (display-mode: window-controls-overlay) {
+  .pular { display: none; }
+}
+
 </style>
 </head>
 <body>
@@ -941,6 +1110,13 @@ a.pp-linha:hover .pp-rot { color: var(--ac); }
   <symbol id="i-circulo-quintas" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></symbol>
   <symbol id="i-acorde" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 5v9M12 5v9M16 5v9M3 14h18"/></symbol>
   <symbol id="i-midi" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="12" r="1"/><circle cx="12" cy="8.5" r="1"/><circle cx="16" cy="12" r="1"/><path d="M10 16h4"/></symbol>
+  <symbol id="i-reiniciar" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></symbol>
+  <symbol id="i-fogo" viewBox="0 0 24 24"><path d="M12 3c1 3 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.2-4 2.5-5 0 2 1 3.2 2.300 3.2C11.800 8.500 11 6 12 3z"/></symbol>
+  <symbol id="i-relogio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-logo" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3.5"/><path d="M9 21v-7M15 21v-7"/><rect x="7.4" y="3" width="3.2" height="11" rx=".8" fill="currentColor"/><rect x="13.4" y="3" width="3.2" height="11" rx=".8" fill="currentColor"/></symbol>
+  <symbol id="i-alvo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.3"/></symbol>
+  <symbol id="i-recolher" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15.5 10l-2 2 2 2"/></symbol>
+  <symbol id="i-foco" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
   <symbol id="i-config" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
 </svg>
 
@@ -948,7 +1124,7 @@ a.pp-linha:hover .pp-rot { color: var(--ac); }
 
 <header class="topo">
   <button id="btn-menu" class="ib" type="button" aria-label="Abrir o menu" aria-controls="lateral" aria-expanded="false"><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg></button>
-  <a class="marca" href="#/" style="text-decoration:none;color:inherit"><b id="marca-t"></b><span id="marca-s"></span></a>
+  <a class="marca" href="#/" aria-label="PianoPractice: início"><span class="marca-logo" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-logo"/></svg></span><span class="marca-txt"><b id="marca-t"></b><span id="marca-s"></span></span></a>
   <button id="btn-busca" class="ib" type="button" aria-label="Buscar"><svg class="ic" aria-hidden="true"><use href="#i-busca"/></svg></button>
   <div class="busca" role="search">
     <svg class="ic" aria-hidden="true"><use href="#i-busca"/></svg>
@@ -956,9 +1132,7 @@ a.pp-linha:hover .pp-rot { color: var(--ac); }
     <div id="busca-res" hidden></div>
   </div>
   <button id="btn-instalar" class="ib" type="button" aria-label="Instalar aplicativo" title="Instalar aplicativo" hidden><svg class="ic" aria-hidden="true"><use href="#i-baixar"/></svg></button>
-  <button id="btn-progresso" class="ib" type="button" aria-label="Progresso e backup" title="Progresso e backup"><svg class="ic" aria-hidden="true"><use href="#i-progresso"/></svg></button>
-  <button id="btn-tema" class="ib" type="button" aria-label="Alternar entre tema claro e escuro" title="Alternar tema"><svg class="ic ic-lua" aria-hidden="true"><use href="#i-lua"/></svg><svg class="ic ic-sol" aria-hidden="true"><use href="#i-sol"/></svg></button>
-  <button id="btn-config" class="ib ib-config" type="button" aria-label="Configurações de áudio, MIDI e teclado" title="Configurações"><svg class="ic" aria-hidden="true"><use href="#i-config"/></svg><span class="cfg-midi-dot" id="cfg-midi-dot" aria-hidden="true"></span></button>
+  <button id="btn-config" class="ib ib-config" type="button" aria-label="Configurações" title="Configurações"><svg class="ic" aria-hidden="true"><use href="#i-config"/></svg><span class="cfg-midi-dot" id="cfg-midi-dot" aria-hidden="true"></span></button>
 </header>
 
 <div id="veu" hidden></div>
@@ -970,7 +1144,7 @@ a.pp-linha:hover .pp-rot { color: var(--ac); }
 <div id="anuncio" class="sr-only" aria-live="polite"></div>
 <dialog id="dialogo" aria-label="Janela"></dialog>
 
-<script id="app-data" type="application/json">{"meta":{"titulo":"Guia de Partituras e Teclado para Piano","subtitulo":"Leitura nas claves de Sol e Fá, oitavas, armaduras de clave e harmonia","disciplina":"Música · Piano","nivel":"completo","cor":"azul","chaveArmazenamento":"guia_piano_partituras_v2","aviso":"Plataforma offline para estudo progressivo de partituras, leitura nas duas claves, armaduras de clave, formação de acordes e treino prático com teclado interativo e conexão por interface digital de instrumentos musicais (MIDI).","siglas":{"MIDI":"interface digital de instrumentos musicais"}},"topicos":[{"id":"leitura-claves","numero":1,"titulo":"Leitura nas Claves de Sol e Fá e o Dó Central (C4)","resumo":"Compreenda a anatomia da pauta dupla, os pontos de referência das duas claves, a ponte do Dó central e a notação inglesa com oitava.","ferramenta":"partitura","treinoInicial":{"mode":"teclado","clef":"grand"},"enfases":[{"titulo":"Dó central é sempre C4","detalhe":"Na notação científica inglesa adotada em pianos digitais e partituras modernas, o **Dó central** corresponde exatamente à nota `C4` (tecla 40 do piano de 88 teclas e número 60 na interface digital de instrumentos musicais (MIDI)). Ele jamais deve ser confundido com `C3` (número 48), que soa uma oitava inteira abaixo."},{"titulo":"Pontos de referência antes da contagem","detalhe":"Em vez de contar todas as linhas a partir de baixo sempre que vê uma nota, memorize o **Sol 4 (`G4`)** na segunda linha da clave de Sol e o **Fá 3 (`F3`)** na quarta linha da clave de Fá. Toda leitura veloz nasce da distância curta a partir dessas duas âncoras."},{"titulo":"A mesma nota em duas claves","detalhe":"O `C4` aparece abaixo do pentagrama superior (primeira linha suplementar inferior da clave de Sol) e também acima do pentagrama inferior (primeira linha suplementar superior da clave de Fá). Ambas as escritas representam exatamente a mesma tecla física."}],"secoes":[{"id":"pauta-dupla","titulo":"Anatomia da pauta dupla e ponte do Dó central","blocos":[{"t":"p","x":"A partitura de piano organiza-se em uma **pauta dupla** (também chamada de *grand staff* ou sistema pianístico), formada por dois pentagramas ligados à esquerda por uma chave vertical. O pentagrama superior recebe a **clave de Sol**, geralmente destinada à mão direita e às regiões média e aguda; o pentagrama inferior recebe a **clave de Fá**, destinada à mão esquerda e às regiões média e grave."},{"t":"p","x":"Entre os dois pentagramas existe uma linha invisível que só é desenhada quando aparece uma nota sobre ela: é a **linha suplementar do Dó central (`C4`)**. Quando olhamos para as onze linhas contínuas imaginárias que formam esse grande sistema (cinco linhas da clave de Fá, a linha central de `C4` e cinco linhas da clave de Sol), percebemos que as duas claves não são dois mundos separados, mas sim uma escada contínua de alturas."},{"t":"svg","titulo":"Mapa das referências principais na pauta dupla","legenda":"A linha tracejada central indica o Dó central (C4), conectando a quarta linha da clave de Fá (F3) e a segunda linha da clave de Sol (G4).","svg":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 380 190' width='380' height='190'><g stroke='currentColor' stroke-width='1.3' fill='none' opacity='0.85'><line x1='45' y1='26' x2='350' y2='26'/><line x1='45' y1='38' x2='350' y2='38'/><line x1='45' y1='50' x2='350' y2='50'/><line x1='45' y1='62' x2='350' y2='62'/><line x1='45' y1='74' x2='350' y2='74'/><line x1='45' y1='114' x2='350' y2='114'/><line x1='45' y1='126' x2='350' y2='126'/><line x1='45' y1='138' x2='350' y2='138'/><line x1='45' y1='150' x2='350' y2='150'/><line x1='45' y1='162' x2='350' y2='162'/><line x1='45' y1='26' x2='45' y2='162' stroke-width='2'/><\/g><path d='M36 26 C24 62 24 62 18 94 C24 126 24 126 36 162' stroke='currentColor' stroke-width='2.2' fill='none'/><line x1='65' y1='94' x2='350' y2='94' stroke='var(--warn)' stroke-width='1.4' stroke-dasharray='4,4'/><text x='62' y='66' font-size='26' fill='var(--ac)' font-family='serif'>𝄞<\/text><text x='62' y='146' font-size='24' fill='var(--warn)' font-family='serif'>𝄢<\/text><circle cx='145' cy='126' r='6' fill='var(--warn)'/><text x='158' y='130' font-size='13' font-weight='700' fill='currentColor'>F3 (4ª linha da clave de Fá)<\/text><line x1='128' y1='94' x2='162' y2='94' stroke='var(--warn)' stroke-width='2'/><circle cx='145' cy='94' r='6' fill='var(--warn)'/><text x='158' y='98' font-size='13' font-weight='700' fill='var(--warn)'>C4 (Dó central · ponte)<\/text><circle cx='145' cy='62' r='6' fill='var(--ac)'/><text x='158' y='66' font-size='13' font-weight='700' fill='var(--ac)'>G4 (2ª linha da clave de Sol)<\/text><\/svg>"},{"t":"destaque","tipo":"atencao","rotulo":"Atenção ao número da oitava","x":"No piano completo de 88 teclas (de `A0` a `C8`), cada novo Dó inicia uma nova numeração de oitava. Assim, `B3` é imediatamente vizinho à esquerda de `C4`. O `C3` fica uma oitava abaixo do Dó central e é escrito no segundo espaço da clave de Fá, bem distante do centro da pauta dupla."}]},{"id":"clave-de-sol","titulo":"Clave de Sol: referência, linhas e espaços","blocos":[{"t":"p","x":"A **clave de Sol** (ou clave de G) desenha sua espiral inicial exatamente ao redor da **segunda linha** do pentagrama, contando de baixo para cima. Essa marcação determina que qualquer nota colocada na segunda linha é o **Sol 4 (`G4`)**, localizado cinco teclas brancas acima do Dó central."},{"t":"tabela","titulo":"Posições dentro do pentagrama na clave de Sol (de baixo para cima)","colunas":["Posição na pauta","Nota em notação inglesa","Solfejo correspondente","Referência prática no teclado"],"linhas":[["1ª linha (inferior)","`E4`","Mi 4","Duas teclas brancas acima de C4"],["1º espaço","`F4`","Fá 4","Logo abaixo da espiral de G4"],["2ª linha (âncora)","`G4`","Sol 4","Centro da espiral da clave de Sol"],["2º espaço","`A4`","Lá 4","Referência de afinação em 440 hertz"],["3ª linha (central)","`B4`","Si 4","Uma tecla branca abaixo de C5"],["3º espaço","`C5`","Dó 5","Uma oitava acima do Dó central"],["4ª linha","`D5`","Ré 5","Logo acima de C5"],["4º espaço","`E5`","Mi 5","Uma oitava acima de E4"],["5ª linha (superior)","`F5`","Fá 5","Topo do pentagrama sem linhas extras"]]},{"t":"destaque","tipo":"macete","rotulo":"Para lembrar","x":"Os quatro espaços da clave de Sol, de baixo para cima, formam a palavra inglesa **F - A - C - E** (`F4`, `A4`, `C5`, `E5`). Já as cinco linhas formam a sequência **E - G - B - D - F** (`E4`, `G4`, `B4`, `D5`, `F5`)."}]},{"id":"clave-de-fa","titulo":"Clave de Fá: referência, linhas e espaços","blocos":[{"t":"p","x":"A **clave de Fá** (ou clave de F) possui dois pontos que abraçam a **quarta linha** do pentagrama inferior, contando de baixo para cima. Isso define que a quarta linha é o **Fá 3 (`F3`)**, situado cinco teclas brancas abaixo do Dó central (`C4`)."},{"t":"tabela","titulo":"Posições dentro do pentagrama na clave de Fá (de baixo para cima)","colunas":["Posição na pauta","Nota em notação inglesa","Solfejo correspondente","Referência prática no teclado"],"linhas":[["1ª linha (inferior)","`G2`","Sol 2","Base grave dentro do pentagrama"],["1º espaço","`A2`","Lá 2","Uma oitava abaixo de A3"],["2ª linha","`B2`","Si 2","Vizinha esquerda de C3"],["2º espaço","`C3`","Dó 3","Uma oitava abaixo do Dó central"],["3ª linha (central)","`D3`","Ré 3","Entre C3 e E3"],["3º espaço","`E3`","Mi 3","Logo abaixo da linha âncora F3"],["4ª linha (âncora)","`F3`","Fá 3","Linha abraçada pelos dois pontos da clave"],["4º espaço","`G3`","Sol 3","Quinta justa acima de C3"],["5ª linha (superior)","`A3`","Lá 3","Duas teclas brancas abaixo de C4"]]},{"t":"p","x":"Um hábito eficiente é ler a clave de Fá por **simetria com a clave de Sol**: na clave de Sol, a âncora `G4` está na segunda linha a partir de baixo; na clave de Fá, a âncora `F3` está na segunda linha a partir de cima (quarta linha). Além disso, `C4` mora logo acima da quinta linha (`A3`) passando pelo espaço `B3`."}]},{"id":"linhas-suplementares-notacao","titulo":"Linhas suplementares, acidentes e notação científica","blocos":[{"t":"p","x":"Quando a melodia ou o acompanhamento ultrapassam os limites das cinco linhas, acrescentamos pequenos traços horizontais chamados **linhas suplementares**. Acima da clave de Sol, o primeiro espaço acima de `F5` é `G5`, a primeira linha suplementar é `A5`, o espaço seguinte é `B5` e a segunda linha suplementar é `C6`. Abaixo da clave de Fá, o espaço abaixo de `G2` é `F2`, a primeira linha suplementar é `E2` e a segunda linha suplementar é `C2` (passando pelo espaço `D2`)."},{"t":"lista","itens":["**Sustenido (`#`)**: eleva a altura natural da nota escrita em exatamente 1 semitom (uma tecla imediatamente à direita, seja ela preta ou branca, como no caso de `E#` ou `B#`).","**Bemol (`b`)**: abaixa a altura natural da nota escrita em exatamente 1 semitom (uma tecla imediatamente à esquerda).","**Bequadro (`♮`)**: anula um sustenido ou bemol anterior (seja da armadura de clave ou de um acidente prévio no mesmo compasso), devolvendo a nota ao seu som natural.","**Notação inglesa com oitava**: une a letra da nota (`C`, `D`, `E`, `F`, `G`, `A`, `B`), o acidente opcional (`#` ou `b`) e o número da oitava (`0` a `8`), como em `C4`, `F#3` ou `Bb4`."]}]}],"pegadinhas":[{"armadilha":"Ler as notas da clave de Fá usando os mesmos nomes das linhas e espaços da clave de Sol.","verdade":"Na clave de Fá, todas as posições deslocam-se uma terça acima em nome visual (por exemplo, a primeira linha é `G2` em vez de `E4`). Use sempre a quarta linha (`F3`) e o segundo espaço (`C3`) como âncoras reais."},{"armadilha":"Confundir o Dó do segundo espaço da clave de Fá (`C3`) com o Dó central (`C4`).","verdade":"O Dó do segundo espaço da clave de Fá é `C3` (uma oitava abaixo do centro). O Dó central (`C4`) fica fora do pentagrama da clave de Fá, na primeira linha suplementar superior."},{"armadilha":"Achar que todo sustenido ou bemol obrigatoriamente cai em uma tecla preta.","verdade":"Entre `E` e `F` e entre `B` e `C` não existe tecla preta. Por isso, `E#` soa na tecla branca de `F`, `Fb` soa na tecla branca de `E`, `B#` soa na tecla branca de `C` e `Cb` soa na tecla branca de `B`."}]},{"id":"oitavas-transposicao","numero":2,"titulo":"Transposição de Oitava (8va, 8vb, 15ma, 15mb) e Semitons","resumo":"Aprenda a interpretar colchetes de oitava na partitura, diferenciar a nota escrita da tecla real no piano e transpor passagens por semitons.","ferramenta":"transposicao","treinoInicial":{"mode":"teclado","clef":"treble"},"enfases":[{"titulo":"Nota escrita versus tecla real","detalhe":"O sinal de oitava nunca muda o nome da letra que você lê na pauta: um `C5` sob o colchete `8va` continua sendo lido visualmente na posição de `C5`, mas deve ser tocado uma oitava acima, na tecla `C6`."},{"titulo":"Direção do sinal no pentagrama","detalhe":"A indicação `8va` (*ottava alta*) aparece **acima** da pauta e desloca o som para o agudo (+12 semitons). A indicação `8vb` (*ottava bassa*) aparece **abaixo** da pauta e desloca o som para o grave (-12 semitons)."},{"titulo":"O retorno ao normal (`loco`)","detalhe":"Quando o colchete tracejado termina ou aparece a palavra italiana `loco`, o pianista volta imediatamente a tocar exatamente na oitava em que as notas estão escritas."}],"secoes":[{"id":"por-que-transpor-oitavas","titulo":"Por que compositores usam colchetes de oitava","blocos":[{"t":"p","x":"O teclado padrão de piano abrange sete oitavas e uma terça menor (88 teclas, de `A0` a `C8`), mas os dois pentagramas juntos cobrem com conforto apenas cerca de três oitavas. Para registrar regiões muito agudas ou muito graves sem empilhar quatro, cinco ou seis linhas suplementares difíceis de contar durante a leitura à primeira vista, os compositores mantêm a escrita dentro do pentagrama e aplicam um **colchete de oitava**."},{"t":"svg","titulo":"Comparação visual: escrita sem 8va versus escrita com 8va","legenda":"A nota C6 exige duas linhas suplementares acima da clave de Sol; com a marcação 8va, ela é escrita no terceiro espaço (C5) e tocada uma oitava acima.","svg":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 380 145' width='380' height='145'><g stroke='currentColor' stroke-width='1.2' fill='none' opacity='0.85'><line x1='20' y1='48' x2='175' y2='48'/><line x1='20' y1='60' x2='175' y2='60'/><line x1='20' y1='72' x2='175' y2='72'/><line x1='20' y1='84' x2='175' y2='84'/><line x1='20' y1='96' x2='175' y2='96'/><line x1='205' y1='48' x2='360' y2='48'/><line x1='205' y1='60' x2='360' y2='60'/><line x1='205' y1='72' x2='360' y2='72'/><line x1='205' y1='84' x2='360' y2='84'/><line x1='205' y1='96' x2='360' y2='96'/><\/g><line x1='86' y1='36' x2='118' y2='36' stroke='currentColor' stroke-width='1.5'/><line x1='86' y1='24' x2='118' y2='24' stroke='currentColor' stroke-width='1.5'/><circle cx='102' cy='24' r='5.5' fill='var(--no)'/><text x='98' y='128' text-anchor='middle' font-size='13' font-weight='700' fill='var(--no)'>Sem 8va: C6 (2 linhas extras)<\/text><path d='M255 30 L328 30 L328 40' stroke='var(--ac)' stroke-width='1.6' stroke-dasharray='4,3' fill='none'/><text x='232' y='34' font-size='13' font-style='italic' font-weight='800' fill='var(--ac)'>8va<\/text><circle cx='286' cy='66' r='5.5' fill='var(--ok)'/><text x='282' y='128' text-anchor='middle' font-size='13' font-weight='700' fill='var(--ok)'>Com 8va: lê C5, toca C6<\/text><\/svg>"}]},{"id":"quatro-indicacoes","titulo":"As quatro indicações de oitava e o retorno ao normal","blocos":[{"t":"tabela","titulo":"Resumo comparativo das marcações de transposição de oitava","colunas":["Marcação","Significado em italiano","Deslocamento real","Exemplo prático"],"linhas":[["`8va`","*Ottava alta*","+1 oitava (+12 semitons acima)","Escrito `C5` na clave de Sol; toca-se `C6` no teclado"],["`8vb`","*Ottava bassa*","-1 oitava (-12 semitons abaixo)","Escrito `C3` na clave de Fá; toca-se `C2` no teclado"],["`15ma`","*Quindicesima alta*","+2 oitavas (+24 semitons acima)","Escrito `C5` na clave de Sol; toca-se `C7` no teclado"],["`15mb`","*Quindicesima bassa*","-2 oitavas (-24 semitons abaixo)","Escrito `C3` na clave de Fá; toca-se `C1` no teclado"],["`loco`","No lugar escrito","0 oitavas (sem deslocamento)","Cancela a oitava anterior e restaura a altura literal"]]},{"t":"p","x":"Observe por que a segunda oitava recebe o número **15** (`15ma` e `15mb`) e não 16: na contagem diatônica inclusiva da música, uma oitava vai do 1º ao 8º grau (por exemplo, de `C` até `C`), e a segunda oitava parte desse 8º grau somando mais sete passos, chegando ao 15º grau."}]},{"id":"exemplos-repertorio-semitons","titulo":"Aplicação no repertório pianístico e transposição por semitons","blocos":[{"t":"lista","itens":["**Beethoven (Für Elise)**: na seção brilhante aguda, a mão direita lê notas confortáveis em torno de `E5` e `D#5` com `8va` acima da clave de Sol, soando em `E6` e `D#6`.","**Chopin (Noturno em Mi bemol Maior, Op. 9 nº 2)** e **Debussy (Clair de Lune)**: trechos ornamentados e arpejos celestiais usam `8va` para manter a leitura fluida sem saturar a parte superior da página.","**Erik Satie (Gymnopédie nº 1)** e **Chopin (Prelúdio em Dó menor, Op. 28 nº 20)**: notas graves profundas da mão esquerda utilizam `8vb` abaixo da clave de Fá para alcançar os bordões do piano.","**Transposição cromática por semitons**: além do deslocamento de oitavas inteiras (`±12` ou `±24` semitons), músicos frequentemente transpõem uma peça inteira em passos de 1 semitom para adequá-la à tessitura de um cantor ou instrumento acompanhador."]}]}],"pegadinhas":[{"armadilha":"Tocar duas oitavas acima quando aparece `15ma` achando que significa 15 teclas.","verdade":"O número `15` refere-se ao intervalo diatônico de décima quinta (duas oitavas), o que equivale exatamente a **24 semitons** (24 teclas cromáticas à direita no teclado)."},{"armadilha":"Ignorar o fim da linha tracejada de `8va` ou continuar transpondo no compasso seguinte.","verdade":"O efeito de `8va`, `8vb`, `15ma` ou `15mb` vale exclusivamente enquanto durar o colchete tracejado (ou até a indicação `loco`). Assim que o colchete termina com o gancho vertical, a leitura volta ao normal."}]},{"id":"tonalidades-armaduras","numero":3,"titulo":"Armaduras de Clave e Círculo de Quintas (24 Tonalidades)","resumo":"Domine a ordem fixa dos sustenidos e bemóis, as regras práticas para identificar tonalidades maiores e menores relativas e o efeito da armadura sobre a leitura.","ferramenta":"tonalidades","treinoInicial":{"mode":"armaduras","clef":"treble"},"enfases":[{"titulo":"Ordem imutável dos acidentes","detalhe":"Os sustenidos surgem sempre na ordem **Fá - Dó - Sol - Ré - Lá - Mi - Si** (`F#, C#, G#, D#, A#, E#, B#`). Os bemóis surgem exatamente na ordem inversa: **Si - Mi - Lá - Ré - Sol - Dó - Fá** (`Bb, Eb, Ab, Db, Gb, Cb, Fb`)."},{"titulo":"Regras de ouro para tonalidades maiores","detalhe":"Em armaduras com **sustenidos**, o último sustenido à direita é a sensível: suba **1 semitom** (meio tom) para encontrar a tônica maior. Em armaduras com **bemóis** (a partir de 2 bemóis), o **penúltimo bemol** dá diretamente o nome da tonalidade maior."},{"titulo":"A armadura vale para todas as oitavas","detalhe":"Um sustenido ou bemol na armadura de clave altera aquela nota em **todas as oitavas** da pauta durante a música inteira, até que um bequadro apareça no compasso ou a armadura mude."}],"secoes":[{"id":"ordem-acidentes","titulo":"Ordem dos sustenidos, ordem dos bemóis e círculo de quintas","blocos":[{"t":"p","x":"A **armadura de clave** é o conjunto de sustenidos ou bemóis posicionado logo após a clave, no início de cada pauta. Sua função é evitar a repetição constante de acidentes ao longo da partitura e declarar imediatamente em qual escala diatônica a música está construída."},{"t":"p","x":"No **círculo de quintas**, caminhar no sentido horário avança de quinta em quinta justa (`C`, `G`, `D`, `A`, `E`, `B`, `F#`), acrescentando um sustenido a cada passo. Caminhar no sentido anti-horário avança de quarta em quarta justa (`C`, `F`, `Bb`, `Eb`, `Ab`, `Db`, `Gb`), acrescentando um bemol a cada passo."},{"t":"tabela","titulo":"As 12 tonalidades maiores e suas relativas menores mais utilizadas","colunas":["Armadura","Acidentes alterados","Tonalidade Maior","Relativa menor"],"linhas":[["0 acidentes","Nenhum","Dó Maior (`C Major`)","Lá menor (`A minor`)"],["1 sustenido (`1#`)","`F#`","Sol Maior (`G Major`)","Mi menor (`E minor`)"],["2 sustenidos (`2#`)","`F#, C#`","Ré Maior (`D Major`)","Si menor (`B minor`)"],["3 sustenidos (`3#`)","`F#, C#, G#`","Lá Maior (`A Major`)","Fá# menor (`F# minor`)"],["4 sustenidos (`4#`)","`F#, C#, G#, D#`","Mi Maior (`E Major`)","Dó# menor (`C# minor`)"],["5 sustenidos (`5#`)","`F#, C#, G#, D#, A#`","Si Maior (`B Major`)","Sol# menor (`G# minor`)"],["6 sustenidos (`6#`)","`F#, C#, G#, D#, A#, E#`","Fá# Maior (`F# Major`)","Ré# menor (`D# minor`)"],["1 bemol (`1b`)","`Bb`","Fá Maior (`F Major`)","Ré menor (`D minor`)"],["2 bemóis (`2b`)","`Bb, Eb`","Sib Maior (`Bb Major`)","Sol menor (`G minor`)"],["3 bemóis (`3b`)","`Bb, Eb, Ab`","Mib Maior (`Eb Major`)","Dó menor (`C minor`)"],["4 bemóis (`4b`)","`Bb, Eb, Ab, Db`","Láb Maior (`Ab Major`)","Fá menor (`F minor`)"],["5 bemóis (`5b`)","`Bb, Eb, Ab, Db, Gb`","Réb Maior (`Db Major`)","Sib menor (`Bb minor`)"]]}]},{"id":"identificar-tonalidade-maior","titulo":"Como identificar tonalidades maiores a partir da armadura","blocos":[{"t":"lista","itens":["**Zero acidentes**: corresponde a **Dó Maior** (ou à sua relativa **Lá menor**). No piano, a escala de Dó Maior usa apenas teclas brancas.","**Um bemol (`Bb`)**: corresponde a **Fá Maior** (ou à relativa **Ré menor**). Como não há um penúltimo bemol antes de `Bb`, essa é a única tonalidade com bemóis cujo nome não traz o símbolo `b`.","**Dois ou mais bemóis**: leia o **penúltimo bemol** da esquerda para a direita. Por exemplo, com 3 bemóis (`Bb, Eb, Ab`), o penúltimo é `Eb`, logo a tonalidade maior é **Mib Maior**.","**Qualquer quantidade de sustenidos**: observe o **último sustenido** à direita e suba meio tom diatônico. Por exemplo, com 3 sustenidos (`F#, C#, G#`), o último é `G#`; meio tom acima está `A`, portanto a tonalidade é **Lá Maior**."]}]},{"id":"relativas-menores-armadura-ativa","titulo":"Tonalidades relativas menores e leitura com armadura ativa","blocos":[{"t":"p","x":"Cada armadura de clave pertence simultaneamente a uma tonalidade maior e à sua **relativa menor**. Para encontrar a relativa menor partindo da tônica maior, desça **3 semitons** (uma terça menor) ou procure o sexto grau da escala maior. Assim, a relativa de Dó Maior é **Lá menor**, e a relativa de Sol Maior é **Mi menor**."},{"t":"p","x":"Na prática ao piano, a armadura altera silenciosamente todas as notas daquela letra em qualquer oitava, **sem precisar desenhar um acidente ao lado de cada cabeça de nota**. Por exemplo, se a peça está em Sol Maior (`1#`: `F#`), toda vez que você vê uma nota escrita na linha ou espaço de Fá (`F3`, `F4` ou `F5`) sem um bequadro explícito, deve tocar `F#3`, `F#4` ou `F#5`."},{"t":"destaque","tipo":"info","rotulo":"Escala menor natural versus harmônica","x":"A armadura exibe as notas da **escala menor natural**. Contudo, no repertório clássico e popular é muito frequente elevar o 7º grau em 1 semitom por meio de um acidente ocorrente no compasso (criando a **escala menor harmônica** e o acorde dominante maior com sétima, como `E7` em Lá menor)."}]}],"pegadinhas":[{"armadilha":"Esquecer o acidente da armadura ao ler uma nota em outra oitava (por exemplo, ver `F4` no primeiro espaço de Sol Maior e tocar `F4` natural).","verdade":"Embora o sustenido da armadura de Sol Maior seja desenhado na quinta linha (`F5`), ele transforma **todos** os Fás da pauta (`F2`, `F3`, `F4`, `F5`) em Fá sustenido, salvo indicação de bequadro."},{"armadilha":"Confundir Fá Maior (1 bemol) aplicando a regra de subir meio tom usada para sustenidos.","verdade":"A regra de subir meio tom do último acidente vale **apenas para sustenidos**. Para bemóis, memoriza-se Fá Maior (1 bemol) e usa-se o **penúltimo bemol** a partir de 2 bemóis."}]},{"id":"acordes-harmonia","numero":4,"titulo":"Formação de Acordes, Inversões e Campo Harmônico","resumo":"Entenda a construção de tríades e tétrades por empilhamento de terças, a grafia enarmônica correta, as inversões no teclado e as funções harmônicas.","ferramenta":"acordes","treinoInicial":{"mode":"teclado","clef":"grand"},"enfases":[{"titulo":"Acordes são construídos em terças","detalhe":"A grafia correta de um acorde respeita o **empilhamento de letras alternadas** (fundamental, terça, quinta, sétima). Por isso, o acorde de Fá sustenido maior (`F#`) escreve-se com `F# - A# - C#`, e nunca `F# - Bb - C#`, mesmo que `A#` e `Bb` acionem a mesma tecla física."},{"titulo":"Inversões mudam o baixo, não a identidade","detalhe":"Quando transportamos a fundamental uma oitava acima para deixar a terça no baixo (**1ª inversão**) ou a quinta no baixo (**2ª inversão**), as notas do acorde permanecem as mesmas, mas a sonoridade e a fluidez de encadeamento de mãos no piano melhoram muito."},{"titulo":"Tônica, subdominante e dominante","detalhe":"Todo campo harmônico organiza a narrativa musical em três pilares funcionais: **Tônica** (repouso e chegada), **Subdominante** (afastamento e preparação) e **Dominante** (tensão máxima que pede resolução de volta à tônica)."}],"secoes":[{"id":"triades-tetrades","titulo":"Tríades, tétrades e fórmulas intervalares","blocos":[{"t":"p","x":"Um **acorde** nasce quando soam três ou mais notas distintas simultaneamente. A estrutura mais elementar é a **tríade**, formada pela **Fundamental (Tônica)**, sua **Terça** e sua **Quinta**. Ao empilhar mais uma terça acima da quinta, obtemos uma **tétrade** (acorde com sétima)."},{"t":"tabela","titulo":"Principais qualidades de acordes e suas fórmulas a partir da fundamental","colunas":["Qualidade do acorde","Exemplo em Dó","Estrutura de intervalos","Distância em semitons"],"linhas":[["Tríade Maior","`C` (`C - E - G`)","Tônica, 3ª Maior, 5ª Justa","0, +4, +7"],["Tríade Menor","`Cm` (`C - Eb - G`)","Tônica, 3ª menor, 5ª Justa","0, +3, +7"],["Tríade Diminuta","`Cdim` (`C - Eb - Gb`)","Tônica, 3ª menor, 5ª diminuta","0, +3, +6"],["Tríade Aumentada","`Caug` (`C - E - G#`)","Tônica, 3ª Maior, 5ª aumentada","0, +4, +8"],["7ª Dominante","`C7` (`C - E - G - Bb`)","Tônica, 3ª Maior, 5ª Justa, 7ª menor","0, +4, +7, +10"],["7ª Maior","`Cmaj7` (`C - E - G - B`)","Tônica, 3ª Maior, 5ª Justa, 7ª Maior","0, +4, +7, +11"],["Menor com 7ª","`Cm7` (`C - Eb - G - Bb`)","Tônica, 3ª menor, 5ª Justa, 7ª menor","0, +3, +7, +10"],["Meio-diminuto","`Cm7(b5)` (`C - Eb - Gb - Bb`)","Tônica, 3ª menor, 5ª dim., 7ª menor","0, +3, +6, +10"]]}]},{"id":"enarmonia-inversoes","titulo":"Grafia enarmônica na partitura e inversões no piano","blocos":[{"t":"p","x":"No piano, `F#` e `Gb` correspondem à mesma tecla física (**enarmonia**), mas na partitura a escolha da letra correta mantém o desenho visual de empilhamento simétrico (linha sobre linha sobre linha, ou espaço sobre espaço sobre espaço). Em `C#m`, por exemplo, a terça menor de `C#` precisa ser alguma nota `E` (no caso, `E` natural), jamais `Fb`."},{"t":"lista","itens":["**Posição fundamental**: a nota mais grave (o baixo) é a fundamental do acorde (exemplo em `C`: `C4 - E4 - G4`).","**1ª inversão**: a terça passa a ser a nota mais grave (`E4 - G4 - C5`). Gera sonoridade mais leve e melódica.","**2ª inversão**: a quinta passa a ser a nota mais grave (`G4 - C5 - E5`). Muito usada em cadências clássicas.","**3ª inversão (exclusiva de tétrades)**: a sétima assume o baixo (`Bb4 - C5 - E5 - G5` em `C7`), criando forte impulso de movimento."]}]},{"id":"campo-harmonico-funcoes","titulo":"Campo harmônico e funções na prática pianística","blocos":[{"t":"p","x":"Quando construímos tríades ou tétrades usando apenas as sete notas de uma tonalidade, geramos o **campo harmônico** dessa tonalidade. Em qualquer tonalidade maior, os acordes seguem sempre a mesma ordem de qualidades: `I` Maior, `II` menor, `III` menor, `IV` Maior, `V` Maior (ou `V7` dominante), `VI` menor e `VII` diminuto."},{"t":"tabela","titulo":"Funções harmônicas clássicas exemplificadas em Dó Maior","colunas":["Função harmônica","Graus principais","Exemplos em Dó Maior","Sensação sonora na música"],"linhas":[["Tônica","`I`, `VI`, `III`","`C`, `Am`, `Em`","Estabilidade, repouso e sensação de conclusão"],["Subdominante","`IV`, `II`","`F`, `Dm`","Afastamento suave da casa e preparação de caminho"],["Dominante","`V`, `V7`, `VII`","`G`, `G7`, `Bdim`","Tensão e expectativa que pedem resolução na Tônica"]]}]}],"pegadinhas":[{"armadilha":"Confundir o símbolo `C7` com acorde de Dó com sétima maior.","verdade":"Na cifra universal, o número `7` sozinho significa **sétima menor** (`Bb` em Dó), formando o acorde dominante (`C - E - G - Bb`). Para indicar a sétima maior (`B` natural), usa-se `Cmaj7` ou `C7M`."},{"armadilha":"Achar que o acorde invertido muda de nome para o nome da nota do baixo.","verdade":"As notas `E - G - C` continuam formando o acorde de **Dó Maior (`C`) em 1ª inversão** (cifrado como `C/E`), e não um acorde de Mi menor."}]}],"glossario":[{"termo":"Acidente","definicao":"Sinal gráfico (`#` sustenido, `b` bemol ou `♮` bequadro) que altera a altura natural de uma nota em um semitom ou cancela uma alteração prévia."},{"termo":"Armadura de clave","definicao":"Conjunto de sustenidos ou bemóis colocado logo após a clave no início da pauta, definindo a tonalidade da obra e alterando aquelas notas em todas as oitavas."},{"termo":"Bequadro","definicao":"Sinal (`♮`) que anula o efeito de um sustenido ou bemol da armadura de clave ou de um acidente anterior dentro do mesmo compasso."},{"termo":"Cadência","definicao":"Progressão de acordes que cria pontuação musical de repouso ou suspensão, como a cadência autêntica clássica formada pelos graus `I - IV - V - I`."},{"termo":"Círculo de quintas","definicao":"Diagrama circular que organiza as 12 tonalidades maiores e suas 12 relativas menores de acordo com a quantidade de sustenidos (sentido horário) e bemóis (sentido anti-horário)."},{"termo":"Clave de Fá","definicao":"Símbolo posicionado no pentagrama inferior que fixa a quarta linha na nota `F3` (Fá 3), orientando a leitura das regiões média e grave."},{"termo":"Clave de Sol","definicao":"Símbolo posicionado no pentagrama superior cuja espiral envolve a segunda linha, fixando-a na nota `G4` (Sol 4) para leitura das regiões média e aguda."},{"termo":"Dó central (C4)","definicao":"Nota de referência central do piano, correspondente à tecla 40 de 88, frequência aproximada de 261,63 hertz e número 60 na interface digital de instrumentos musicais (MIDI). Escreve-se na linha suplementar central entre as duas claves."},{"termo":"Enarmonia","definicao":"Relação entre duas notas ou acordes escritos com nomes diferentes que produzem exatamente a mesma altura sonora no piano (como `F#3` e `Gb3`, ou `E#4` e `F4`)."},{"termo":"Inversão de acorde","definicao":"Disposição de um acorde em que a nota mais grave (o baixo) não é a fundamental, mas sim a terça (1ª inversão), a quinta (2ª inversão) ou a sétima (3ª inversão)."},{"termo":"Linha suplementar","definicao":"Pequeno traço horizontal desenhado acima ou abaixo do pentagrama para escrever notas que ultrapassam o limite das cinco linhas principais."},{"termo":"Loco","definicao":"Indicação usada após um colchete de oitava (`8va`, `8vb`, `15ma` ou `15mb`) para avisar ao pianista que as notas voltam a soar exatamente na altura escrita."},{"termo":"Notação científica inglesa","definicao":"Sistema padronizado que combina a letra da nota (`C` a `B`), o acidente (`#` ou `b`) e o número da oitava (`0` a `8`), identificando cada tecla de forma inequívoca (por exemplo, `C4`, `F#3`, `Bb4`)."},{"termo":"Oitava (8va / 8vb / 15ma / 15mb)","definicao":"Indicação de transposição em oitavas inteiras na partitura: `8va` sobe 12 semitons, `8vb` desce 12 semitons, `15ma` sobe 24 semitons e `15mb` desce 24 semitons."},{"termo":"Pauta dupla","definicao":"Conjunto de dois pentagramas unidos por uma chave à esquerda (clave de Sol em cima e clave de Fá embaixo), padrão para partituras de piano."},{"termo":"Sensível","definicao":"Sétimo grau da escala maior (ou menor harmônica), situado a apenas 1 semitom abaixo da tônica, com forte tendência melódica de resolução ascendente."},{"termo":"Tétrade","definicao":"Acorde de quatro notas distintas formado por empilhamento de terças: fundamental, terça, quinta e sétima."},{"termo":"Tonalidade relativa","definicao":"Par formado por uma tonalidade maior e uma tonalidade menor que compartilham exatamente a mesma armadura de clave e as mesmas sete notas naturais da escala (por exemplo, Dó Maior e Lá menor)."},{"termo":"Tríade","definicao":"Acorde básico de três notas formado por fundamental, terça e quinta."}],"flashcards":[{"id":"fc-n01","topico":"leitura-claves","categoria":"nota-na-clave","frente":"Identifique esta nota na pauta em notação inglesa com oitava:","staffNote":{"clef":"treble","letter":"C","accidental":"natural","octave":4},"verso":"**C4** (Dó 4 — Dó central)\n\nFica na primeira linha suplementar inferior da clave de Sol, formando a ponte central para a clave de Fá. Corresponde à tecla 40 de 88 e ao número MIDI 60.","dica":"É o único Dó situado bem no meio entre os dois pentagramas da pauta dupla."},{"id":"fc-n02","topico":"leitura-claves","categoria":"nota-na-clave","frente":"Qual é esta nota exibida na clave de Sol (com oitava)?","staffNote":{"clef":"treble","letter":"G","accidental":"natural","octave":4},"verso":"**G4** (Sol 4)\n\nSegunda linha da clave de Sol, contando de baixo para cima.","dica":"A espiral central da clave de Sol nasce exatamente abraçando esta segunda linha."},{"id":"fc-n03","topico":"leitura-claves","categoria":"nota-na-clave","frente":"Identifique a nota mostrada na clave de Sol (notação inglesa com oitava):","staffNote":{"clef":"treble","letter":"E","accidental":"natural","octave":5},"verso":"**E5** (Mi 5)\n\nQuarto espaço da clave de Sol (de baixo para cima).","dica":"Nos espaços da clave de Sol (F - A - C - E), o quarto espaço é a letra E."},{"id":"fc-n04","topico":"leitura-claves","categoria":"nota-na-clave","frente":"Qual é esta nota com acidente na clave de Sol?","staffNote":{"clef":"treble","letter":"B","accidental":"b","octave":4},"verso":"**Bb4** (Sib 4)\n\nTerceira linha da clave de Sol (`B4`) rebaixada em 1 semitom pelo bemol.","dica":"A linha do meio na clave de Sol é sempre Si 4 (`B4`). Com bemol, toca-se a tecla preta imediatamente à esquerda."},{"id":"fc-n05","topico":"leitura-claves","categoria":"nota-na-clave","frente":"Identifique esta nota acima do pentagrama da clave de Sol:","staffNote":{"clef":"treble","letter":"A","accidental":"natural","octave":5},"verso":"**A5** (Lá 5)\n\nPrimeira linha suplementar superior da clave de Sol.","dica":"A quinta linha é `F5`, o espaço acima dela é `G5`, e o primeiro traço suplementar acima é `A5`."},{"id":"fc-n06","topico":"leitura-claves","categoria":"nota-na-clave","frente":"Qual é esta nota na clave de Sol (notação inglesa com oitava)?","staffNote":{"clef":"treble","letter":"F","accidental":"natural","octave":4},"verso":"**F4** (Fá 4)\n\nPrimeiro espaço da clave de Sol.","dica":"Fica imediatamente abaixo da linha âncora `G4` e inicia a sequência F - A - C - E."},{"id":"fc-n07","topico":"leitura-claves","categoria":"nota-na-clave","frente":"Identifique esta nota alterada na clave de Sol:","staffNote":{"clef":"treble","letter":"C","accidental":"#","octave":5},"verso":"**C#5** (Dó# 5)\n\nTerceiro espaço da clave de Sol (`C5`) elevado em 1 semitom pelo sustenido.","dica":"Terceiro espaço da palavra F - A - C - E é `C5`, uma oitava acima do Dó central."},{"id":"fc-n08","topico":"leitura-claves","categoria":"nota-na-clave","frente":"Qual é esta nota exibida na clave de Fá (notação inglesa com oitava)?","staffNote":{"clef":"bass","letter":"F","accidental":"natural","octave":3},"verso":"**F3** (Fá 3)\n\nQuarta linha da clave de Fá, exatamente entre os dois pontos da clave.","dica":"É a âncora principal da clave de Fá, cinco teclas brancas abaixo do Dó central (`C4`)."},{"id":"fc-n09","topico":"leitura-claves","categoria":"nota-na-clave","frente":"Identifique esta nota na clave de Fá (atenção à oitava!):","staffNote":{"clef":"bass","letter":"C","accidental":"natural","octave":3},"verso":"**C3** (Dó 3)\n\nSegundo espaço da clave de Fá. Soa uma oitava inteira abaixo do Dó central (`C4`).","dica":"Nunca confunda o segundo espaço (`C3`, MIDI 48) com o Dó central (`C4`, MIDI 60)."},{"id":"fc-n10","topico":"leitura-claves","categoria":"nota-na-clave","frente":"Qual é esta nota com acidente na clave de Fá?","staffNote":{"clef":"bass","letter":"F","accidental":"#","octave":3},"verso":"**F#3** (Fá# 3)\n\nQuarta linha da clave de Fá (`F3`) elevada em 1 semitom pelo sustenido.","dica":"Localize a linha dos dois pontos (`F3`) e desloque um semitom à direita para `F#3`."},{"id":"fc-n11","topico":"leitura-claves","categoria":"nota-na-clave","frente":"Identifique esta nota grave na primeira linha da clave de Fá:","staffNote":{"clef":"bass","letter":"G","accidental":"natural","octave":2},"verso":"**G2** (Sol 2)\n\nPrimeira linha (inferior) da clave de Fá.","dica":"A base do pentagrama na clave de Fá é `G2` (uma oitava abaixo de `G3`, quarto espaço)."},{"id":"fc-n12","topico":"leitura-claves","categoria":"nota-na-clave","frente":"Qual é esta nota na linha suplementar superior da clave de Fá?","staffNote":{"clef":"bass","letter":"C","accidental":"natural","octave":4},"verso":"**C4** (Dó 4 — Dó central)\n\nPrimeira linha suplementar superior da clave de Fá.","dica":"Mesma tecla do `C4` escrito abaixo da clave de Sol: a quinta linha é `A3`, o espaço acima é `B3`, e a linha seguinte é `C4`."},{"id":"fc-n13","topico":"leitura-claves","categoria":"nota-na-clave","frente":"Identifique esta nota na linha suplementar inferior da clave de Fá:","staffNote":{"clef":"bass","letter":"E","accidental":"natural","octave":2},"verso":"**E2** (Mi 2)\n\nPrimeira linha suplementar inferior da clave de Fá.","dica":"A primeira linha é `G2`, o espaço logo abaixo é `F2`, e o primeiro traço suplementar abaixo é `E2`."},{"id":"fc-n14","topico":"leitura-claves","categoria":"nota-na-clave","frente":"Qual é esta nota com bemol na clave de Fá?","staffNote":{"clef":"bass","letter":"E","accidental":"b","octave":3},"verso":"**Eb3** (Mib 3)\n\nTerceiro espaço da clave de Fá (`E3`) rebaixado em 1 semitom.","dica":"Fica imediatamente abaixo da linha âncora `F3` (quarta linha)."},{"id":"fc-r01","topico":"leitura-claves","categoria":"claves-referencias","frente":"Qual é a notação inglesa, o número da tecla (de 1 a 88) e o número MIDI do Dó central?","verso":"**C4** · **Tecla 40 de 88** · **Número MIDI 60**\n\nFrequência aproximada de 261,63 hertz.","dica":"Não confunda `C4` (MIDI 60) com `C3` (MIDI 48, uma oitava abaixo)."},{"id":"fc-r02","topico":"leitura-claves","categoria":"claves-referencias","frente":"Qual linha e qual nota servem de âncora para a clave de Sol?","verso":"**2ª linha (de baixo para cima) = `G4` (Sol 4)**\n\nA espiral da clave de Sol circunda essa segunda linha.","dica":"A clave de Sol também é chamada de clave de G."},{"id":"fc-r03","topico":"leitura-claves","categoria":"claves-referencias","frente":"Qual linha e qual nota servem de âncora para a clave de Fá?","verso":"**4ª linha (de baixo para cima) = `F3` (Fá 3)**\n\nOs dois pontos da clave ficam exatamente acima e abaixo dessa quarta linha.","dica":"Entre `F3` e `C4` há cinco teclas brancas de subida (`F3 - G3 - A3 - B3 - C4`)."},{"id":"fc-r04","topico":"leitura-claves","categoria":"claves-referencias","frente":"Na notação inglesa, qual nota está imediatamente à esquerda de `C4` no teclado?","verso":"**`B3` (Si 3)**\n\nA numeração de oitava muda sempre na nota Dó (`C`). Portanto, todas as notas de `C3` até `B3` pertencem à oitava 3.","dica":"A ordem é `A3`, `B3`, e então o salto para `C4`."},{"id":"fc-r05","topico":"leitura-claves","categoria":"claves-referencias","frente":"Qual tecla física acionamos ao ler `E#4` ou `Cb4` na partitura?","verso":"**`E#4` aciona a tecla de `F4`** e **`Cb4` aciona a tecla de `B3`**.\n\nPor não existir tecla preta entre Mi e Fá nem entre Si e Dó, o deslocamento de 1 semitom cai sobre a tecla branca vizinha.","dica":"Sustenido significa sempre 1 semitom à direita; bemol significa 1 semitom à esquerda."},{"id":"fc-r06","topico":"leitura-claves","categoria":"claves-referencias","frente":"Qual é a diferença de altura entre o segundo espaço da clave de Fá e o terceiro espaço da clave de Sol?","verso":"**Duas oitavas exatas (24 semitons)**.\n\nO segundo espaço da clave de Fá é `C3` e o terceiro espaço da clave de Sol é `C5`, estando `C4` exatamente no meio entre os dois.","dica":"`C3`, `C4` (ponte) e `C5` formam uma simetria perfeita na pauta dupla."},{"id":"fc-o01","topico":"oitavas-transposicao","categoria":"oitavas-transposicao","frente":"Se a partitura exibe `C5` na clave de Sol com a indicação `8va` acima da pauta, qual tecla real você deve tocar?","verso":"**`C6`** (Dó 6)\n\nA marcação `8va` (*ottava alta*) desloca a execução **1 oitava acima (+12 semitons)**.","dica":"`8va` sempre aparece acima do pentagrama para regiões agudas."},{"id":"fc-o02","topico":"oitavas-transposicao","categoria":"oitavas-transposicao","frente":"Se a partitura exibe `G2` na clave de Fá com a indicação `8vb` abaixo da pauta, qual tecla real você deve tocar?","verso":"**`G1`** (Sol 1)\n\nA marcação `8vb` (*ottava bassa*) desloca a execução **1 oitava abaixo (-12 semitons)**.","dica":"O `b` de `8vb` lembra *bassa* (baixo/grave)."},{"id":"fc-o03","topico":"oitavas-transposicao","categoria":"oitavas-transposicao","frente":"Quantos semitons e quantas oitavas a indicação `15ma` desloca na execução ao piano?","verso":"**+2 oitavas (+24 semitons acima)**.\n\nSe a nota escrita for `E5`, você tocará `E7`.","dica":"Na contagem inclusiva diatônica, a primeira oitava vai até 8 e a segunda oitava vai até 15."},{"id":"fc-o04","topico":"oitavas-transposicao","categoria":"oitavas-transposicao","frente":"Qual é a nota real tocada quando um trecho na clave de Fá traz `C3` sob a indicação `15mb`?","verso":"**`C1`** (Dó 1)\n\n`15mb` (*quindicesima bassa*) desloca a execução **2 oitavas abaixo (-24 semitons)**.","dica":"Muito usada para alcançar os extremos graves próximos à nota `A0`."},{"id":"fc-o05","topico":"oitavas-transposicao","categoria":"oitavas-transposicao","frente":"O que significa a palavra `loco` escrita após um colchete de `8va` ou `8vb`?","verso":"**Retornar à altura escrita (0 oitavas de deslocamento)**.\n\nCancela a transposição de oitava e instrui a tocar exatamente na posição literal da pauta.","dica":"Do italiano, literalmente 'no lugar'."},{"id":"fc-o06","topico":"oitavas-transposicao","categoria":"oitavas-transposicao","frente":"Ao transpor uma melodia que começa em `C4` em `+3 semitons`, qual é a nova nota de partida?","verso":"**`Eb4` ou `D#4`** (MIDI 63).\n\nSubir 3 semitons a partir de `C4` (MIDI 60) leva à altura equivalente a uma terça menor acima.","dica":"Contando tecla a tecla a partir de `C4`: `C#4` (+1), `D4` (+2), `D#4 / Eb4` (+3)."},{"id":"fc-a01","topico":"tonalidades-armaduras","categoria":"armaduras-clave","frente":"Qual é a ordem fixa de entrada dos sustenidos nas armaduras de clave?","verso":"**`F#` - `C#` - `G#` - `D#` - `A#` - `E#` - `B#`**\n\n(Fá, Dó, Sol, Ré, Lá, Mi, Si).","dica":"A ordem dos bemóis é exatamente a leitura de trás para frente."},{"id":"fc-a02","topico":"tonalidades-armaduras","categoria":"armaduras-clave","frente":"Qual é a ordem fixa de entrada dos bemóis nas armaduras de clave?","verso":"**`Bb` - `Eb` - `Ab` - `Db` - `Gb` - `Cb` - `Fb`**\n\n(Si, Mi, Lá, Ré, Sol, Dó, Fá).","dica":"Memorize a sequência inversa dos sustenidos."},{"id":"fc-a03","topico":"tonalidades-armaduras","categoria":"armaduras-clave","frente":"Uma partitura exibe 3 sustenidos (`F#, C#, G#`) na armadura. Quais são a tonalidade maior e sua relativa menor?","verso":"**Lá Maior (`A Major`)** e sua relativa **Fá# menor (`F# minor`)**.\n\nO último sustenido é `G#`; subindo 1 semitom chegamos a `A`.","dica":"Para achar a relativa menor a partir de Lá Maior, desça 3 semitons: `F#`."},{"id":"fc-a04","topico":"tonalidades-armaduras","categoria":"armaduras-clave","frente":"Uma partitura exibe 3 bemóis (`Bb, Eb, Ab`) na armadura. Quais são a tonalidade maior e sua relativa menor?","verso":"**Mib Maior (`Eb Major`)** e sua relativa **Dó menor (`C minor`)**.\n\nO penúltimo bemol é `Eb`, dando diretamente a tonalidade maior.","dica":"Dó menor (relativa de Mib Maior) é a tonalidade da 5ª Sinfonia de Beethoven."},{"id":"fc-a05","topico":"tonalidades-armaduras","categoria":"armaduras-clave","frente":"Quais acidentes compõem a armadura de **Mi Maior (`E Major`)** e qual é sua relativa menor?","verso":"**4 sustenidos (`F#, C#, G#, D#`)** · Relativa menor: **Dó# menor (`C# minor`)**.","dica":"A sensível de Mi Maior é `D#`; conte na ordem até chegar a `D#`: Fá, Dó, Sol, Ré."},{"id":"fc-a06","topico":"tonalidades-armaduras","categoria":"armaduras-clave","frente":"Se a armadura ativa está em **Fá Maior (`1b`: `Bb`)**, qual tecla devemos tocar ao ler a terceira linha da clave de Sol (`B4`) sem bequadro?","verso":"**`Bb4` (Sib 4)**.\n\nA armadura aplica o bemol automaticamente a todas as notas da letra `B` em qualquer oitava, salvo quando cancelada por um bequadro (`♮`).","dica":"Lembre sempre de conferir a armadura no início da linha antes de tocar notas naturais."},{"id":"fc-h01","topico":"acordes-harmonia","categoria":"acordes-harmonia","frente":"Qual é a diferença estrutural entre uma tríade maior (`C`) e uma tríade menor (`Cm`)?","verso":"A **terça**: na tríade maior a terça está a **4 semitons** da fundamental (`C - E - G`), enquanto na tríade menor ela é abaixada em 1 semitom, ficando a **3 semitons** (`C - Eb - G`).","dica":"Ambas mantêm a quinta justa (+7 semitons)."},{"id":"fc-h02","topico":"acordes-harmonia","categoria":"acordes-harmonia","frente":"Quais notas compõem os acordes `G7` e `Gmaj7`, e qual é a diferença entre eles?","verso":"**`G7`** (7ª dominante): `G - B - D - F` (sétima menor, +10 semitons).\n**`Gmaj7`** (7ª maior): `G - B - D - F#` (sétima maior, +11 semitons).","dica":"O símbolo `7` isolado indica sempre sétima menor; `maj7` indica sétima maior."},{"id":"fc-h03","topico":"acordes-harmonia","categoria":"acordes-harmonia","frente":"Por que o acorde de `F#` Maior é grafado como `F# - A# - C#` e não como `F# - Bb - C#`?","verso":"Pelo **empilhamento de terças (letras alternadas)**: a terça de Fá é sempre algum tipo de **Lá (`A`)**, nunca Si (`B`). Na partitura, `F# - A# - C#` preserva o desenho limpo de terças consecutivas.","dica":"Para conferir a grafia de uma tríade, pule sempre uma letra do alfabeto musical: de `F`, pule `G` para chegar a `A`, e pule `B` para chegar a `C`."},{"id":"fc-h04","topico":"acordes-harmonia","categoria":"acordes-harmonia","frente":"Qual nota ocupa o baixo na **1ª inversão** e na **2ª inversão** de uma tríade?","verso":"**1ª inversão**: a **terça** fica no baixo.\n**2ª inversão**: a **quinta** fica no baixo.\n\nPor exemplo, em `F` (`F - A - C`): `A - C - F` é 1ª inversão (`F/A`) e `C - F - A` é 2ª inversão (`F/C`).","dica":"A 3ª inversão só existe a partir de tétrades, colocando a sétima no baixo."}]}</script>
+<script id="app-data" type="application/json">{"meta":{"titulo":"Guia de Partituras e Teclado para Piano","subtitulo":"Leitura nas claves de Sol e Fá, oitavas, armaduras de clave e harmonia","disciplina":"Música · Piano","nivel":"completo","cor":"azul","chaveArmazenamento":"guia_piano_partituras_v2","aviso":"Plataforma offline para estudo progressivo de partituras, leitura nas duas claves, armaduras de clave, formação de acordes e treino prático com teclado interativo e conexão por interface digital de instrumentos musicais (MIDI).","siglas":{"MIDI":"interface digital de instrumentos musicais"}},"topicos":[{"id":"leitura-claves","curto":"Leitura nas claves","numero":1,"titulo":"Leitura nas Claves de Sol e Fá e o Dó Central (C4)","resumo":"Compreenda a anatomia da pauta dupla, os pontos de referência das duas claves, a ponte do Dó central e a notação inglesa com oitava.","ferramenta":"partitura","treinoInicial":{"mode":"teclado","clef":"grand"},"enfases":[{"titulo":"Dó central é sempre C4","detalhe":"Na notação científica inglesa adotada em pianos digitais e partituras modernas, o **Dó central** corresponde exatamente à nota `C4` (tecla 40 do piano de 88 teclas e número 60 na interface digital de instrumentos musicais (MIDI)). Ele jamais deve ser confundido com `C3` (número 48), que soa uma oitava inteira abaixo."},{"titulo":"Pontos de referência antes da contagem","detalhe":"Em vez de contar todas as linhas a partir de baixo sempre que vê uma nota, memorize o **Sol 4 (`G4`)** na segunda linha da clave de Sol e o **Fá 3 (`F3`)** na quarta linha da clave de Fá. Toda leitura veloz nasce da distância curta a partir dessas duas âncoras."},{"titulo":"A mesma nota em duas claves","detalhe":"O `C4` aparece abaixo do pentagrama superior (primeira linha suplementar inferior da clave de Sol) e também acima do pentagrama inferior (primeira linha suplementar superior da clave de Fá). Ambas as escritas representam exatamente a mesma tecla física."}],"secoes":[{"id":"pauta-dupla","titulo":"Anatomia da pauta dupla e ponte do Dó central","blocos":[{"t":"p","x":"A partitura de piano organiza-se em uma **pauta dupla** (também chamada de *grand staff* ou sistema pianístico), formada por dois pentagramas ligados à esquerda por uma chave vertical. O pentagrama superior recebe a **clave de Sol**, geralmente destinada à mão direita e às regiões média e aguda; o pentagrama inferior recebe a **clave de Fá**, destinada à mão esquerda e às regiões média e grave."},{"t":"p","x":"Entre os dois pentagramas existe uma linha invisível que só é desenhada quando aparece uma nota sobre ela: é a **linha suplementar do Dó central (`C4`)**. Quando olhamos para as onze linhas contínuas imaginárias que formam esse grande sistema (cinco linhas da clave de Fá, a linha central de `C4` e cinco linhas da clave de Sol), percebemos que as duas claves não são dois mundos separados, mas sim uma escada contínua de alturas."},{"t":"svg","titulo":"Mapa das referências principais na pauta dupla","legenda":"A linha tracejada central indica o Dó central (C4), conectando a quarta linha da clave de Fá (F3) e a segunda linha da clave de Sol (G4).","svg":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 380 190' width='380' height='190'><g stroke='currentColor' stroke-width='1.3' fill='none' opacity='0.85'><line x1='45' y1='26' x2='350' y2='26'/><line x1='45' y1='38' x2='350' y2='38'/><line x1='45' y1='50' x2='350' y2='50'/><line x1='45' y1='62' x2='350' y2='62'/><line x1='45' y1='74' x2='350' y2='74'/><line x1='45' y1='114' x2='350' y2='114'/><line x1='45' y1='126' x2='350' y2='126'/><line x1='45' y1='138' x2='350' y2='138'/><line x1='45' y1='150' x2='350' y2='150'/><line x1='45' y1='162' x2='350' y2='162'/><line x1='45' y1='26' x2='45' y2='162' stroke-width='2'/><\/g><path d='M36 26 C24 62 24 62 18 94 C24 126 24 126 36 162' stroke='currentColor' stroke-width='2.2' fill='none'/><line x1='65' y1='94' x2='350' y2='94' stroke='var(--warn)' stroke-width='1.4' stroke-dasharray='4,4'/><text x='62' y='66' font-size='26' fill='var(--ac)' font-family='serif'>𝄞<\/text><text x='62' y='146' font-size='24' fill='var(--warn)' font-family='serif'>𝄢<\/text><circle cx='145' cy='126' r='6' fill='var(--warn)'/><text x='158' y='130' font-size='13' font-weight='700' fill='currentColor'>F3 (4ª linha da clave de Fá)<\/text><line x1='128' y1='94' x2='162' y2='94' stroke='var(--warn)' stroke-width='2'/><circle cx='145' cy='94' r='6' fill='var(--warn)'/><text x='158' y='98' font-size='13' font-weight='700' fill='var(--warn)'>C4 (Dó central · ponte)<\/text><circle cx='145' cy='62' r='6' fill='var(--ac)'/><text x='158' y='66' font-size='13' font-weight='700' fill='var(--ac)'>G4 (2ª linha da clave de Sol)<\/text><\/svg>"},{"t":"destaque","tipo":"atencao","rotulo":"Atenção ao número da oitava","x":"No piano completo de 88 teclas (de `A0` a `C8`), cada novo Dó inicia uma nova numeração de oitava. Assim, `B3` é imediatamente vizinho à esquerda de `C4`. O `C3` fica uma oitava abaixo do Dó central e é escrito no segundo espaço da clave de Fá, bem distante do centro da pauta dupla."}]},{"id":"clave-de-sol","titulo":"Clave de Sol: referência, linhas e espaços","blocos":[{"t":"p","x":"A **clave de Sol** (ou clave de G) desenha sua espiral inicial exatamente ao redor da **segunda linha** do pentagrama, contando de baixo para cima. Essa marcação determina que qualquer nota colocada na segunda linha é o **Sol 4 (`G4`)**, localizado cinco teclas brancas acima do Dó central."},{"t":"tabela","titulo":"Posições dentro do pentagrama na clave de Sol (de baixo para cima)","colunas":["Posição na pauta","Nota em notação inglesa","Solfejo correspondente","Referência prática no teclado"],"linhas":[["1ª linha (inferior)","`E4`","Mi 4","Duas teclas brancas acima de C4"],["1º espaço","`F4`","Fá 4","Logo abaixo da espiral de G4"],["2ª linha (âncora)","`G4`","Sol 4","Centro da espiral da clave de Sol"],["2º espaço","`A4`","Lá 4","Referência de afinação em 440 hertz"],["3ª linha (central)","`B4`","Si 4","Uma tecla branca abaixo de C5"],["3º espaço","`C5`","Dó 5","Uma oitava acima do Dó central"],["4ª linha","`D5`","Ré 5","Logo acima de C5"],["4º espaço","`E5`","Mi 5","Uma oitava acima de E4"],["5ª linha (superior)","`F5`","Fá 5","Topo do pentagrama sem linhas extras"]]},{"t":"destaque","tipo":"macete","rotulo":"Para lembrar","x":"Os quatro espaços da clave de Sol, de baixo para cima, formam a palavra inglesa **F - A - C - E** (`F4`, `A4`, `C5`, `E5`). Já as cinco linhas formam a sequência **E - G - B - D - F** (`E4`, `G4`, `B4`, `D5`, `F5`)."}]},{"id":"clave-de-fa","titulo":"Clave de Fá: referência, linhas e espaços","blocos":[{"t":"p","x":"A **clave de Fá** (ou clave de F) possui dois pontos que abraçam a **quarta linha** do pentagrama inferior, contando de baixo para cima. Isso define que a quarta linha é o **Fá 3 (`F3`)**, situado cinco teclas brancas abaixo do Dó central (`C4`)."},{"t":"tabela","titulo":"Posições dentro do pentagrama na clave de Fá (de baixo para cima)","colunas":["Posição na pauta","Nota em notação inglesa","Solfejo correspondente","Referência prática no teclado"],"linhas":[["1ª linha (inferior)","`G2`","Sol 2","Base grave dentro do pentagrama"],["1º espaço","`A2`","Lá 2","Uma oitava abaixo de A3"],["2ª linha","`B2`","Si 2","Vizinha esquerda de C3"],["2º espaço","`C3`","Dó 3","Uma oitava abaixo do Dó central"],["3ª linha (central)","`D3`","Ré 3","Entre C3 e E3"],["3º espaço","`E3`","Mi 3","Logo abaixo da linha âncora F3"],["4ª linha (âncora)","`F3`","Fá 3","Linha abraçada pelos dois pontos da clave"],["4º espaço","`G3`","Sol 3","Quinta justa acima de C3"],["5ª linha (superior)","`A3`","Lá 3","Duas teclas brancas abaixo de C4"]]},{"t":"p","x":"Um hábito eficiente é ler a clave de Fá por **simetria com a clave de Sol**: na clave de Sol, a âncora `G4` está na segunda linha a partir de baixo; na clave de Fá, a âncora `F3` está na segunda linha a partir de cima (quarta linha). Além disso, `C4` mora logo acima da quinta linha (`A3`) passando pelo espaço `B3`."}]},{"id":"linhas-suplementares-notacao","titulo":"Linhas suplementares, acidentes e notação científica","blocos":[{"t":"p","x":"Quando a melodia ou o acompanhamento ultrapassam os limites das cinco linhas, acrescentamos pequenos traços horizontais chamados **linhas suplementares**. Acima da clave de Sol, o primeiro espaço acima de `F5` é `G5`, a primeira linha suplementar é `A5`, o espaço seguinte é `B5` e a segunda linha suplementar é `C6`. Abaixo da clave de Fá, o espaço abaixo de `G2` é `F2`, a primeira linha suplementar é `E2` e a segunda linha suplementar é `C2` (passando pelo espaço `D2`)."},{"t":"lista","itens":["**Sustenido (`#`)**: eleva a altura natural da nota escrita em exatamente 1 semitom (uma tecla imediatamente à direita, seja ela preta ou branca, como no caso de `E#` ou `B#`).","**Bemol (`b`)**: abaixa a altura natural da nota escrita em exatamente 1 semitom (uma tecla imediatamente à esquerda).","**Bequadro (`♮`)**: anula um sustenido ou bemol anterior (seja da armadura de clave ou de um acidente prévio no mesmo compasso), devolvendo a nota ao seu som natural.","**Notação inglesa com oitava**: une a letra da nota (`C`, `D`, `E`, `F`, `G`, `A`, `B`), o acidente opcional (`#` ou `b`) e o número da oitava (`0` a `8`), como em `C4`, `F#3` ou `Bb4`."]}]}],"pegadinhas":[{"armadilha":"Ler as notas da clave de Fá usando os mesmos nomes das linhas e espaços da clave de Sol.","verdade":"Na clave de Fá, todas as posições deslocam-se uma terça acima em nome visual (por exemplo, a primeira linha é `G2` em vez de `E4`). Use sempre a quarta linha (`F3`) e o segundo espaço (`C3`) como âncoras reais."},{"armadilha":"Confundir o Dó do segundo espaço da clave de Fá (`C3`) com o Dó central (`C4`).","verdade":"O Dó do segundo espaço da clave de Fá é `C3` (uma oitava abaixo do centro). O Dó central (`C4`) fica fora do pentagrama da clave de Fá, na primeira linha suplementar superior."},{"armadilha":"Achar que todo sustenido ou bemol obrigatoriamente cai em uma tecla preta.","verdade":"Entre `E` e `F` e entre `B` e `C` não existe tecla preta. Por isso, `E#` soa na tecla branca de `F`, `Fb` soa na tecla branca de `E`, `B#` soa na tecla branca de `C` e `Cb` soa na tecla branca de `B`."}]},{"id":"oitavas-transposicao","curto":"Oitavas e transposição","numero":2,"titulo":"Transposição de Oitava (8va, 8vb, 15ma, 15mb) e Semitons","resumo":"Aprenda a interpretar colchetes de oitava na partitura, diferenciar a nota escrita da tecla real no piano e transpor passagens por semitons.","ferramenta":"transposicao","treinoInicial":{"mode":"teclado","clef":"treble"},"enfases":[{"titulo":"Nota escrita versus tecla real","detalhe":"O sinal de oitava nunca muda o nome da letra que você lê na pauta: um `C5` sob o colchete `8va` continua sendo lido visualmente na posição de `C5`, mas deve ser tocado uma oitava acima, na tecla `C6`."},{"titulo":"Direção do sinal no pentagrama","detalhe":"A indicação `8va` (*ottava alta*) aparece **acima** da pauta e desloca o som para o agudo (+12 semitons). A indicação `8vb` (*ottava bassa*) aparece **abaixo** da pauta e desloca o som para o grave (-12 semitons)."},{"titulo":"O retorno ao normal (`loco`)","detalhe":"Quando o colchete tracejado termina ou aparece a palavra italiana `loco`, o pianista volta imediatamente a tocar exatamente na oitava em que as notas estão escritas."}],"secoes":[{"id":"por-que-transpor-oitavas","titulo":"Por que compositores usam colchetes de oitava","blocos":[{"t":"p","x":"O teclado padrão de piano abrange sete oitavas e uma terça menor (88 teclas, de `A0` a `C8`), mas os dois pentagramas juntos cobrem com conforto apenas cerca de três oitavas. Para registrar regiões muito agudas ou muito graves sem empilhar quatro, cinco ou seis linhas suplementares difíceis de contar durante a leitura à primeira vista, os compositores mantêm a escrita dentro do pentagrama e aplicam um **colchete de oitava**."},{"t":"svg","titulo":"Comparação visual: escrita sem 8va versus escrita com 8va","legenda":"A nota C6 exige duas linhas suplementares acima da clave de Sol; com a marcação 8va, ela é escrita no terceiro espaço (C5) e tocada uma oitava acima.","svg":"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 380 145' width='380' height='145'><g stroke='currentColor' stroke-width='1.2' fill='none' opacity='0.85'><line x1='20' y1='48' x2='175' y2='48'/><line x1='20' y1='60' x2='175' y2='60'/><line x1='20' y1='72' x2='175' y2='72'/><line x1='20' y1='84' x2='175' y2='84'/><line x1='20' y1='96' x2='175' y2='96'/><line x1='205' y1='48' x2='360' y2='48'/><line x1='205' y1='60' x2='360' y2='60'/><line x1='205' y1='72' x2='360' y2='72'/><line x1='205' y1='84' x2='360' y2='84'/><line x1='205' y1='96' x2='360' y2='96'/><\/g><line x1='86' y1='36' x2='118' y2='36' stroke='currentColor' stroke-width='1.5'/><line x1='86' y1='24' x2='118' y2='24' stroke='currentColor' stroke-width='1.5'/><circle cx='102' cy='24' r='5.5' fill='var(--no)'/><text x='98' y='128' text-anchor='middle' font-size='13' font-weight='700' fill='var(--no)'>Sem 8va: C6 (2 linhas extras)<\/text><path d='M255 30 L328 30 L328 40' stroke='var(--ac)' stroke-width='1.6' stroke-dasharray='4,3' fill='none'/><text x='232' y='34' font-size='13' font-style='italic' font-weight='800' fill='var(--ac)'>8va<\/text><circle cx='286' cy='66' r='5.5' fill='var(--ok)'/><text x='282' y='128' text-anchor='middle' font-size='13' font-weight='700' fill='var(--ok)'>Com 8va: lê C5, toca C6<\/text><\/svg>"}]},{"id":"quatro-indicacoes","titulo":"As quatro indicações de oitava e o retorno ao normal","blocos":[{"t":"tabela","titulo":"Resumo comparativo das marcações de transposição de oitava","colunas":["Marcação","Significado em italiano","Deslocamento real","Exemplo prático"],"linhas":[["`8va`","*Ottava alta*","+1 oitava (+12 semitons acima)","Escrito `C5` na clave de Sol; toca-se `C6` no teclado"],["`8vb`","*Ottava bassa*","-1 oitava (-12 semitons abaixo)","Escrito `C3` na clave de Fá; toca-se `C2` no teclado"],["`15ma`","*Quindicesima alta*","+2 oitavas (+24 semitons acima)","Escrito `C5` na clave de Sol; toca-se `C7` no teclado"],["`15mb`","*Quindicesima bassa*","-2 oitavas (-24 semitons abaixo)","Escrito `C3` na clave de Fá; toca-se `C1` no teclado"],["`loco`","No lugar escrito","0 oitavas (sem deslocamento)","Cancela a oitava anterior e restaura a altura literal"]]},{"t":"p","x":"Observe por que a segunda oitava recebe o número **15** (`15ma` e `15mb`) e não 16: na contagem diatônica inclusiva da música, uma oitava vai do 1º ao 8º grau (por exemplo, de `C` até `C`), e a segunda oitava parte desse 8º grau somando mais sete passos, chegando ao 15º grau."}]},{"id":"exemplos-repertorio-semitons","titulo":"Aplicação no repertório pianístico e transposição por semitons","blocos":[{"t":"lista","itens":["**Beethoven (Für Elise)**: na seção brilhante aguda, a mão direita lê notas confortáveis em torno de `E5` e `D#5` com `8va` acima da clave de Sol, soando em `E6` e `D#6`.","**Chopin (Noturno em Mi bemol Maior, Op. 9 nº 2)** e **Debussy (Clair de Lune)**: trechos ornamentados e arpejos celestiais usam `8va` para manter a leitura fluida sem saturar a parte superior da página.","**Erik Satie (Gymnopédie nº 1)** e **Chopin (Prelúdio em Dó menor, Op. 28 nº 20)**: notas graves profundas da mão esquerda utilizam `8vb` abaixo da clave de Fá para alcançar os bordões do piano.","**Transposição cromática por semitons**: além do deslocamento de oitavas inteiras (`±12` ou `±24` semitons), músicos frequentemente transpõem uma peça inteira em passos de 1 semitom para adequá-la à tessitura de um cantor ou instrumento acompanhador."]}]}],"pegadinhas":[{"armadilha":"Tocar duas oitavas acima quando aparece `15ma` achando que significa 15 teclas.","verdade":"O número `15` refere-se ao intervalo diatônico de décima quinta (duas oitavas), o que equivale exatamente a **24 semitons** (24 teclas cromáticas à direita no teclado)."},{"armadilha":"Ignorar o fim da linha tracejada de `8va` ou continuar transpondo no compasso seguinte.","verdade":"O efeito de `8va`, `8vb`, `15ma` ou `15mb` vale exclusivamente enquanto durar o colchete tracejado (ou até a indicação `loco`). Assim que o colchete termina com o gancho vertical, a leitura volta ao normal."}]},{"id":"tonalidades-armaduras","curto":"Armaduras e tonalidades","numero":3,"titulo":"Armaduras de Clave e Círculo de Quintas (24 Tonalidades)","resumo":"Domine a ordem fixa dos sustenidos e bemóis, as regras práticas para identificar tonalidades maiores e menores relativas e o efeito da armadura sobre a leitura.","ferramenta":"tonalidades","treinoInicial":{"mode":"armaduras","clef":"treble"},"enfases":[{"titulo":"Ordem imutável dos acidentes","detalhe":"Os sustenidos surgem sempre na ordem **Fá - Dó - Sol - Ré - Lá - Mi - Si** (`F#, C#, G#, D#, A#, E#, B#`). Os bemóis surgem exatamente na ordem inversa: **Si - Mi - Lá - Ré - Sol - Dó - Fá** (`Bb, Eb, Ab, Db, Gb, Cb, Fb`)."},{"titulo":"Regras de ouro para tonalidades maiores","detalhe":"Em armaduras com **sustenidos**, o último sustenido à direita é a sensível: suba **1 semitom** (meio tom) para encontrar a tônica maior. Em armaduras com **bemóis** (a partir de 2 bemóis), o **penúltimo bemol** dá diretamente o nome da tonalidade maior."},{"titulo":"A armadura vale para todas as oitavas","detalhe":"Um sustenido ou bemol na armadura de clave altera aquela nota em **todas as oitavas** da pauta durante a música inteira, até que um bequadro apareça no compasso ou a armadura mude."}],"secoes":[{"id":"ordem-acidentes","titulo":"Ordem dos sustenidos, ordem dos bemóis e círculo de quintas","blocos":[{"t":"p","x":"A **armadura de clave** é o conjunto de sustenidos ou bemóis posicionado logo após a clave, no início de cada pauta. Sua função é evitar a repetição constante de acidentes ao longo da partitura e declarar imediatamente em qual escala diatônica a música está construída."},{"t":"p","x":"No **círculo de quintas**, caminhar no sentido horário avança de quinta em quinta justa (`C`, `G`, `D`, `A`, `E`, `B`, `F#`), acrescentando um sustenido a cada passo. Caminhar no sentido anti-horário avança de quarta em quarta justa (`C`, `F`, `Bb`, `Eb`, `Ab`, `Db`, `Gb`), acrescentando um bemol a cada passo."},{"t":"tabela","titulo":"As 12 tonalidades maiores e suas relativas menores mais utilizadas","colunas":["Armadura","Acidentes alterados","Tonalidade Maior","Relativa menor"],"linhas":[["0 acidentes","Nenhum","Dó Maior (`C Major`)","Lá menor (`A minor`)"],["1 sustenido (`1#`)","`F#`","Sol Maior (`G Major`)","Mi menor (`E minor`)"],["2 sustenidos (`2#`)","`F#, C#`","Ré Maior (`D Major`)","Si menor (`B minor`)"],["3 sustenidos (`3#`)","`F#, C#, G#`","Lá Maior (`A Major`)","Fá# menor (`F# minor`)"],["4 sustenidos (`4#`)","`F#, C#, G#, D#`","Mi Maior (`E Major`)","Dó# menor (`C# minor`)"],["5 sustenidos (`5#`)","`F#, C#, G#, D#, A#`","Si Maior (`B Major`)","Sol# menor (`G# minor`)"],["6 sustenidos (`6#`)","`F#, C#, G#, D#, A#, E#`","Fá# Maior (`F# Major`)","Ré# menor (`D# minor`)"],["1 bemol (`1b`)","`Bb`","Fá Maior (`F Major`)","Ré menor (`D minor`)"],["2 bemóis (`2b`)","`Bb, Eb`","Sib Maior (`Bb Major`)","Sol menor (`G minor`)"],["3 bemóis (`3b`)","`Bb, Eb, Ab`","Mib Maior (`Eb Major`)","Dó menor (`C minor`)"],["4 bemóis (`4b`)","`Bb, Eb, Ab, Db`","Láb Maior (`Ab Major`)","Fá menor (`F minor`)"],["5 bemóis (`5b`)","`Bb, Eb, Ab, Db, Gb`","Réb Maior (`Db Major`)","Sib menor (`Bb minor`)"]]}]},{"id":"identificar-tonalidade-maior","titulo":"Como identificar tonalidades maiores a partir da armadura","blocos":[{"t":"lista","itens":["**Zero acidentes**: corresponde a **Dó Maior** (ou à sua relativa **Lá menor**). No piano, a escala de Dó Maior usa apenas teclas brancas.","**Um bemol (`Bb`)**: corresponde a **Fá Maior** (ou à relativa **Ré menor**). Como não há um penúltimo bemol antes de `Bb`, essa é a única tonalidade com bemóis cujo nome não traz o símbolo `b`.","**Dois ou mais bemóis**: leia o **penúltimo bemol** da esquerda para a direita. Por exemplo, com 3 bemóis (`Bb, Eb, Ab`), o penúltimo é `Eb`, logo a tonalidade maior é **Mib Maior**.","**Qualquer quantidade de sustenidos**: observe o **último sustenido** à direita e suba meio tom diatônico. Por exemplo, com 3 sustenidos (`F#, C#, G#`), o último é `G#`; meio tom acima está `A`, portanto a tonalidade é **Lá Maior**."]}]},{"id":"relativas-menores-armadura-ativa","titulo":"Tonalidades relativas menores e leitura com armadura ativa","blocos":[{"t":"p","x":"Cada armadura de clave pertence simultaneamente a uma tonalidade maior e à sua **relativa menor**. Para encontrar a relativa menor partindo da tônica maior, desça **3 semitons** (uma terça menor) ou procure o sexto grau da escala maior. Assim, a relativa de Dó Maior é **Lá menor**, e a relativa de Sol Maior é **Mi menor**."},{"t":"p","x":"Na prática ao piano, a armadura altera silenciosamente todas as notas daquela letra em qualquer oitava, **sem precisar desenhar um acidente ao lado de cada cabeça de nota**. Por exemplo, se a peça está em Sol Maior (`1#`: `F#`), toda vez que você vê uma nota escrita na linha ou espaço de Fá (`F3`, `F4` ou `F5`) sem um bequadro explícito, deve tocar `F#3`, `F#4` ou `F#5`."},{"t":"destaque","tipo":"info","rotulo":"Escala menor natural versus harmônica","x":"A armadura exibe as notas da **escala menor natural**. Contudo, no repertório clássico e popular é muito frequente elevar o 7º grau em 1 semitom por meio de um acidente ocorrente no compasso (criando a **escala menor harmônica** e o acorde dominante maior com sétima, como `E7` em Lá menor)."}]}],"pegadinhas":[{"armadilha":"Esquecer o acidente da armadura ao ler uma nota em outra oitava (por exemplo, ver `F4` no primeiro espaço de Sol Maior e tocar `F4` natural).","verdade":"Embora o sustenido da armadura de Sol Maior seja desenhado na quinta linha (`F5`), ele transforma **todos** os Fás da pauta (`F2`, `F3`, `F4`, `F5`) em Fá sustenido, salvo indicação de bequadro."},{"armadilha":"Confundir Fá Maior (1 bemol) aplicando a regra de subir meio tom usada para sustenidos.","verdade":"A regra de subir meio tom do último acidente vale **apenas para sustenidos**. Para bemóis, memoriza-se Fá Maior (1 bemol) e usa-se o **penúltimo bemol** a partir de 2 bemóis."}]},{"id":"acordes-harmonia","curto":"Acordes e harmonia","numero":4,"titulo":"Formação de Acordes, Inversões e Campo Harmônico","resumo":"Entenda a construção de tríades e tétrades por empilhamento de terças, a grafia enarmônica correta, as inversões no teclado e as funções harmônicas.","ferramenta":"acordes","treinoInicial":{"mode":"teclado","clef":"grand"},"enfases":[{"titulo":"Acordes são construídos em terças","detalhe":"A grafia correta de um acorde respeita o **empilhamento de letras alternadas** (fundamental, terça, quinta, sétima). Por isso, o acorde de Fá sustenido maior (`F#`) escreve-se com `F# - A# - C#`, e nunca `F# - Bb - C#`, mesmo que `A#` e `Bb` acionem a mesma tecla física."},{"titulo":"Inversões mudam o baixo, não a identidade","detalhe":"Quando transportamos a fundamental uma oitava acima para deixar a terça no baixo (**1ª inversão**) ou a quinta no baixo (**2ª inversão**), as notas do acorde permanecem as mesmas, mas a sonoridade e a fluidez de encadeamento de mãos no piano melhoram muito."},{"titulo":"Tônica, subdominante e dominante","detalhe":"Todo campo harmônico organiza a narrativa musical em três pilares funcionais: **Tônica** (repouso e chegada), **Subdominante** (afastamento e preparação) e **Dominante** (tensão máxima que pede resolução de volta à tônica)."}],"secoes":[{"id":"triades-tetrades","titulo":"Tríades, tétrades e fórmulas intervalares","blocos":[{"t":"p","x":"Um **acorde** nasce quando soam três ou mais notas distintas simultaneamente. A estrutura mais elementar é a **tríade**, formada pela **Fundamental (Tônica)**, sua **Terça** e sua **Quinta**. Ao empilhar mais uma terça acima da quinta, obtemos uma **tétrade** (acorde com sétima)."},{"t":"tabela","titulo":"Principais qualidades de acordes e suas fórmulas a partir da fundamental","colunas":["Qualidade do acorde","Exemplo em Dó","Estrutura de intervalos","Distância em semitons"],"linhas":[["Tríade Maior","`C` (`C - E - G`)","Tônica, 3ª Maior, 5ª Justa","0, +4, +7"],["Tríade Menor","`Cm` (`C - Eb - G`)","Tônica, 3ª menor, 5ª Justa","0, +3, +7"],["Tríade Diminuta","`Cdim` (`C - Eb - Gb`)","Tônica, 3ª menor, 5ª diminuta","0, +3, +6"],["Tríade Aumentada","`Caug` (`C - E - G#`)","Tônica, 3ª Maior, 5ª aumentada","0, +4, +8"],["7ª Dominante","`C7` (`C - E - G - Bb`)","Tônica, 3ª Maior, 5ª Justa, 7ª menor","0, +4, +7, +10"],["7ª Maior","`Cmaj7` (`C - E - G - B`)","Tônica, 3ª Maior, 5ª Justa, 7ª Maior","0, +4, +7, +11"],["Menor com 7ª","`Cm7` (`C - Eb - G - Bb`)","Tônica, 3ª menor, 5ª Justa, 7ª menor","0, +3, +7, +10"],["Meio-diminuto","`Cm7(b5)` (`C - Eb - Gb - Bb`)","Tônica, 3ª menor, 5ª dim., 7ª menor","0, +3, +6, +10"]]}]},{"id":"enarmonia-inversoes","titulo":"Grafia enarmônica na partitura e inversões no piano","blocos":[{"t":"p","x":"No piano, `F#` e `Gb` correspondem à mesma tecla física (**enarmonia**), mas na partitura a escolha da letra correta mantém o desenho visual de empilhamento simétrico (linha sobre linha sobre linha, ou espaço sobre espaço sobre espaço). Em `C#m`, por exemplo, a terça menor de `C#` precisa ser alguma nota `E` (no caso, `E` natural), jamais `Fb`."},{"t":"lista","itens":["**Posição fundamental**: a nota mais grave (o baixo) é a fundamental do acorde (exemplo em `C`: `C4 - E4 - G4`).","**1ª inversão**: a terça passa a ser a nota mais grave (`E4 - G4 - C5`). Gera sonoridade mais leve e melódica.","**2ª inversão**: a quinta passa a ser a nota mais grave (`G4 - C5 - E5`). Muito usada em cadências clássicas.","**3ª inversão (exclusiva de tétrades)**: a sétima assume o baixo (`Bb4 - C5 - E5 - G5` em `C7`), criando forte impulso de movimento."]}]},{"id":"campo-harmonico-funcoes","titulo":"Campo harmônico e funções na prática pianística","blocos":[{"t":"p","x":"Quando construímos tríades ou tétrades usando apenas as sete notas de uma tonalidade, geramos o **campo harmônico** dessa tonalidade. Em qualquer tonalidade maior, os acordes seguem sempre a mesma ordem de qualidades: `I` Maior, `II` menor, `III` menor, `IV` Maior, `V` Maior (ou `V7` dominante), `VI` menor e `VII` diminuto."},{"t":"tabela","titulo":"Funções harmônicas clássicas exemplificadas em Dó Maior","colunas":["Função harmônica","Graus principais","Exemplos em Dó Maior","Sensação sonora na música"],"linhas":[["Tônica","`I`, `VI`, `III`","`C`, `Am`, `Em`","Estabilidade, repouso e sensação de conclusão"],["Subdominante","`IV`, `II`","`F`, `Dm`","Afastamento suave da casa e preparação de caminho"],["Dominante","`V`, `V7`, `VII`","`G`, `G7`, `Bdim`","Tensão e expectativa que pedem resolução na Tônica"]]}]}],"pegadinhas":[{"armadilha":"Confundir o símbolo `C7` com acorde de Dó com sétima maior.","verdade":"Na cifra universal, o número `7` sozinho significa **sétima menor** (`Bb` em Dó), formando o acorde dominante (`C - E - G - Bb`). Para indicar a sétima maior (`B` natural), usa-se `Cmaj7` ou `C7M`."},{"armadilha":"Achar que o acorde invertido muda de nome para o nome da nota do baixo.","verdade":"As notas `E - G - C` continuam formando o acorde de **Dó Maior (`C`) em 1ª inversão** (cifrado como `C/E`), e não um acorde de Mi menor."}]}],"glossario":[{"termo":"Acidente","definicao":"Sinal gráfico (`#` sustenido, `b` bemol ou `♮` bequadro) que altera a altura natural de uma nota em um semitom ou cancela uma alteração prévia."},{"termo":"Armadura de clave","definicao":"Conjunto de sustenidos ou bemóis colocado logo após a clave no início da pauta, definindo a tonalidade da obra e alterando aquelas notas em todas as oitavas."},{"termo":"Bequadro","definicao":"Sinal (`♮`) que anula o efeito de um sustenido ou bemol da armadura de clave ou de um acidente anterior dentro do mesmo compasso."},{"termo":"Cadência","definicao":"Progressão de acordes que cria pontuação musical de repouso ou suspensão, como a cadência autêntica clássica formada pelos graus `I - IV - V - I`."},{"termo":"Círculo de quintas","definicao":"Diagrama circular que organiza as 12 tonalidades maiores e suas 12 relativas menores de acordo com a quantidade de sustenidos (sentido horário) e bemóis (sentido anti-horário)."},{"termo":"Clave de Fá","definicao":"Símbolo posicionado no pentagrama inferior que fixa a quarta linha na nota `F3` (Fá 3), orientando a leitura das regiões média e grave."},{"termo":"Clave de Sol","definicao":"Símbolo posicionado no pentagrama superior cuja espiral envolve a segunda linha, fixando-a na nota `G4` (Sol 4) para leitura das regiões média e aguda."},{"termo":"Dó central (C4)","definicao":"Nota de referência central do piano, correspondente à tecla 40 de 88, frequência aproximada de 261,63 hertz e número 60 na interface digital de instrumentos musicais (MIDI). Escreve-se na linha suplementar central entre as duas claves."},{"termo":"Enarmonia","definicao":"Relação entre duas notas ou acordes escritos com nomes diferentes que produzem exatamente a mesma altura sonora no piano (como `F#3` e `Gb3`, ou `E#4` e `F4`)."},{"termo":"Inversão de acorde","definicao":"Disposição de um acorde em que a nota mais grave (o baixo) não é a fundamental, mas sim a terça (1ª inversão), a quinta (2ª inversão) ou a sétima (3ª inversão)."},{"termo":"Linha suplementar","definicao":"Pequeno traço horizontal desenhado acima ou abaixo do pentagrama para escrever notas que ultrapassam o limite das cinco linhas principais."},{"termo":"Loco","definicao":"Indicação usada após um colchete de oitava (`8va`, `8vb`, `15ma` ou `15mb`) para avisar ao pianista que as notas voltam a soar exatamente na altura escrita."},{"termo":"Notação científica inglesa","definicao":"Sistema padronizado que combina a letra da nota (`C` a `B`), o acidente (`#` ou `b`) e o número da oitava (`0` a `8`), identificando cada tecla de forma inequívoca (por exemplo, `C4`, `F#3`, `Bb4`)."},{"termo":"Oitava (8va / 8vb / 15ma / 15mb)","definicao":"Indicação de transposição em oitavas inteiras na partitura: `8va` sobe 12 semitons, `8vb` desce 12 semitons, `15ma` sobe 24 semitons e `15mb` desce 24 semitons."},{"termo":"Pauta dupla","definicao":"Conjunto de dois pentagramas unidos por uma chave à esquerda (clave de Sol em cima e clave de Fá embaixo), padrão para partituras de piano."},{"termo":"Sensível","definicao":"Sétimo grau da escala maior (ou menor harmônica), situado a apenas 1 semitom abaixo da tônica, com forte tendência melódica de resolução ascendente."},{"termo":"Tétrade","definicao":"Acorde de quatro notas distintas formado por empilhamento de terças: fundamental, terça, quinta e sétima."},{"termo":"Tonalidade relativa","definicao":"Par formado por uma tonalidade maior e uma tonalidade menor que compartilham exatamente a mesma armadura de clave e as mesmas sete notas naturais da escala (por exemplo, Dó Maior e Lá menor)."},{"termo":"Tríade","definicao":"Acorde básico de três notas formado por fundamental, terça e quinta."}],"flashcards":[{"id":"fc-n01","topico":"leitura-claves","categoria":"nota-na-clave","frente":"Identifique esta nota na pauta em notação inglesa com oitava:","staffNote":{"clef":"treble","letter":"C","accidental":"natural","octave":4},"verso":"**C4** (Dó 4 — Dó central)\n\nFica na primeira linha suplementar inferior da clave de Sol, formando a ponte central para a clave de Fá. Corresponde à tecla 40 de 88 e ao número MIDI 60.","dica":"É o único Dó situado bem no meio entre os dois pentagramas da pauta dupla."},{"id":"fc-n02","topico":"leitura-claves","categoria":"nota-na-clave","frente":"Qual é esta nota exibida na clave de Sol (com oitava)?","staffNote":{"clef":"treble","letter":"G","accidental":"natural","octave":4},"verso":"**G4** (Sol 4)\n\nSegunda linha da clave de Sol, contando de baixo para cima.","dica":"A espiral central da clave de Sol nasce exatamente abraçando esta segunda linha."},{"id":"fc-n03","topico":"leitura-claves","categoria":"nota-na-clave","frente":"Identifique a nota mostrada na clave de Sol (notação inglesa com oitava):","staffNote":{"clef":"treble","letter":"E","accidental":"natural","octave":5},"verso":"**E5** (Mi 5)\n\nQuarto espaço da clave de Sol (de baixo para cima).","dica":"Nos espaços da clave de Sol (F - A - C - E), o quarto espaço é a letra E."},{"id":"fc-n04","topico":"leitura-claves","categoria":"nota-na-clave","frente":"Qual é esta nota com acidente na clave de Sol?","staffNote":{"clef":"treble","letter":"B","accidental":"b","octave":4},"verso":"**Bb4** (Sib 4)\n\nTerceira linha da clave de Sol (`B4`) rebaixada em 1 semitom pelo bemol.","dica":"A linha do meio na clave de Sol é sempre Si 4 (`B4`). Com bemol, toca-se a tecla preta imediatamente à esquerda."},{"id":"fc-n05","topico":"leitura-claves","categoria":"nota-na-clave","frente":"Identifique esta nota acima do pentagrama da clave de Sol:","staffNote":{"clef":"treble","letter":"A","accidental":"natural","octave":5},"verso":"**A5** (Lá 5)\n\nPrimeira linha suplementar superior da clave de Sol.","dica":"A quinta linha é `F5`, o espaço acima dela é `G5`, e o primeiro traço suplementar acima é `A5`."},{"id":"fc-n06","topico":"leitura-claves","categoria":"nota-na-clave","frente":"Qual é esta nota na clave de Sol (notação inglesa com oitava)?","staffNote":{"clef":"treble","letter":"F","accidental":"natural","octave":4},"verso":"**F4** (Fá 4)\n\nPrimeiro espaço da clave de Sol.","dica":"Fica imediatamente abaixo da linha âncora `G4` e inicia a sequência F - A - C - E."},{"id":"fc-n07","topico":"leitura-claves","categoria":"nota-na-clave","frente":"Identifique esta nota alterada na clave de Sol:","staffNote":{"clef":"treble","letter":"C","accidental":"#","octave":5},"verso":"**C#5** (Dó# 5)\n\nTerceiro espaço da clave de Sol (`C5`) elevado em 1 semitom pelo sustenido.","dica":"Terceiro espaço da palavra F - A - C - E é `C5`, uma oitava acima do Dó central."},{"id":"fc-n08","topico":"leitura-claves","categoria":"nota-na-clave","frente":"Qual é esta nota exibida na clave de Fá (notação inglesa com oitava)?","staffNote":{"clef":"bass","letter":"F","accidental":"natural","octave":3},"verso":"**F3** (Fá 3)\n\nQuarta linha da clave de Fá, exatamente entre os dois pontos da clave.","dica":"É a âncora principal da clave de Fá, cinco teclas brancas abaixo do Dó central (`C4`)."},{"id":"fc-n09","topico":"leitura-claves","categoria":"nota-na-clave","frente":"Identifique esta nota na clave de Fá (atenção à oitava!):","staffNote":{"clef":"bass","letter":"C","accidental":"natural","octave":3},"verso":"**C3** (Dó 3)\n\nSegundo espaço da clave de Fá. Soa uma oitava inteira abaixo do Dó central (`C4`).","dica":"Nunca confunda o segundo espaço (`C3`, MIDI 48) com o Dó central (`C4`, MIDI 60)."},{"id":"fc-n10","topico":"leitura-claves","categoria":"nota-na-clave","frente":"Qual é esta nota com acidente na clave de Fá?","staffNote":{"clef":"bass","letter":"F","accidental":"#","octave":3},"verso":"**F#3** (Fá# 3)\n\nQuarta linha da clave de Fá (`F3`) elevada em 1 semitom pelo sustenido.","dica":"Localize a linha dos dois pontos (`F3`) e desloque um semitom à direita para `F#3`."},{"id":"fc-n11","topico":"leitura-claves","categoria":"nota-na-clave","frente":"Identifique esta nota grave na primeira linha da clave de Fá:","staffNote":{"clef":"bass","letter":"G","accidental":"natural","octave":2},"verso":"**G2** (Sol 2)\n\nPrimeira linha (inferior) da clave de Fá.","dica":"A base do pentagrama na clave de Fá é `G2` (uma oitava abaixo de `G3`, quarto espaço)."},{"id":"fc-n12","topico":"leitura-claves","categoria":"nota-na-clave","frente":"Qual é esta nota na linha suplementar superior da clave de Fá?","staffNote":{"clef":"bass","letter":"C","accidental":"natural","octave":4},"verso":"**C4** (Dó 4 — Dó central)\n\nPrimeira linha suplementar superior da clave de Fá.","dica":"Mesma tecla do `C4` escrito abaixo da clave de Sol: a quinta linha é `A3`, o espaço acima é `B3`, e a linha seguinte é `C4`."},{"id":"fc-n13","topico":"leitura-claves","categoria":"nota-na-clave","frente":"Identifique esta nota na linha suplementar inferior da clave de Fá:","staffNote":{"clef":"bass","letter":"E","accidental":"natural","octave":2},"verso":"**E2** (Mi 2)\n\nPrimeira linha suplementar inferior da clave de Fá.","dica":"A primeira linha é `G2`, o espaço logo abaixo é `F2`, e o primeiro traço suplementar abaixo é `E2`."},{"id":"fc-n14","topico":"leitura-claves","categoria":"nota-na-clave","frente":"Qual é esta nota com bemol na clave de Fá?","staffNote":{"clef":"bass","letter":"E","accidental":"b","octave":3},"verso":"**Eb3** (Mib 3)\n\nTerceiro espaço da clave de Fá (`E3`) rebaixado em 1 semitom.","dica":"Fica imediatamente abaixo da linha âncora `F3` (quarta linha)."},{"id":"fc-r01","topico":"leitura-claves","categoria":"claves-referencias","frente":"Qual é a notação inglesa, o número da tecla (de 1 a 88) e o número MIDI do Dó central?","verso":"**C4** · **Tecla 40 de 88** · **Número MIDI 60**\n\nFrequência aproximada de 261,63 hertz.","dica":"Não confunda `C4` (MIDI 60) com `C3` (MIDI 48, uma oitava abaixo)."},{"id":"fc-r02","topico":"leitura-claves","categoria":"claves-referencias","frente":"Qual linha e qual nota servem de âncora para a clave de Sol?","verso":"**2ª linha (de baixo para cima) = `G4` (Sol 4)**\n\nA espiral da clave de Sol circunda essa segunda linha.","dica":"A clave de Sol também é chamada de clave de G."},{"id":"fc-r03","topico":"leitura-claves","categoria":"claves-referencias","frente":"Qual linha e qual nota servem de âncora para a clave de Fá?","verso":"**4ª linha (de baixo para cima) = `F3` (Fá 3)**\n\nOs dois pontos da clave ficam exatamente acima e abaixo dessa quarta linha.","dica":"Entre `F3` e `C4` há cinco teclas brancas de subida (`F3 - G3 - A3 - B3 - C4`)."},{"id":"fc-r04","topico":"leitura-claves","categoria":"claves-referencias","frente":"Na notação inglesa, qual nota está imediatamente à esquerda de `C4` no teclado?","verso":"**`B3` (Si 3)**\n\nA numeração de oitava muda sempre na nota Dó (`C`). Portanto, todas as notas de `C3` até `B3` pertencem à oitava 3.","dica":"A ordem é `A3`, `B3`, e então o salto para `C4`."},{"id":"fc-r05","topico":"leitura-claves","categoria":"claves-referencias","frente":"Qual tecla física acionamos ao ler `E#4` ou `Cb4` na partitura?","verso":"**`E#4` aciona a tecla de `F4`** e **`Cb4` aciona a tecla de `B3`**.\n\nPor não existir tecla preta entre Mi e Fá nem entre Si e Dó, o deslocamento de 1 semitom cai sobre a tecla branca vizinha.","dica":"Sustenido significa sempre 1 semitom à direita; bemol significa 1 semitom à esquerda."},{"id":"fc-r06","topico":"leitura-claves","categoria":"claves-referencias","frente":"Qual é a diferença de altura entre o segundo espaço da clave de Fá e o terceiro espaço da clave de Sol?","verso":"**Duas oitavas exatas (24 semitons)**.\n\nO segundo espaço da clave de Fá é `C3` e o terceiro espaço da clave de Sol é `C5`, estando `C4` exatamente no meio entre os dois.","dica":"`C3`, `C4` (ponte) e `C5` formam uma simetria perfeita na pauta dupla."},{"id":"fc-o01","topico":"oitavas-transposicao","categoria":"oitavas-transposicao","frente":"Se a partitura exibe `C5` na clave de Sol com a indicação `8va` acima da pauta, qual tecla real você deve tocar?","verso":"**`C6`** (Dó 6)\n\nA marcação `8va` (*ottava alta*) desloca a execução **1 oitava acima (+12 semitons)**.","dica":"`8va` sempre aparece acima do pentagrama para regiões agudas."},{"id":"fc-o02","topico":"oitavas-transposicao","categoria":"oitavas-transposicao","frente":"Se a partitura exibe `G2` na clave de Fá com a indicação `8vb` abaixo da pauta, qual tecla real você deve tocar?","verso":"**`G1`** (Sol 1)\n\nA marcação `8vb` (*ottava bassa*) desloca a execução **1 oitava abaixo (-12 semitons)**.","dica":"O `b` de `8vb` lembra *bassa* (baixo/grave)."},{"id":"fc-o03","topico":"oitavas-transposicao","categoria":"oitavas-transposicao","frente":"Quantos semitons e quantas oitavas a indicação `15ma` desloca na execução ao piano?","verso":"**+2 oitavas (+24 semitons acima)**.\n\nSe a nota escrita for `E5`, você tocará `E7`.","dica":"Na contagem inclusiva diatônica, a primeira oitava vai até 8 e a segunda oitava vai até 15."},{"id":"fc-o04","topico":"oitavas-transposicao","categoria":"oitavas-transposicao","frente":"Qual é a nota real tocada quando um trecho na clave de Fá traz `C3` sob a indicação `15mb`?","verso":"**`C1`** (Dó 1)\n\n`15mb` (*quindicesima bassa*) desloca a execução **2 oitavas abaixo (-24 semitons)**.","dica":"Muito usada para alcançar os extremos graves próximos à nota `A0`."},{"id":"fc-o05","topico":"oitavas-transposicao","categoria":"oitavas-transposicao","frente":"O que significa a palavra `loco` escrita após um colchete de `8va` ou `8vb`?","verso":"**Retornar à altura escrita (0 oitavas de deslocamento)**.\n\nCancela a transposição de oitava e instrui a tocar exatamente na posição literal da pauta.","dica":"Do italiano, literalmente 'no lugar'."},{"id":"fc-o06","topico":"oitavas-transposicao","categoria":"oitavas-transposicao","frente":"Ao transpor uma melodia que começa em `C4` em `+3 semitons`, qual é a nova nota de partida?","verso":"**`Eb4` ou `D#4`** (MIDI 63).\n\nSubir 3 semitons a partir de `C4` (MIDI 60) leva à altura equivalente a uma terça menor acima.","dica":"Contando tecla a tecla a partir de `C4`: `C#4` (+1), `D4` (+2), `D#4 / Eb4` (+3)."},{"id":"fc-a01","topico":"tonalidades-armaduras","categoria":"armaduras-clave","frente":"Qual é a ordem fixa de entrada dos sustenidos nas armaduras de clave?","verso":"**`F#` - `C#` - `G#` - `D#` - `A#` - `E#` - `B#`**\n\n(Fá, Dó, Sol, Ré, Lá, Mi, Si).","dica":"A ordem dos bemóis é exatamente a leitura de trás para frente."},{"id":"fc-a02","topico":"tonalidades-armaduras","categoria":"armaduras-clave","frente":"Qual é a ordem fixa de entrada dos bemóis nas armaduras de clave?","verso":"**`Bb` - `Eb` - `Ab` - `Db` - `Gb` - `Cb` - `Fb`**\n\n(Si, Mi, Lá, Ré, Sol, Dó, Fá).","dica":"Memorize a sequência inversa dos sustenidos."},{"id":"fc-a03","topico":"tonalidades-armaduras","categoria":"armaduras-clave","frente":"Uma partitura exibe 3 sustenidos (`F#, C#, G#`) na armadura. Quais são a tonalidade maior e sua relativa menor?","verso":"**Lá Maior (`A Major`)** e sua relativa **Fá# menor (`F# minor`)**.\n\nO último sustenido é `G#`; subindo 1 semitom chegamos a `A`.","dica":"Para achar a relativa menor a partir de Lá Maior, desça 3 semitons: `F#`."},{"id":"fc-a04","topico":"tonalidades-armaduras","categoria":"armaduras-clave","frente":"Uma partitura exibe 3 bemóis (`Bb, Eb, Ab`) na armadura. Quais são a tonalidade maior e sua relativa menor?","verso":"**Mib Maior (`Eb Major`)** e sua relativa **Dó menor (`C minor`)**.\n\nO penúltimo bemol é `Eb`, dando diretamente a tonalidade maior.","dica":"Dó menor (relativa de Mib Maior) é a tonalidade da 5ª Sinfonia de Beethoven."},{"id":"fc-a05","topico":"tonalidades-armaduras","categoria":"armaduras-clave","frente":"Quais acidentes compõem a armadura de **Mi Maior (`E Major`)** e qual é sua relativa menor?","verso":"**4 sustenidos (`F#, C#, G#, D#`)** · Relativa menor: **Dó# menor (`C# minor`)**.","dica":"A sensível de Mi Maior é `D#`; conte na ordem até chegar a `D#`: Fá, Dó, Sol, Ré."},{"id":"fc-a06","topico":"tonalidades-armaduras","categoria":"armaduras-clave","frente":"Se a armadura ativa está em **Fá Maior (`1b`: `Bb`)**, qual tecla devemos tocar ao ler a terceira linha da clave de Sol (`B4`) sem bequadro?","verso":"**`Bb4` (Sib 4)**.\n\nA armadura aplica o bemol automaticamente a todas as notas da letra `B` em qualquer oitava, salvo quando cancelada por um bequadro (`♮`).","dica":"Lembre sempre de conferir a armadura no início da linha antes de tocar notas naturais."},{"id":"fc-h01","topico":"acordes-harmonia","categoria":"acordes-harmonia","frente":"Qual é a diferença estrutural entre uma tríade maior (`C`) e uma tríade menor (`Cm`)?","verso":"A **terça**: na tríade maior a terça está a **4 semitons** da fundamental (`C - E - G`), enquanto na tríade menor ela é abaixada em 1 semitom, ficando a **3 semitons** (`C - Eb - G`).","dica":"Ambas mantêm a quinta justa (+7 semitons)."},{"id":"fc-h02","topico":"acordes-harmonia","categoria":"acordes-harmonia","frente":"Quais notas compõem os acordes `G7` e `Gmaj7`, e qual é a diferença entre eles?","verso":"**`G7`** (7ª dominante): `G - B - D - F` (sétima menor, +10 semitons).\n**`Gmaj7`** (7ª maior): `G - B - D - F#` (sétima maior, +11 semitons).","dica":"O símbolo `7` isolado indica sempre sétima menor; `maj7` indica sétima maior."},{"id":"fc-h03","topico":"acordes-harmonia","categoria":"acordes-harmonia","frente":"Por que o acorde de `F#` Maior é grafado como `F# - A# - C#` e não como `F# - Bb - C#`?","verso":"Pelo **empilhamento de terças (letras alternadas)**: a terça de Fá é sempre algum tipo de **Lá (`A`)**, nunca Si (`B`). Na partitura, `F# - A# - C#` preserva o desenho limpo de terças consecutivas.","dica":"Para conferir a grafia de uma tríade, pule sempre uma letra do alfabeto musical: de `F`, pule `G` para chegar a `A`, e pule `B` para chegar a `C`."},{"id":"fc-h04","topico":"acordes-harmonia","categoria":"acordes-harmonia","frente":"Qual nota ocupa o baixo na **1ª inversão** e na **2ª inversão** de uma tríade?","verso":"**1ª inversão**: a **terça** fica no baixo.\n**2ª inversão**: a **quinta** fica no baixo.\n\nPor exemplo, em `F` (`F - A - C`): `A - C - F` é 1ª inversão (`F/A`) e `C - F - A` é 2ª inversão (`F/C`).","dica":"A 3ª inversão só existe a partir de tétrades, colocando a sétima no baixo."}]}</script>
 <script>
 (function () {
 'use strict';
@@ -1977,6 +2151,7 @@ CARD_CATEGORIAS.forEach(function (x) { CAT_ROTULO[x[0]] = x[1]; });
 var FERRAMENTAS = [
   {
     id: 'partitura',
+    curto: 'Partitura e teclado',
     rotulo: 'Partitura & Teclado',
     icone: 'musica',
     topico: 'leitura-claves',
@@ -1984,6 +2159,7 @@ var FERRAMENTAS = [
   },
   {
     id: 'transposicao',
+    curto: 'Transposição',
     rotulo: 'Laboratório de Transposição',
     icone: 'oitava',
     topico: 'oitavas-transposicao',
@@ -1991,6 +2167,7 @@ var FERRAMENTAS = [
   },
   {
     id: 'tonalidades',
+    curto: 'Círculo de quintas',
     rotulo: 'Círculo de Quintas & 24 Tonalidades',
     icone: 'circulo-quintas',
     topico: 'tonalidades-armaduras',
@@ -1998,6 +2175,7 @@ var FERRAMENTAS = [
   },
   {
     id: 'acordes',
+    curto: 'Acordes',
     rotulo: 'Dicionário de Acordes',
     icone: 'acorde',
     topico: 'acordes-harmonia',
@@ -2973,26 +3151,6 @@ function vErros(m) {
       h('h1', { text: 'Caderno de Erros' }),
       h('p', { class: 'resumo', text: 'Reúne os flashcards marcados como errados e as notas ou armaduras com maior taxa de erro no treino prático.' })));
 
-    var msgImport = h('p', { class: 'erro-form', role: 'alert', hidden: true });
-    var arqImport = h('input', {
-      type: 'file',
-      accept: 'application/json,.json',
-      hidden: true,
-      onchange: function () {
-        if (arqImport.files[0]) {
-          msgImport.hidden = false;
-          importarProgresso(arqImport.files[0], msgImport);
-        }
-      }
-    });
-
-    pagina.appendChild(h('div', { class: 'backup-bar' },
-      h('span', { class: 'backup-bar-tit', text: 'Persistência e backup local (' + KEY + '):' }),
-      h('button', { class: 'btn pequeno fantasma', type: 'button', onclick: exportarProgresso }, ic('baixar'), 'Exportar JSON'),
-      h('button', { class: 'btn pequeno fantasma', type: 'button', onclick: function () { arqImport.click(); } }, ic('subir'), 'Importar JSON'),
-      h('button', { class: 'btn pequeno perigo', type: 'button', onclick: limparTodosDados }, ic('lixeira'), 'Limpar Dados'),
-      arqImport,
-      msgImport));
 
     if (!cs.length && !trErros.length) {
       pagina.appendChild(h('div', { class: 'vazio-caixa' },
@@ -3089,47 +3247,58 @@ function cartaoTopico(t) {
         h('span', { class: 'tc-pct', text: p + '%' }))));
 }
 
+function saudacao() {
+  var hr = new Date().getHours();
+  return hr < 5 ? 'Boa noite' : hr < 12 ? 'Bom dia' : hr < 18 ? 'Boa tarde' : 'Boa noite';
+}
+
+function atalhoInicio(href, icone, titulo, valor, detalhe, destaque) {
+  return h('a', { class: 'atalho' + (destaque ? ' atalho-destaque' : ''), href: href },
+    h('span', { class: 'atalho-ic' }, ic(icone)),
+    h('span', { class: 'atalho-corpo' },
+      h('span', { class: 'atalho-tit', text: titulo }),
+      detalhe ? h('span', { class: 'atalho-det', text: detalhe }) : null),
+    valor !== null && valor !== undefined ? h('span', { class: 'atalho-valor', text: valor }) : null);
+}
+
 function vInicio(m) {
   var pagina = h('div', { class: 'pagina inicio' });
-  var ce = contarErros();
-  var botoes = h('div', { class: 'linha-botoes' });
-  botoes.appendChild(h('a', { class: 'btn primario grande', href: '#/treino' }, ic('checar'), 'Treino Rápido'));
-  if (ce > 0) {
-    botoes.appendChild(h('a', { class: 'btn fantasma grande', href: '#/treino?focus=errors&clef=grand' }, 'Reforçar Erros (' + ce + ')'));
-  }
-  botoes.appendChild(h('a', { class: 'btn fantasma grande', href: '#/x-partitura' }, ic('musica'), 'Partitura & Teclado'));
-  botoes.appendChild(h('a', { class: 'btn fantasma grande', href: '#/x-acordes' }, ic('acorde'), 'Acordes'));
-  botoes.appendChild(h('button', {
-    id: 'btn-instalar-home',
-    class: 'btn primario grande',
-    type: 'button',
-    hidden: !podeInstalarDireto(),
-    onclick: acionarInstalacao
-  }, ic('baixar'), 'Instalar aplicativo'));
+  var ce = contarErros(), dv = contarDevidos(), tr = estatTreino();
+  var ult = TOPO[S.cfg.ultimoTopico] || TOP[0];
 
+  pagina.appendChild(h('header', { class: 'inicio-cabeca' },
+    h('p', { class: 'inicio-saud', text: saudacao() }),
+    h('h1', { text: 'O que vamos praticar hoje?' })));
+
+  // Cartão principal: começar o treino ou continuar o estudo
+  var heroAcoes = h('div', { class: 'linha-botoes' },
+    h('a', { class: 'btn primario grande', href: '#/treino' }, ic('checar'), 'Começar treino'),
+    ult ? h('a', { class: 'btn fantasma grande', href: hrefTopico(ult) }, ic('livro'), 'Continuar estudo') : null,
+    h('button', {
+      id: 'btn-instalar-home',
+      class: 'btn fantasma grande',
+      type: 'button',
+      hidden: !podeInstalarDireto(),
+      onclick: acionarInstalacao
+    }, ic('baixar'), 'Instalar app'));
   pagina.appendChild(h('section', { class: 'hero hero-app' },
-    h('p', { class: 'sobre', text: 'PIANOPRACTICE · PRÁTICA DIÁRIA' }),
-    h('h1', { text: META.titulo || 'Guia de Partituras e Teclado para Piano' }),
-    h('p', { class: 'resumo', text: 'Leitura nas claves de Sol e Fá, armaduras, acordes e treino direto no teclado ou piano USB-MIDI.' }),
-    botoes));
+    h('div', { class: 'hero-txt' },
+      h('p', { class: 'sobre', text: 'Treino rápido' }),
+      h('h2', { class: 'hero-tit', text: 'Leia a nota e toque no teclado' }),
+      h('p', { class: 'resumo', text: ult ? 'Último tópico: ' + (ult.curto || limpo(ult.titulo)) + ' · ' + progressoTopico(ult) + '% estudado.' : 'Pauta, teclado na tela ou piano MIDI pelo cabo USB.' }),
+      heroAcoes),
+    h('div', { class: 'hero-arte', 'aria-hidden': 'true' }, ic('logo'))));
+
+  // Atalhos com números (substituem os cartões de estatística)
+  var atalhos = h('div', { class: 'atalhos' });
+  if (TEM.cards) atalhos.appendChild(atalhoInicio('#/cards', 'cartas', 'Flashcards', String(dv), dv ? 'para revisar hoje' : 'em dia', dv > 0));
+  if (TEM.treino) atalhos.appendChild(atalhoInicio('#/treino', 'alvo', 'Precisão no treino', tr.respondidas > 0 ? tr.pct + '%' : '—', tr.respondidas > 0 ? plural(tr.respondidas, 'nota avaliada', 'notas avaliadas') : 'pronto para começar'));
+  if (TEM.erros) atalhos.appendChild(atalhoInicio(ce ? '#/treino?focus=errors&clef=grand' : '#/erros', 'caderno', 'Caderno de erros', String(ce), ce ? 'toque para reforçar' : 'nada pendente', ce > 0));
+  pagina.appendChild(atalhos);
 
   pagina.appendChild(painelGeral());
 
-  var dv = contarDevidos();
-  var tr = estatTreino();
-  var tiles = [
-    ['#/treino', 'Precisão no treino', tr.respondidas > 0 ? tr.pct + '%' : '—', tr.respondidas > 0 ? plural(tr.respondidas, 'nota avaliada', 'notas avaliadas') : 'pronto para começar'],
-    ['#/cards', 'Flashcards para hoje', String(dv), 'de ' + CARDS.length + ' no total'],
-    ['#/erros', 'Caderno de erros', String(ce), ce ? 'itens para reforçar' : 'nada pendente']
-  ];
-  pagina.appendChild(h('div', { class: 'estatisticas' }, tiles.map(function (x) {
-    return h('a', { class: 'estat', href: x[0] },
-      h('span', { class: 'estat-r', text: x[1] }),
-      h('span', { class: 'estat-n', text: x[2] }),
-      h('span', { class: 'estat-s', text: x[3] }));
-  })));
-
-  pagina.appendChild(h('h2', { class: 'titulo-secao', text: 'Ferramentas Musicais Interativas' }));
+  pagina.appendChild(h('h2', { class: 'titulo-secao', text: 'Ferramentas' }));
   pagina.appendChild(h('div', { class: 'grade-ferramentas' }, FERRAMENTAS.map(function (f) {
     return h('a', { class: 'ferramenta-cartao', href: '#/x-' + f.id },
       h('span', { class: 'fc-ic' }, ic(f.icone)),
@@ -3139,7 +3308,7 @@ function vInicio(m) {
   })));
 
   if (TOP.length) {
-    pagina.appendChild(h('h2', { class: 'titulo-secao', text: 'Tópicos de Estudo' }));
+    pagina.appendChild(h('h2', { class: 'titulo-secao', text: 'Tópicos de estudo' }));
     pagina.appendChild(h('div', { class: 'grade-topicos' }, TOP.map(cartaoTopico)));
   }
 
@@ -3149,7 +3318,7 @@ function vInicio(m) {
 
 /* ---------- Navegação Lateral e Inferior ---------- */
 function itemNav(href, icone, rotulo, ativo, badge) {
-  return h('a', { class: 'nav-item' + (ativo ? ' ativo' : ''), href: href, 'aria-current': ativo ? 'page' : null },
+  return h('a', { class: 'nav-item' + (ativo ? ' ativo' : ''), href: href, title: rotulo, 'aria-current': ativo ? 'page' : null },
     ic(icone), h('span', { class: 'nav-rot', text: rotulo }), badge ? h('span', { class: 'nav-badge', text: badge }) : null);
 }
 
@@ -3167,7 +3336,7 @@ function montarNav() {
 
   var fx = h('div', { class: 'nav-grupo' }, h('p', { class: 'nav-titulo', text: 'Ferramentas' }));
   FERRAMENTAS.forEach(function (f) {
-    fx.appendChild(itemNav('#/x-' + f.id, f.icone, f.rotulo, v === 'x-' + f.id));
+    fx.appendChild(itemNav('#/x-' + f.id, f.icone, f.curto || f.rotulo, v === 'x-' + f.id));
   });
   EXTRAS.forEach(function (ex) {
     if (!FERRAMENTA_POR_ID[ex.id]) {
@@ -3180,14 +3349,26 @@ function montarNav() {
     var gt = h('div', { class: 'nav-grupo' }, h('p', { class: 'nav-titulo', text: 'Estudo Teórico' }));
     TOP.forEach(function (t) {
       var p = progressoTopico(t), ativo = tid === t.id;
-      gt.appendChild(h('a', { class: 'nav-top ' + corTopico(t) + (ativo ? ' ativo' : ''), href: hrefTopico(t), 'aria-current': ativo ? 'page' : null },
+      gt.appendChild(h('a', { class: 'nav-top ' + corTopico(t) + (ativo ? ' ativo' : ''), href: hrefTopico(t), title: limpo(t.titulo), 'aria-current': ativo ? 'page' : null },
         h('span', { class: 'nav-num', text: t.numero || (t._i + 1) }),
-        h('span', { class: 'nav-rot', text: limpo(t.titulo) }),
+        h('span', { class: 'nav-rot', text: t.curto || limpo(t.titulo) }),
         h('span', { class: 'nav-pct', text: p + '%', 'aria-label': p + ' por cento concluído' })));
     });
     if (TEM.glossario) gt.appendChild(itemNav('#/glossario', 'lista', 'Glossário', v === 'glossario'));
     L.appendChild(gt);
   }
+
+  var compacta = !!S.cfg.navCompacta;
+  L.appendChild(h('button', {
+    class: 'nav-recolher', type: 'button',
+    'aria-label': compacta ? 'Expandir menu lateral' : 'Recolher menu lateral',
+    title: compacta ? 'Expandir menu' : 'Recolher menu',
+    onclick: function () {
+      S.cfg.navCompacta = !S.cfg.navCompacta; salvar();
+      document.body.classList.toggle('nav-compacta', !!S.cfg.navCompacta);
+      montarNav();
+    }
+  }, ic('recolher'), h('span', { class: 'nav-rot', text: compacta ? 'Expandir' : 'Recolher menu' })));
 
   montarInferior();
 }
@@ -3202,7 +3383,7 @@ function montarInferior() {
   }
   it.push(bi('#/', 'casa', 'Início', v === 'inicio'));
   it.push(bi('#/treino', 'checar', 'Treino', v === 'treino'));
-  it.push(bi('#/x-partitura', 'musica', 'Pauta', v === 'x-partitura'));
+  it.push(bi('#/x-partitura', 'musica', 'Partitura', v === 'x-partitura'));
   if (TEM.cards) it.push(bi('#/cards', 'cartas', 'Cartas', v === 'cards', contarDevidos() || null));
   it.push(bi('#/x-acordes', 'acorde', 'Acordes', v === 'x-acordes'));
   B.textContent = '';
@@ -3305,19 +3486,36 @@ function executarBusca() {
 }
 
 /* ---------- Tema Claro / Escuro ---------- */
+function sistemaEscuro() {
+  try { return matchMedia('(prefers-color-scheme: dark)').matches; } catch (e) { return false; }
+}
+function temaEfetivo() { return S.tema || (sistemaEscuro() ? 'dark' : 'light'); }
 function aplicarTema(t) {
   document.documentElement.setAttribute('data-theme', t);
   var mt = document.querySelector('meta[name="theme-color"]');
   if (mt) mt.setAttribute('content', t === 'dark' ? '#0f1218' : '#f7f6f2');
 }
-function alternarTema() {
-  var novo = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-  S.tema = novo; salvar(); aplicarTema(novo);
+/* pref: 'light' | 'dark' | null (segue o sistema) */
+function definirTema(pref) {
+  S.tema = (pref === 'light' || pref === 'dark') ? pref : null;
+  salvar(); aplicarTema(temaEfetivo());
+}
+function alternarTema() { definirTema(temaEfetivo() === 'dark' ? 'light' : 'dark'); }
+
+function acentoAtual() {
+  if (S.cfg && ACENTOS.indexOf(S.cfg.acento) >= 0) return S.cfg.acento;
+  return ACENTOS.indexOf(META.cor) >= 0 ? META.cor : 'azul';
+}
+function aplicarAcento() { document.documentElement.setAttribute('data-acento', acentoAtual()); }
+function definirAcento(c) {
+  if (ACENTOS.indexOf(c) < 0) return;
+  S.cfg.acento = c; salvar(); aplicarAcento();
 }
 
 /* ---------- Progresso, Backup e Limpeza ---------- */
 function abrirDialogo(conteudo) {
   var d = $('#dialogo'); d.textContent = '';
+  d.className = '';
   d.appendChild(conteudo);
   if (d.showModal) { if (!d.open) d.showModal(); } else d.setAttribute('open', '');
 }
@@ -3348,7 +3546,7 @@ function importarProgresso(arquivo, msg) {
       if (!o || typeof o !== 'object' || !o.estado || typeof o.estado !== 'object') throw new Error('formato');
       if (o.plataforma && o.plataforma !== KEY) { msg.textContent = 'Este arquivo pertence a outra plataforma e não foi importado.'; return; }
       S = limparEstado(o.estado); salvar();
-      if (S.tema) aplicarTema(S.tema);
+      aplicarTema(temaEfetivo()); aplicarAcento();
       SESS = {}; fecharDialogo(); rota(); aviso('Progresso importado com sucesso.');
     } catch (e) {
       msg.textContent = 'Não foi possível ler esse arquivo. Use um backup JSON exportado por esta plataforma.';
@@ -3366,13 +3564,14 @@ function limparTodosDados() {
       S = estadoVazio();
       try { localStorage.removeItem(KEY); } catch (e) { SEM_ARMAZENAMENTO = true; }
       SESS = {};
+      aplicarTema(temaEfetivo()); aplicarAcento();
       rota();
       aviso('Dados limpos.');
     }
   );
 }
 
-function abrirProgresso() {
+function montarPainelDados() {
   var ec = estatConteudo();
   var cc = estatCards();
   var tr = estatTreino();
@@ -3383,8 +3582,7 @@ function abrirProgresso() {
   ];
   var msg = h('p', { class: 'erro-form', role: 'alert' });
   var arq = h('input', { type: 'file', accept: 'application/json,.json', hidden: true, onchange: function () { if (arq.files[0]) importarProgresso(arq.files[0], msg); } });
-  abrirDialogo(h('div', { class: 'dlg' },
-    h('h2', { text: 'Progresso e backup' }),
+  return h('div', { class: 'painel-dados' },
     h('ul', { class: 'lista' }, linhas.map(function (l) { return h('li', { text: l }); })),
     h('p', { class: 'nota' }, SEM_ARMAZENAMENTO
       ? 'Este navegador bloqueou o armazenamento local. Exporte o backup em JSON para não perder seu histórico.'
@@ -3393,9 +3591,18 @@ function abrirProgresso() {
       h('button', { class: 'btn', type: 'button', onclick: exportarProgresso }, ic('baixar'), 'Exportar JSON'),
       h('button', { class: 'btn fantasma', type: 'button', onclick: function () { arq.click(); } }, ic('subir'), 'Importar JSON'),
       h('button', { class: 'btn perigo', type: 'button', onclick: limparTodosDados }, ic('lixeira'), 'Limpar Dados')),
-    arq, msg,
+    arq, msg);
+}
+
+function abrirConfiguracoes(secao) {
+  if (window.PianoModules && typeof window.PianoModules.openSettingsDialog === 'function') {
+    window.PianoModules.openSettingsDialog(secao);
+    return;
+  }
+  abrirDialogo(h('div', { class: 'dlg' }, h('h2', { text: 'Progresso e backup' }), montarPainelDados(),
     h('div', { class: 'linha-botoes' }, h('button', { class: 'btn fantasma', type: 'button', onclick: fecharDialogo }, 'Fechar'))));
 }
+function abrirProgresso() { abrirConfiguracoes('dados'); }
 
 /* ---------- Instalação PWA ---------- */
 function emModoStandalone() {
@@ -3561,7 +3768,10 @@ function rota() {
     : ferr ? ferr.rotulo
       : extra ? (extra.rotulo || extra.id)
         : TITULOS[ROTA.v];
-  document.title = t + ' · ' + (META.titulo || 'Guia de Partituras');
+  document.title = t + ' · PianoPractice';
+  var tCurto = ROTA.v === 'topico' && TOPO[ROTA.p[1]] ? (TOPO[ROTA.p[1]].curto || t) : ferr ? (ferr.curto || t) : t;
+  var ms = $('#marca-s'); if (ms) ms.textContent = ROTA.v === 'inicio' ? 'Prática diária' : limpo(tCurto);
+  document.body.setAttribute('data-rota', ROTA.v);
   window.scrollTo(0, 0);
   main.focus({ preventScroll: true });
   anunciar(t);
@@ -3573,22 +3783,14 @@ function iniciar() {
   if (_iniciado) return;
   _iniciado = true;
   carregar();
-  document.documentElement.setAttribute('data-acento', ACENTOS.indexOf(META.cor) >= 0 ? META.cor : 'azul');
-  if (S.tema) aplicarTema(S.tema);
-  $('#marca-t').textContent = META.titulo || 'Guia de Partituras';
-  $('#marca-s').textContent = META.subtitulo || '';
+  aplicarAcento();
+  aplicarTema(temaEfetivo());
+  $('#marca-t').textContent = META.marca || 'PianoPractice';
+  document.body.classList.toggle('nav-compacta', !!S.cfg.navCompacta);
 
   $('#btn-menu').addEventListener('click', function () { $('#lateral').classList.contains('aberta') ? fecharGaveta() : abrirGaveta(); });
   $('#veu').addEventListener('click', fecharGaveta);
-  $('#btn-tema').addEventListener('click', alternarTema);
-  $('#btn-progresso').addEventListener('click', abrirProgresso);
-  if ($('#btn-config')) {
-    $('#btn-config').addEventListener('click', function () {
-      if (window.PianoModules && typeof window.PianoModules.openSettingsDialog === 'function') {
-        window.PianoModules.openSettingsDialog();
-      }
-    });
-  }
+  $('#btn-config').addEventListener('click', function () { abrirConfiguracoes(); });
   if ($('#btn-instalar')) $('#btn-instalar').addEventListener('click', acionarInstalacao);
   window.__onPwaInstallChange = sincronizarPromptInstalacao;
   if (!window.__pwaCaptureReady) {
@@ -3657,7 +3859,18 @@ window.plural = plural;
 window.hoje = hoje;
 window.exportarProgresso = exportarProgresso;
 window.limparTodosDados = limparTodosDados;
-window.PianoShell = { iniciar: iniciar, rota: rota, ir: ir };
+window.PianoShell = {
+  iniciar: iniciar, rota: rota, ir: ir,
+  temaPreferido: function () { return S.tema; },
+  definirTema: definirTema,
+  ACENTOS: ACENTOS.slice(),
+  acentoAtual: acentoAtual,
+  definirAcento: definirAcento,
+  montarPainelDados: montarPainelDados,
+  podeInstalar: function () { return podeInstalarDireto(); },
+  instalar: acionarInstalacao,
+  fecharDialogo: fecharDialogo
+};
 
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', iniciar);
@@ -4632,61 +4845,443 @@ if (document.readyState === 'loading') {
   }
 
   /* ==========================================================================
-     8. INLINE AUDIO & WEB MIDI TOOLBAR BUILDERS
+     8. PREFERÊNCIAS PERSISTENTES E CENTRAL DE CONFIGURAÇÕES (engrenagem do topo)
+     Todas as preferências do app ficam aqui; as telas mostram apenas ações.
      ========================================================================== */
-  function buildAudioBarElement() {
-    const bar = document.createElement('div');
-    bar.className = 'tool-audio-bar';
+  const PIANO_RANGES = [
+    { id: 'mobile', label: 'Central (C3–B5)' },
+    { id: 'medium', label: 'Estendida (C2–C7)' },
+    { id: 'full', label: '88 teclas (A0–C8)' }
+  ];
+  const LABEL_FORMATS = [
+    { id: 'anglo', label: 'Cifra (C4, F#3)' },
+    { id: 'solfege', label: 'Solfejo (Dó 4)' },
+    { id: 'complete', label: 'Completo (C4 / Dó 4)' },
+    { id: 'freq', label: 'Frequência (Hz)' }
+  ];
+  const TRAINING_CLEFS = [
+    { id: 'treble', label: 'Clave de Sol' },
+    { id: 'bass', label: 'Clave de Fá' },
+    { id: 'grand', label: 'Pauta dupla (Sol e Fá)' }
+  ];
+  const SESSION_LENGTHS = [
+    { id: '5', label: '5 itens' },
+    { id: '10', label: '10 itens' },
+    { id: '20', label: '20 itens' },
+    { id: '50', label: '50 itens' },
+    { id: '100', label: '100 itens' },
+    { id: 'unlimited', label: 'Ilimitada (até Encerrar)' }
+  ];
+  const ARM_SUBMODES = [
+    { id: 'armadura_para_tonalidade', label: 'Armadura → Tonalidade' },
+    { id: 'tonalidade_para_armadura', label: 'Tonalidade → Armadura' },
+    { id: 'contagem', label: 'Contagem de sustenidos e bemóis' }
+  ];
+  const ARM_FILTERS = [
+    { id: 'all', label: 'Maiores e menores' },
+    { id: 'major', label: 'Apenas maiores' },
+    { id: 'minor', label: 'Apenas menores' }
+  ];
+  const TRAINING_PREF_KEYS = ['clef', 'keySigMode', 'keySigAffectsNotes', 'includeAccidentals', 'armaduraSubMode', 'armaduraFilter', 'sessionLength', 'flowMode'];
 
-    const left = document.createElement('div');
-    left.className = 'tool-audio-controls';
-    left.innerHTML = `<span class="device-label"><span aria-hidden="true">🎧</span> Áudio</span>`;
-
-    const right = document.createElement('div');
-    right.className = 'tool-audio-controls';
-
-    const volWrap = document.createElement('label');
-    volWrap.className = 'volume-control';
-    volWrap.innerHTML = `<span aria-hidden="true">🔊</span><span class="sr-only">Volume do áudio</span>`;
-    const slider = document.createElement('input');
-    slider.type = 'range';
-    slider.min = '0';
-    slider.max = '1';
-    slider.step = '0.05';
-    slider.value = String(audio.volume);
-    slider.setAttribute('aria-label', 'Volume do áudio');
-    slider.addEventListener('input', (e) => {
-      audio.setVolume(parseFloat(e.target.value));
-    });
-    volWrap.appendChild(slider);
-
-    const toggleBtn = document.createElement('button');
-    toggleBtn.type = 'button';
-    toggleBtn.className = `btn pequeno ${audio.enabled ? 'fantasma' : 'perigo'}`;
-    const syncAudioBtn = () => {
-      toggleBtn.className = `btn pequeno ${audio.enabled ? 'fantasma' : 'perigo'}`;
-      toggleBtn.textContent = audio.enabled ? '🔊 Áudio Ativo' : '🔇 Áudio Mudo';
-    };
-    syncAudioBtn();
-    toggleBtn.addEventListener('click', () => {
-      audio.enabled = !audio.enabled;
-      syncAudioBtn();
-    });
-
-    right.appendChild(volWrap);
-    right.appendChild(toggleBtn);
-    bar.appendChild(left);
-    bar.appendChild(right);
-    return bar;
+  function hasId(list, id) { return list.some(o => o.id === id); }
+  function validTrainingPref(key, v) {
+    switch (key) {
+      case 'clef': return hasId(TRAINING_CLEFS, v);
+      case 'keySigMode': return v === 'random' || TONALITIES.some(k => k.id === v);
+      case 'armaduraSubMode': return hasId(ARM_SUBMODES, v);
+      case 'armaduraFilter': return hasId(ARM_FILTERS, v);
+      case 'sessionLength': return v === 'unlimited' || [5, 10, 20, 50, 100].indexOf(v) >= 0;
+      default: return typeof v === 'boolean';
+    }
   }
 
-  /** Barra única e compacta: áudio + (opcional) piano MIDI. */
-  function buildDeviceStrip(withMidi) {
-    const strip = document.createElement('div');
-    strip.className = 'device-strip';
-    strip.appendChild(buildAudioBarElement());
-    if (withMidi) strip.appendChild(buildMidiBarElement());
-    return strip;
+  function getCfg() {
+    const s = getShellState();
+    if (!s) return null;
+    if (!s.cfg || typeof s.cfg !== 'object') s.cfg = {};
+    return s.cfg;
+  }
+
+  /** Carrega as preferências salvas (S.cfg) para o estado das ferramentas e do treino. */
+  function applyStoredPrefs() {
+    const cfg = getCfg();
+    if (!cfg) return;
+    if (typeof cfg.volume === 'number' && isFinite(cfg.volume)) audio.setVolume(cfg.volume);
+    if (typeof cfg.audioOn === 'boolean') audio.enabled = cfg.audioOn;
+    if (hasId(PIANO_RANGES, cfg.pianoRange)) {
+      modState.tool.pianoRange = cfg.pianoRange;
+      modState.training.pianoRange = cfg.pianoRange;
+    }
+    if (hasId(LABEL_FORMATS, cfg.labelFormat)) {
+      modState.tool.keyOverlayMode = cfg.labelFormat;
+      modState.training.labelFormat = cfg.labelFormat;
+    }
+    if (typeof cfg.showKeyLabels === 'boolean') {
+      modState.tool.showKeyLabels = cfg.showKeyLabels;
+      modState.training.showKeyLabels = cfg.showKeyLabels;
+    }
+    const tp = cfg.treino;
+    if (tp && typeof tp === 'object' && !Array.isArray(tp)) {
+      TRAINING_PREF_KEYS.forEach(k => {
+        if (Object.prototype.hasOwnProperty.call(tp, k) && validTrainingPref(k, tp[k])) modState.training[k] = tp[k];
+      });
+    }
+  }
+
+  function savePref(key, val) {
+    const cfg = getCfg();
+    if (!cfg) return;
+    cfg[key] = val;
+    saveShellState();
+  }
+
+  function saveTrainingPrefs() {
+    const out = {};
+    TRAINING_PREF_KEYS.forEach(k => { out[k] = modState.training[k]; });
+    savePref('treino', out);
+  }
+
+  function trainingSummaryText() {
+    const t = modState.training;
+    const lTxt = t.sessionLength === 'unlimited' ? '∞' : String(t.sessionLength);
+    if (t.mode === 'armaduras') return `Armaduras · ${lTxt}`;
+    const cTxt = t.clef === 'treble' ? 'Sol' : (t.clef === 'bass' ? 'Fá' : 'Sol + Fá');
+    let kTxt = 'Dó M';
+    if (t.keySigMode === 'random') kTxt = 'Tom aleatório';
+    else {
+      const k = TONALITIES.find(x => x.id === t.keySigMode);
+      if (k) kTxt = k.name;
+    }
+    return `${cTxt} · ${kTxt} · ${lTxt}`;
+  }
+
+  function refreshTrainingSummary() {
+    document.querySelectorAll('[data-role="cfg-summary"]').forEach(el => { el.textContent = trainingSummaryText(); });
+  }
+
+  /** Aplica uma mudança de preferência à tela aberta (treino ou ferramenta). */
+  function rerenderActiveView(restartTraining) {
+    if (modState.activeViewType === 'training' && modState.activeTrainingRoot && modState.activeTrainingRoot.isConnected) {
+      if (restartTraining) startTrainingSession({ focusErrors: modState.training.focusErrors });
+      else renderTrainingActiveDOM();
+      refreshTrainingSummary();
+    } else if (modState.activeViewType === 'tool' && modState.activeToolRoot && modState.activeToolId && modState.activeToolRoot.isConnected) {
+      renderTool(modState.activeToolRoot, modState.activeToolId);
+    }
+  }
+
+  /* ---- Pequenos construtores de controles do painel ---- */
+  function cfgEl(tag, cls, text) {
+    const el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (text) el.textContent = text;
+    return el;
+  }
+
+  function cfgRow(title, hint, control, wide) {
+    const row = cfgEl('div', 'cfg-row' + (wide ? ' cfg-row-wide' : ''));
+    const txt = cfgEl('div', 'cfg-row-txt');
+    txt.appendChild(cfgEl('span', 'cfg-row-tit', title));
+    if (hint) txt.appendChild(cfgEl('span', 'cfg-row-hint', hint));
+    row.appendChild(txt);
+    if (control) row.appendChild(control);
+    return row;
+  }
+
+  function cfgSelect(ariaLabel, options, value, onChange) {
+    const sel = cfgEl('select', 'campo cfg-select');
+    sel.setAttribute('aria-label', ariaLabel);
+    options.forEach(o => {
+      const opt = document.createElement('option');
+      opt.value = o.id;
+      opt.textContent = o.label;
+      sel.appendChild(opt);
+    });
+    sel.value = String(value);
+    sel.addEventListener('change', (e) => onChange(e.target.value));
+    return sel;
+  }
+
+  function cfgSwitch(id, ariaLabel, checked, onChange) {
+    const wrap = cfgEl('label', 'cfg-switch');
+    const inp = document.createElement('input');
+    inp.type = 'checkbox';
+    if (id) inp.id = id;
+    inp.setAttribute('role', 'switch');
+    inp.setAttribute('aria-label', ariaLabel);
+    inp.checked = !!checked;
+    inp.addEventListener('change', (e) => onChange(!!e.target.checked));
+    wrap.appendChild(inp);
+    wrap.appendChild(cfgEl('span', 'cfg-switch-track'));
+    return wrap;
+  }
+
+  function cfgSegmented(ariaLabel, options, value, onChange) {
+    const grp = cfgEl('div', 'cfg-seg');
+    grp.setAttribute('role', 'radiogroup');
+    grp.setAttribute('aria-label', ariaLabel);
+    const sync = (v) => grp.querySelectorAll('button').forEach(b => {
+      const on = b.dataset.val === v;
+      b.classList.toggle('ativo', on);
+      b.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
+    options.forEach(o => {
+      const b = cfgEl('button', '', o.label);
+      b.type = 'button';
+      b.setAttribute('role', 'radio');
+      b.dataset.val = o.id;
+      b.addEventListener('click', () => { sync(o.id); onChange(o.id); });
+      grp.appendChild(b);
+    });
+    sync(value);
+    return grp;
+  }
+
+  function cfgSection(id, title, icon) {
+    const sec = cfgEl('section', 'cfg-sec');
+    sec.id = 'cfg-sec-' + id;
+    sec.dataset.sec = id;
+    const h = cfgEl('h3', 'cfg-sec-tit');
+    if (icon) h.innerHTML = `<svg class="ic" aria-hidden="true"><use href="#i-${icon}"/></svg>`;
+    h.appendChild(document.createTextNode(title));
+    sec.appendChild(h);
+    const card = cfgEl('div', 'cfg-card');
+    sec.appendChild(card);
+    return { sec, card };
+  }
+
+  function closeSettingsDialog() {
+    const dlg = document.getElementById('dialogo');
+    if (!dlg) return;
+    if (dlg.close) dlg.close(); else dlg.removeAttribute('open');
+  }
+
+  function openSettingsDialog(section) {
+    const dlg = document.getElementById('dialogo');
+    if (!dlg) return;
+    applyStoredPrefs();
+    const shell = window.PianoShell || {};
+    const t = modState.training;
+
+    const wrap = cfgEl('div', 'cfg-modal');
+    const head = cfgEl('div', 'cfg-modal-head');
+    head.appendChild(cfgEl('h2', '', 'Configurações'));
+    const closeX = cfgEl('button', 'ib');
+    closeX.type = 'button';
+    closeX.setAttribute('aria-label', 'Fechar configurações');
+    closeX.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-fechar"/></svg>';
+    closeX.addEventListener('click', closeSettingsDialog);
+    head.appendChild(closeX);
+    wrap.appendChild(head);
+
+    const nav = cfgEl('nav', 'cfg-nav');
+    nav.setAttribute('aria-label', 'Seções das configurações');
+    wrap.appendChild(nav);
+    const body = cfgEl('div', 'cfg-body');
+    wrap.appendChild(body);
+
+    const addSection = (id, title, icon, navLabel) => {
+      const s = cfgSection(id, title, icon);
+      body.appendChild(s.sec);
+      const chip = cfgEl('button', 'cfg-nav-chip', navLabel || title);
+      chip.type = 'button';
+      chip.dataset.sec = id;
+      chip.addEventListener('click', () => {
+        s.sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        nav.querySelectorAll('.cfg-nav-chip').forEach(c => c.classList.toggle('ativo', c === chip));
+      });
+      nav.appendChild(chip);
+      return s.card;
+    };
+
+    // 1. Aparência
+    const cAp = addSection('aparencia', 'Aparência', 'sol');
+    const temaPref = typeof shell.temaPreferido === 'function' ? shell.temaPreferido() : null;
+    cAp.appendChild(cfgRow('Tema', 'Automático segue o tema do sistema.', cfgSegmented('Tema do aplicativo', [
+      { id: 'auto', label: 'Automático' }, { id: 'light', label: 'Claro' }, { id: 'dark', label: 'Escuro' }
+    ], temaPref || 'auto', (v) => { if (shell.definirTema) shell.definirTema(v === 'auto' ? null : v); }), true));
+    if (Array.isArray(shell.ACENTOS)) {
+      const sw = cfgEl('div', 'cfg-swatches');
+      sw.setAttribute('role', 'radiogroup');
+      sw.setAttribute('aria-label', 'Cor de destaque');
+      const cur = shell.acentoAtual ? shell.acentoAtual() : 'azul';
+      const nomes = { azul: 'Azul', verde: 'Verde', violeta: 'Violeta', vinho: 'Vinho', ambar: 'Âmbar', teal: 'Turquesa' };
+      shell.ACENTOS.forEach(c => {
+        const b = cfgEl('button', 'cfg-swatch' + (c === cur ? ' ativo' : ''));
+        b.type = 'button';
+        b.dataset.acento = c;
+        b.setAttribute('role', 'radio');
+        b.setAttribute('aria-checked', c === cur ? 'true' : 'false');
+        b.setAttribute('aria-label', nomes[c] || c);
+        b.title = nomes[c] || c;
+        b.addEventListener('click', () => {
+          if (shell.definirAcento) shell.definirAcento(c);
+          sw.querySelectorAll('.cfg-swatch').forEach(x => {
+            const on = x === b;
+            x.classList.toggle('ativo', on);
+            x.setAttribute('aria-checked', on ? 'true' : 'false');
+          });
+        });
+        sw.appendChild(b);
+      });
+      cAp.appendChild(cfgRow('Cor de destaque', null, sw, true));
+    }
+
+    // 2. Som
+    const cAu = addSection('audio', 'Som', 'som');
+    const vol = document.createElement('input');
+    vol.type = 'range';
+    vol.min = '0'; vol.max = '1'; vol.step = '0.05';
+    vol.value = String(audio.volume);
+    vol.className = 'cfg-range';
+    vol.setAttribute('aria-label', 'Volume do áudio');
+    vol.addEventListener('input', (e) => audio.setVolume(parseFloat(e.target.value)));
+    vol.addEventListener('change', () => savePref('volume', audio.volume));
+    cAu.appendChild(cfgRow('Som do piano', 'Toca as notas no navegador.', cfgSwitch('cfgAudioOn', 'Som do piano', audio.enabled, (v) => {
+      audio.enabled = v;
+      savePref('audioOn', v);
+      vol.disabled = !v;
+    })));
+    vol.disabled = !audio.enabled;
+    cAu.appendChild(cfgRow('Volume', null, vol, true));
+
+    // 3. Piano MIDI
+    const cMi = addSection('midi', 'Piano MIDI (USB)', 'midi', 'MIDI');
+    const midiEl = buildMidiBarElement(true);
+    const innerMidiBtn = midiEl.querySelector('#btnConnectMidi');
+    if (innerMidiBtn && document.getElementById('btnConnectMidi')) innerMidiBtn.removeAttribute('id');
+    cMi.appendChild(midiEl);
+
+    // 4. Teclado
+    const cKb = addSection('teclado', 'Teclado na tela', 'acorde', 'Teclado');
+    cKb.appendChild(cfgRow('Extensão do teclado', null, cfgSelect('Extensão do teclado', PIANO_RANGES, modState.tool.pianoRange, (v) => {
+      modState.tool.pianoRange = v;
+      modState.training.pianoRange = v;
+      savePref('pianoRange', v);
+      rerenderActiveView(true);
+    })));
+    cKb.appendChild(cfgRow('Mostrar nomes nas teclas', null, cfgSwitch('cfgShowKeyLabels', 'Mostrar nomes das notas sobre as teclas', modState.tool.showKeyLabels, (v) => {
+      modState.tool.showKeyLabels = v;
+      modState.training.showKeyLabels = v;
+      setCfgFlag('showKeyLabels', v);
+      rerenderActiveView(false);
+    })));
+    cKb.appendChild(cfgRow('Formato dos nomes', null, cfgSelect('Rótulo sobre as teclas', LABEL_FORMATS, modState.tool.keyOverlayMode, (v) => {
+      modState.tool.keyOverlayMode = v;
+      modState.training.labelFormat = v;
+      savePref('labelFormat', v);
+      rerenderActiveView(false);
+    })));
+
+    // 5. Treino prático
+    const cTr = addSection('treino', 'Treino prático', 'checar', 'Treino');
+    const trainingChanged = (restart) => {
+      saveTrainingPrefs();
+      refreshTrainingSummary();
+      if (modState.activeViewType === 'training') rerenderActiveView(restart);
+    };
+    cTr.appendChild(cfgRow('Itens por sessão', null, cfgSelect('Quantidade de itens na sessão', SESSION_LENGTHS, t.sessionLength, (v) => {
+      t.sessionLength = v === 'unlimited' ? 'unlimited' : parseInt(v, 10);
+      trainingChanged(true);
+    })));
+    cTr.appendChild(cfgEl('p', 'cfg-sub', 'Leitura de notas (modos Teclado e Escrita)'));
+    cTr.appendChild(cfgRow('Clave', null, cfgSelect('Selecionar clave', TRAINING_CLEFS, t.clef, (v) => {
+      t.clef = v;
+      trainingChanged(true);
+    })));
+    const keyOpts = [{ id: 'random', label: 'Aleatória' }].concat(TONALITIES.map(k => ({
+      id: k.id, label: `${k.name} (${k.accCount === 0 ? 'sem acidentes' : k.accCount + k.accType})`
+    })));
+    cTr.appendChild(cfgRow('Armadura de clave', null, cfgSelect('Armadura de clave ativa no treino', keyOpts, t.keySigMode, (v) => {
+      t.keySigMode = v;
+      trainingChanged(true);
+    })));
+    cTr.appendChild(cfgRow('Armadura altera as notas', 'Ex.: em Sol maior, todo Fá vira Fá♯.', cfgSwitch('chkKeySigAffectsNotes', 'Armadura altera os acidentes das notas', t.keySigAffectsNotes, (v) => {
+      t.keySigAffectsNotes = v;
+      trainingChanged(true);
+    })));
+    cTr.appendChild(cfgRow('Incluir acidentes (♯ / ♭)', null, cfgSwitch('chkIncludeAccidentals', 'Incluir acidentes cromáticos', t.includeAccidentals, (v) => {
+      t.includeAccidentals = v;
+      trainingChanged(true);
+    })));
+    cTr.appendChild(cfgRow('Leitura em fluxo', 'Mostra uma fila de 5 notas na pauta (modo Teclado).', cfgSwitch('chkFlowMode', 'Leitura em fluxo contínuo', t.flowMode, (v) => {
+      t.flowMode = v;
+      trainingChanged(false);
+    })));
+    cTr.appendChild(cfgEl('p', 'cfg-sub', 'Modo Armaduras'));
+    const filterRow = cfgRow('Tonalidades', null, cfgSelect('Filtrar tonalidades maiores ou menores', ARM_FILTERS, t.armaduraFilter, (v) => {
+      t.armaduraFilter = v;
+      trainingChanged(true);
+    }));
+    cTr.appendChild(cfgRow('Exercício', null, cfgSelect('Vertente do treino de armaduras', ARM_SUBMODES, t.armaduraSubMode, (v) => {
+      t.armaduraSubMode = v;
+      filterRow.hidden = v !== 'armadura_para_tonalidade';
+      trainingChanged(true);
+    })));
+    filterRow.hidden = t.armaduraSubMode !== 'armadura_para_tonalidade';
+    cTr.appendChild(filterRow);
+    const drill = cfgEl('button', 'btn fantasma pequeno cfg-acao', 'Treinar as notas mais erradas');
+    drill.type = 'button';
+    drill.addEventListener('click', () => {
+      closeSettingsDialog();
+      if (modState.activeViewType === 'training' && modState.activeTrainingRoot && modState.activeTrainingRoot.isConnected) {
+        startTrainingSession({ focusErrors: true });
+      } else if (typeof window.ir === 'function') {
+        window.ir('#/treino?focus=errors');
+      }
+    });
+    cTr.appendChild(drill);
+
+    // 6. Progresso e dados
+    const cDa = addSection('dados', 'Progresso e backup', 'progresso', 'Dados');
+    if (typeof shell.montarPainelDados === 'function') cDa.appendChild(shell.montarPainelDados());
+
+    // 7. Aplicativo
+    const cApp = addSection('app', 'Aplicativo', 'baixar', 'App');
+    const standalone = (() => { try { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } })();
+    if (typeof shell.podeInstalar === 'function' && shell.podeInstalar()) {
+      const inst = cfgEl('button', 'btn primario pequeno', 'Instalar PianoPractice');
+      inst.type = 'button';
+      inst.addEventListener('click', () => { closeSettingsDialog(); shell.instalar(); });
+      cApp.appendChild(cfgRow('Instalar no dispositivo', 'Abre em janela própria e funciona offline.', inst));
+    } else {
+      cApp.appendChild(cfgRow(standalone ? 'Aplicativo instalado' : 'Instalação', standalone
+        ? 'Você está usando o PianoPractice como aplicativo.'
+        : 'No Chrome, use o menu ⋮ > Instalar app (ou Adicionar à tela inicial).', null));
+    }
+    cApp.appendChild(cfgRow('Funciona offline', 'Depois do primeiro acesso, tudo fica salvo no dispositivo.', null));
+
+    const foot = cfgEl('div', 'cfg-foot');
+    const btnOk = cfgEl('button', 'btn primario', 'Concluir');
+    btnOk.type = 'button';
+    btnOk.addEventListener('click', closeSettingsDialog);
+    foot.appendChild(btnOk);
+    wrap.appendChild(foot);
+
+    // Destaca a seção visível na barra de atalhos
+    body.addEventListener('scroll', () => {
+      const top = body.getBoundingClientRect().top + 24;
+      let atual = null;
+      body.querySelectorAll('.cfg-sec').forEach(sec => { if (sec.getBoundingClientRect().top <= top) atual = sec.dataset.sec; });
+      if (!atual) atual = body.querySelector('.cfg-sec').dataset.sec;
+      nav.querySelectorAll('.cfg-nav-chip').forEach(c => c.classList.toggle('ativo', c.dataset.sec === atual));
+    }, { passive: true });
+
+    dlg.textContent = '';
+    dlg.className = 'cfg-sheet';
+    dlg.setAttribute('aria-label', 'Configurações');
+    dlg.appendChild(wrap);
+    if (!modState._cfgCloseWired) {
+      modState._cfgCloseWired = true;
+      dlg.addEventListener('close', () => { dlg.classList.remove('cfg-sheet'); });
+    }
+    if (dlg.showModal) { if (!dlg.open) dlg.showModal(); } else dlg.setAttribute('open', '');
+
+    const alvo = section && body.querySelector('#cfg-sec-' + section);
+    const chipAlvo = nav.querySelector(`.cfg-nav-chip[data-sec="${section || 'aparencia'}"]`) || nav.querySelector('.cfg-nav-chip');
+    if (chipAlvo) chipAlvo.classList.add('ativo');
+    if (alvo) requestAnimationFrame(() => { body.scrollTop = alvo.offsetTop - body.offsetTop - 8; });
   }
 
   function refreshAllMidiBars() {
@@ -4731,189 +5326,7 @@ if (document.readyState === 'loading') {
     });
   }
 
-  function buildCompactMidiPill() {
-    const isConn = modState.midi.status === 'connected';
-    const isUnavail = modState.midi.status === 'unavailable';
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.id = 'btnConnectMidi';
-    btn.className = 'midi-pill-btn' + (isConn ? ' connected' : '');
-    btn.setAttribute('aria-label', 'Conectar Piano MIDI (USB)');
-    btn.title = 'Conectar ou verificar piano MIDI via cabo USB';
-    btn.innerHTML = `<span class="midi-dot${isConn ? ' connected' : (isUnavail ? ' unavailable' : '')}" aria-hidden="true"></span><span class="midi-pill-txt">${isConn && modState.midi.inputs[0] ? modState.midi.inputs[0].name : 'MIDI USB'}</span>`;
-    btn.addEventListener('click', () => {
-      initMidi().then((st) => {
-        if (st.status === 'unavailable') notifyUser('Web MIDI indisponível neste navegador.');
-        else if (st.status === 'connected') notifyUser(`MIDI conectado: ${st.inputs.map(i => i.name).join(', ')}`);
-        else notifyUser('Acesso MIDI autorizado. Conecte seu piano via cabo USB.');
-      });
-    });
-    return btn;
-  }
-
-  function openSettingsDialog() {
-    const dlg = document.getElementById('dialogo');
-    if (!dlg) return;
-
-    const wrap = document.createElement('div');
-    wrap.className = 'dlg cfg-modal';
-
-    const head = document.createElement('div');
-    head.className = 'cfg-modal-head';
-    head.innerHTML = '<h2>Configurações</h2>';
-    const closeX = document.createElement('button');
-    closeX.type = 'button';
-    closeX.className = 'ib';
-    closeX.setAttribute('aria-label', 'Fechar configurações');
-    closeX.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-fechar"/></svg>';
-    closeX.addEventListener('click', () => { if (dlg.close) dlg.close(); else dlg.removeAttribute('open'); });
-    head.appendChild(closeX);
-    wrap.appendChild(head);
-
-    // 1. Áudio
-    const secAudio = document.createElement('section');
-    secAudio.className = 'cfg-sec';
-    secAudio.innerHTML = '<h3 class="cfg-sec-tit">Áudio do piano</h3>';
-    secAudio.appendChild(buildAudioBarElement());
-    wrap.appendChild(secAudio);
-
-    // 2. Piano MIDI (USB)
-    const secMidi = document.createElement('section');
-    secMidi.className = 'cfg-sec';
-    secMidi.innerHTML = '<h3 class="cfg-sec-tit">Piano MIDI (USB)</h3>';
-    const midiEl = buildMidiBarElement();
-    // Avoid duplicate #btnConnectMidi id if training pill is already mounted
-    const innerMidiBtn = midiEl.querySelector('#btnConnectMidi');
-    if (innerMidiBtn && document.getElementById('btnConnectMidi')) {
-      innerMidiBtn.removeAttribute('id');
-    }
-    secMidi.appendChild(midiEl);
-    wrap.appendChild(secMidi);
-
-    // 3. Teclado
-    const secKb = document.createElement('section');
-    secKb.className = 'cfg-sec';
-    secKb.innerHTML = '<h3 class="cfg-sec-tit">Teclado e rótulos</h3>';
-
-    const curRange = modState.activeViewType === 'training' ? modState.training.pianoRange : modState.tool.pianoRange;
-    const curFmt = modState.activeViewType === 'training' ? modState.training.labelFormat : modState.tool.keyOverlayMode;
-    const curShow = modState.activeViewType === 'training' ? modState.training.showKeyLabels : modState.tool.showKeyLabels;
-
-    const rerenderActiveView = (restartTraining) => {
-      if (modState.activeViewType === 'training' && modState.activeTrainingRoot) {
-        if (restartTraining) startTrainingSession({ focusErrors: modState.training.focusErrors });
-        else renderTrainingActiveDOM();
-      } else if (modState.activeViewType === 'tool' && modState.activeToolRoot && modState.activeToolId) {
-        renderTool(modState.activeToolId, modState.activeToolRoot);
-      }
-    };
-
-    const kbGrid = document.createElement('div');
-    kbGrid.className = 'cfg-grid';
-
-    const rangeLbl = document.createElement('label');
-    rangeLbl.className = 'rotulo-campo';
-    rangeLbl.innerHTML = '<span>Extensão do teclado</span>';
-    const rangeSel = document.createElement('select');
-    rangeSel.className = 'campo';
-    [
-      { id: 'mobile', label: 'Central (C3–B5)' },
-      { id: 'medium', label: 'Estendida (C2–C7)' },
-      { id: 'full', label: '88 Teclas (A0–C8)' }
-    ].forEach(r => {
-      const o = document.createElement('option');
-      o.value = r.id;
-      o.textContent = r.label;
-      rangeSel.appendChild(o);
-    });
-    rangeSel.value = curRange;
-    rangeSel.addEventListener('change', (e) => {
-      modState.tool.pianoRange = e.target.value;
-      modState.training.pianoRange = e.target.value;
-      rerenderActiveView(true);
-    });
-    rangeLbl.appendChild(rangeSel);
-    kbGrid.appendChild(rangeLbl);
-
-    const fmtLbl = document.createElement('label');
-    fmtLbl.className = 'rotulo-campo';
-    fmtLbl.innerHTML = '<span>Rótulo sobre as teclas</span>';
-    const fmtSel = document.createElement('select');
-    fmtSel.className = 'campo';
-    [
-      { val: 'anglo', label: 'Cifra (C4, F#3)' },
-      { val: 'solfege', label: 'Solfejo (Dó 4)' },
-      { val: 'complete', label: 'Completo (C4 / Dó 4)' },
-      { val: 'freq', label: 'Frequência (Hz)' }
-    ].forEach(f => {
-      const o = document.createElement('option');
-      o.value = f.val;
-      o.textContent = f.label;
-      fmtSel.appendChild(o);
-    });
-    fmtSel.value = curFmt;
-    fmtSel.addEventListener('change', (e) => {
-      modState.tool.keyOverlayMode = e.target.value;
-      modState.training.labelFormat = e.target.value;
-      rerenderActiveView(false);
-    });
-    fmtLbl.appendChild(fmtSel);
-    kbGrid.appendChild(fmtLbl);
-    secKb.appendChild(kbGrid);
-
-    const lblToggle = document.createElement('label');
-    lblToggle.className = 'marcador';
-    lblToggle.style.marginTop = '.45rem';
-    const lblCheck = document.createElement('input');
-    lblCheck.type = 'checkbox';
-    lblCheck.checked = curShow;
-    lblCheck.addEventListener('change', (e) => {
-      const v = !!e.target.checked;
-      modState.tool.showKeyLabels = v;
-      modState.training.showKeyLabels = v;
-      setCfgFlag('showKeyLabels', v);
-      rerenderActiveView(false);
-    });
-    lblToggle.appendChild(lblCheck);
-    lblToggle.appendChild(document.createTextNode('Mostrar nomes das notas sobre as teclas'));
-    secKb.appendChild(lblToggle);
-
-    const flowToggle = document.createElement('label');
-    flowToggle.className = 'marcador';
-    const flowCheck = document.createElement('input');
-    flowCheck.type = 'checkbox';
-    flowCheck.checked = modState.training.flowMode;
-    flowCheck.addEventListener('change', (e) => {
-      modState.training.flowMode = !!e.target.checked;
-      if (modState.activeViewType === 'training' && modState.activeTrainingRoot) {
-        const cb = modState.activeTrainingRoot.querySelector('#chkFlowMode');
-        if (cb) cb.checked = modState.training.flowMode;
-        renderTrainingActiveDOM();
-      }
-    });
-    flowToggle.appendChild(flowCheck);
-    flowToggle.appendChild(document.createTextNode('Leitura em fluxo contínuo no Treino (fila de 5 notas na pauta)'));
-    secKb.appendChild(flowToggle);
-    wrap.appendChild(secKb);
-
-    const foot = document.createElement('div');
-    foot.className = 'linha-botoes';
-    foot.style.justifyContent = 'flex-end';
-    foot.style.margin = '.5rem 0 0';
-    const btnOk = document.createElement('button');
-    btnOk.type = 'button';
-    btnOk.className = 'btn primario pequeno';
-    btnOk.textContent = 'Concluir';
-    btnOk.addEventListener('click', () => { if (dlg.close) dlg.close(); else dlg.removeAttribute('open'); });
-    foot.appendChild(btnOk);
-    wrap.appendChild(foot);
-
-    dlg.textContent = '';
-    dlg.appendChild(wrap);
-    if (dlg.showModal) { if (!dlg.open) dlg.showModal(); } else dlg.setAttribute('open', '');
-  }
-
-  function buildMidiBarElement() {
+  function buildMidiBarElement(expanded) {
     const bar = document.createElement('div');
     bar.className = 'midi-bar';
 
@@ -4962,6 +5375,20 @@ if (document.readyState === 'loading') {
     echoLabel.appendChild(echoCheck);
     echoLabel.appendChild(document.createTextNode('Som no navegador ao tocar MIDI'));
     echoLabel.style.whiteSpace = 'nowrap';
+
+    if (expanded) {
+      bar.classList.add('midi-bar-expanded');
+      controls.appendChild(connectBtn);
+      bar.appendChild(statusWrap);
+      bar.appendChild(controls);
+      const devRow = cfgRow('Dispositivo', null, devSelect);
+      devSelect.classList.add('campo', 'cfg-select');
+      bar.appendChild(devRow);
+      const echoRow = cfgRow('Som no app ao tocar o piano MIDI', 'Desligue se o seu piano já tem som próprio.', cfgSwitch(null, 'Som no navegador ao tocar MIDI', getCfgFlag('midiEchoAudio', true), (v) => setCfgFlag('midiEchoAudio', v)));
+      bar.appendChild(echoRow);
+      setTimeout(refreshAllMidiBars, 0);
+      return bar;
+    }
 
     const more = document.createElement('details');
     more.className = 'midi-more';
@@ -5214,7 +5641,6 @@ if (document.readyState === 'loading') {
       range = modState.tool.pianoRange,
       labelFormat = modState.tool.keyOverlayMode,
       showLabels = modState.tool.showKeyLabels,
-      onToggleLabels,
       onKeyActivated,
       onSkip = null,
       legendType = 'reflector'
@@ -5229,19 +5655,10 @@ if (document.readyState === 'loading') {
     const left = document.createElement('div');
     left.className = 'piano-mini-group';
 
-    const toggleLblBtn = document.createElement('button');
-    toggleLblBtn.type = 'button';
-    toggleLblBtn.className = 'btn-mini' + (showLabels ? ' active' : '');
-    toggleLblBtn.textContent = showLabels ? 'Ocultar nomes das teclas' : 'Mostrar nomes das teclas';
-    toggleLblBtn.addEventListener('click', () => {
-      if (onToggleLabels) onToggleLabels();
-    });
-    left.appendChild(toggleLblBtn);
-
     const centerBtn = document.createElement('button');
     centerBtn.type = 'button';
     centerBtn.className = 'btn-mini btn-mini-c4';
-    centerBtn.textContent = '★ C4';
+    centerBtn.textContent = 'Centralizar C4';
     centerBtn.title = 'Centralizar teclado no Dó central (C4)';
     left.appendChild(centerBtn);
 
@@ -5257,14 +5674,6 @@ if (document.readyState === 'loading') {
       right.appendChild(skipBtn);
     }
 
-    const gearBtn = document.createElement('button');
-    gearBtn.type = 'button';
-    gearBtn.className = 'btn-mini btn-mini-icon';
-    gearBtn.setAttribute('aria-label', 'Configurações do teclado e áudio');
-    gearBtn.title = 'Extensão, rótulos, áudio e MIDI';
-    gearBtn.innerHTML = '<span aria-hidden="true">⚙</span>';
-    gearBtn.addEventListener('click', openSettingsDialog);
-    right.appendChild(gearBtn);
 
     toolbar.appendChild(left);
     toolbar.appendChild(right);
@@ -5302,7 +5711,7 @@ if (document.readyState === 'loading') {
       panel.appendChild(legend);
     }
 
-    return { panel, scrollWrap, track, toggleLblBtn };
+    return { panel, scrollWrap, track };
   }
 
   /* --- 10.1 PARTITURA & TECLADO REFLECTOR + COMPASSO EXPLORER --- */
@@ -5356,7 +5765,7 @@ if (document.readyState === 'loading') {
         <div class="staff-steppers">
           <button class="btn-step" data-role="step-down" type="button">▼ Descer</button>
           <button class="btn-step" data-role="step-up" type="button">▲ Subir</button>
-          <button class="btn-step btn-play-note" data-role="play-note" type="button">🔊 Tocar Nota</button>
+          <button class="btn-step btn-play-note" data-role="play-note" type="button"><svg class="ic" aria-hidden="true"><use href="#i-som"/></svg>Tocar Nota</button>
         </div>
       </div>
     `;
@@ -5389,11 +5798,6 @@ if (document.readyState === 'loading') {
       },
       onFormatChange: (fmt) => {
         modState.tool.keyOverlayMode = fmt;
-        syncReflector();
-      },
-      onToggleLabels: () => {
-        modState.tool.showKeyLabels = !modState.tool.showKeyLabels;
-        dock.toggleLblBtn.textContent = modState.tool.showKeyLabels ? 'Ocultar nomes das teclas' : 'Mostrar nomes das teclas';
         syncReflector();
       },
       onKeyActivated: (key) => {
@@ -5870,7 +6274,7 @@ if (document.readyState === 'loading') {
           <svg viewBox="0 0 760 240" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Acorde na partitura" data-role="chord-svg"></svg>
         </div>
         <div class="chord-audio-bar">
-          <button class="btn-chord-audio btn-play-chord-main" data-role="play-block" type="button">🔊 Tocar Acorde (Bloco)</button>
+          <button class="btn-chord-audio btn-play-chord-main" data-role="play-block" type="button"><svg class="ic" aria-hidden="true"><use href="#i-som"/></svg>Tocar Acorde (Bloco)</button>
           <button class="btn-chord-audio" data-role="play-arp" type="button">🎶 Arpejo Ascendente</button>
           <button class="btn-chord-audio" data-role="play-arp-ud" type="button">🔁 Arpejo Subindo & Descendo</button>
         </div>
@@ -5893,11 +6297,6 @@ if (document.readyState === 'loading') {
       showLabels: modState.tool.showKeyLabels,
       onRangeChange: (nr) => { modState.tool.pianoRange = nr; renderAcordesTool(container); },
       onFormatChange: (fmt) => { modState.tool.keyOverlayMode = fmt; syncChordUI(); },
-      onToggleLabels: () => {
-        modState.tool.showKeyLabels = !modState.tool.showKeyLabels;
-        dock.toggleLblBtn.textContent = modState.tool.showKeyLabels ? 'Ocultar nomes das teclas' : 'Mostrar nomes das teclas';
-        syncChordUI();
-      },
       onKeyActivated: (key) => audio.playNote(key.freq)
     });
     shell.appendChild(dock.panel);
@@ -6160,7 +6559,7 @@ if (document.readyState === 'loading') {
           <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem;margin-bottom:.45rem;">
             <span style="font-weight:700;font-size:.9rem;">Escala Diatônica</span>
             <div style="display:flex;flex-wrap:wrap;gap:.4rem;">
-              <button class="btn-step" data-role="play-scale" type="button">🔊 Ouvir Escala</button>
+              <button class="btn-step" data-role="play-scale" type="button"><svg class="ic" aria-hidden="true"><use href="#i-som"/></svg>Ouvir Escala</button>
               <button class="btn-step" data-role="hl-scale" type="button">🎹 Destacar no Teclado</button>
             </div>
           </div>
@@ -6169,7 +6568,7 @@ if (document.readyState === 'loading') {
         <div>
           <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem;margin-bottom:.45rem;">
             <span style="font-weight:700;font-size:.9rem;">Campo Harmônico & Cadência</span>
-            <button class="btn-step" data-role="play-cadence" type="button">🔊 Ouvir Cadência (I–IV–V–I)</button>
+            <button class="btn-step" data-role="play-cadence" type="button"><svg class="ic" aria-hidden="true"><use href="#i-som"/></svg>Ouvir Cadência (I–IV–V–I)</button>
           </div>
           <div class="harmonic-table-wrapper">
             <table class="harmonic-table">
@@ -6189,11 +6588,6 @@ if (document.readyState === 'loading') {
       showLabels: modState.tool.showKeyLabels,
       onRangeChange: (nr) => { modState.tool.pianoRange = nr; renderTonalidadesTool(container); },
       onFormatChange: (fmt) => { modState.tool.keyOverlayMode = fmt; syncKeyUI(); },
-      onToggleLabels: () => {
-        modState.tool.showKeyLabels = !modState.tool.showKeyLabels;
-        dock.toggleLblBtn.textContent = modState.tool.showKeyLabels ? 'Ocultar nomes das teclas' : 'Mostrar nomes das teclas';
-        syncKeyUI();
-      },
       onKeyActivated: (key) => audio.playNote(key.freq)
     });
     shell.appendChild(dock.panel);
@@ -6389,11 +6783,6 @@ if (document.readyState === 'loading') {
       showLabels: modState.tool.showKeyLabels,
       onRangeChange: (nr) => { modState.tool.pianoRange = nr; renderTransposicaoTool(container); },
       onFormatChange: (fmt) => { modState.tool.keyOverlayMode = fmt; syncTransUI(); },
-      onToggleLabels: () => {
-        modState.tool.showKeyLabels = !modState.tool.showKeyLabels;
-        dock.toggleLblBtn.textContent = modState.tool.showKeyLabels ? 'Ocultar nomes das teclas' : 'Mostrar nomes das teclas';
-        syncTransUI();
-      },
       onKeyActivated: (key) => {
         audio.playNote(key.freq);
         modState.tool.writtenNote = resolveMidiForReflector(key.midi, 'natural');
@@ -6453,6 +6842,7 @@ if (document.readyState === 'loading') {
       modState.tool.compasso.isPlaying = false;
     }
 
+    applyStoredPrefs();
     modState.activeViewType = 'tool';
     modState.activeToolId = toolId;
     modState.activeToolRoot = container;
@@ -7190,8 +7580,8 @@ if (document.readyState === 'loading') {
           <span class="hud-pill hud-ok">✓ <strong data-role="hud-hits">${t.acertos}</strong></span>
           <span class="hud-pill hud-err">✗ <strong data-role="hud-errors">${t.errosCount}</strong></span>
           <span class="hud-pill"><strong data-role="hud-pct">${pct}%</strong></span>
-          <span class="hud-pill hud-streak" title="Sequência de acertos">🔥 <strong data-role="hud-streak">${t.streak}</strong></span>
-          <span class="hud-pill hud-pace" title="Tempo médio por nota">⏱ <strong data-role="hud-pace">${avgPace}</strong></span>
+          <span class="hud-pill hud-streak" title="Sequência de acertos"><svg class="ic" aria-hidden="true"><use href="#i-fogo"/></svg> <strong data-role="hud-streak">${t.streak}</strong></span>
+          <span class="hud-pill hud-pace" title="Tempo médio por nota"><svg class="ic" aria-hidden="true"><use href="#i-relogio"/></svg> <strong data-role="hud-pace">${avgPace}</strong></span>
           ${t.focusErrors ? `<span class="chip chip-erro">Foco nos mais errados</span>` : ''}
         </div>
         <button id="btnEndTrainingSession" type="button" class="btn-mini btn-mini-danger">Encerrar</button>
@@ -7247,11 +7637,6 @@ if (document.readyState === 'loading') {
         labelFormat: t.labelFormat,
         showLabels: t.showKeyLabels,
         onSkip: loadNextTrainingPrompt,
-        onToggleLabels: () => {
-          t.showKeyLabels = !t.showKeyLabels;
-          setCfgFlag('showKeyLabels', t.showKeyLabels);
-          renderTrainingActiveDOM();
-        },
         onKeyActivated: (key, keyEl, src) => {
           audio.playNote(key.freq);
           evaluateKeyboardAnswer(key.midi, keyEl, src);
@@ -7546,6 +7931,29 @@ if (document.readyState === 'loading') {
     }
   }
 
+  /** Modo foco: esconde topo e menus e, quando possível, entra em tela cheia. */
+  function setFocusMode(on) {
+    document.body.classList.toggle('modo-foco', !!on);
+    document.querySelectorAll('#btnFocusMode').forEach(b => {
+      b.classList.toggle('ativo-foco', !!on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    try {
+      if (on && document.documentElement.requestFullscreen && !document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else if (!on && document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
+    } catch (e) {}
+    if (!modState._focusWired) {
+      modState._focusWired = true;
+      document.addEventListener('fullscreenchange', () => {
+        if (!document.fullscreenElement && document.body.classList.contains('modo-foco')) setFocusMode(false);
+      });
+      window.addEventListener('hashchange', () => { if (document.body.classList.contains('modo-foco')) setFocusMode(false); });
+    }
+  }
+
   function renderTraining(container, options = {}) {
     if (!container) return;
     if (modState.training.advanceTimer) {
@@ -7556,6 +7964,7 @@ if (document.readyState === 'loading') {
     modState.activeViewType = 'training';
     modState.activeTrainingRoot = container;
 
+    applyStoredPrefs();
     const t = modState.training;
     t.showKeyLabels = getCfgFlag('showKeyLabels', true);
     if (options.initialMode) t.mode = options.initialMode;
@@ -7595,250 +8004,41 @@ if (document.readyState === 'loading') {
 
     const rightTools = document.createElement('div');
     rightTools.className = 'treino-top-actions';
-    rightTools.appendChild(buildCompactMidiPill());
 
-    const cfgToggleBtn = document.createElement('button');
-    cfgToggleBtn.type = 'button';
-    cfgToggleBtn.className = 'btn-mini treino-cfg-toggle';
-    cfgToggleBtn.id = 'btnToggleSessionCfg';
-    cfgToggleBtn.setAttribute('aria-expanded', 'false');
-    cfgToggleBtn.innerHTML = '<span aria-hidden="true">⚙</span><span data-role="cfg-summary">Sessão</span>';
-    rightTools.appendChild(cfgToggleBtn);
+    // Resumo da sessão: abre a central de configurações já na seção Treino
+    const cfgBtn = document.createElement('button');
+    cfgBtn.type = 'button';
+    cfgBtn.className = 'btn-mini treino-cfg-toggle';
+    cfgBtn.id = 'btnSessionCfg';
+    cfgBtn.title = 'Ajustar clave, armadura e tamanho da sessão';
+    cfgBtn.setAttribute('aria-label', 'Configurações do treino');
+    cfgBtn.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-config"/></svg><span data-role="cfg-summary"></span>';
+    cfgBtn.addEventListener('click', () => openSettingsDialog('treino'));
+    rightTools.appendChild(cfgBtn);
+
+    const restartBtn = document.createElement('button');
+    restartBtn.type = 'button';
+    restartBtn.className = 'btn-mini btn-mini-icon';
+    restartBtn.id = 'btnRestartSession';
+    restartBtn.title = 'Reiniciar sessão';
+    restartBtn.setAttribute('aria-label', 'Reiniciar sessão');
+    restartBtn.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-reiniciar"/></svg>';
+    restartBtn.addEventListener('click', () => startTrainingSession({ focusErrors: false }));
+    rightTools.appendChild(restartBtn);
+
+    const focusBtn = document.createElement('button');
+    focusBtn.type = 'button';
+    focusBtn.className = 'btn-mini btn-mini-icon' + (document.body.classList.contains('modo-foco') ? ' ativo-foco' : '');
+    focusBtn.id = 'btnFocusMode';
+    focusBtn.title = 'Modo foco (tela cheia)';
+    focusBtn.setAttribute('aria-label', 'Modo foco em tela cheia');
+    focusBtn.setAttribute('aria-pressed', document.body.classList.contains('modo-foco') ? 'true' : 'false');
+    focusBtn.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-foco"/></svg>';
+    focusBtn.addEventListener('click', () => setFocusMode(!document.body.classList.contains('modo-foco')));
+    rightTools.appendChild(focusBtn);
+
     topRow.appendChild(rightTools);
     cfgCard.appendChild(topRow);
-
-    const grid = document.createElement('div');
-    grid.className = 'treino-controls-grid';
-
-    // Clef selector
-    const clefField = document.createElement('label');
-    clefField.className = 'rotulo-campo';
-    clefField.innerHTML = `<span>Clave</span>`;
-    const clefSel = document.createElement('select');
-    clefSel.className = 'campo';
-    clefSel.setAttribute('aria-label', 'Selecionar clave');
-    [
-      { id: 'treble', label: 'Clave de Sol' },
-      { id: 'bass', label: 'Clave de Fá' },
-      { id: 'grand', label: 'Ambas em Conjunto (Pauta Dupla)' }
-    ].forEach(c => {
-      const o = document.createElement('option');
-      o.value = c.id;
-      o.textContent = c.label;
-      clefSel.appendChild(o);
-    });
-    clefSel.value = t.clef;
-    clefSel.addEventListener('change', (e) => {
-      t.clef = e.target.value;
-      startTrainingSession({ focusErrors: t.focusErrors });
-    });
-    clefField.appendChild(clefSel);
-    grid.appendChild(clefField);
-
-    // Key signature selector (for teclado / escrita)
-    const keyField = document.createElement('label');
-    keyField.className = 'rotulo-campo';
-    keyField.dataset.role = 'cfg-key-field';
-    keyField.innerHTML = `<span>Armadura de Clave</span>`;
-    const keySel = document.createElement('select');
-    keySel.className = 'campo';
-    keySel.setAttribute('aria-label', 'Armadura de clave ativa no treino');
-    const optRand = document.createElement('option');
-    optRand.value = 'random';
-    optRand.textContent = 'Aleatória';
-    keySel.appendChild(optRand);
-    TONALITIES.forEach(k => {
-      const o = document.createElement('option');
-      o.value = k.id;
-      const accTxt = k.accCount === 0 ? '0 acidentes' : `${k.accCount}${k.accType}`;
-      o.textContent = `${k.name} (${accTxt})`;
-      keySel.appendChild(o);
-    });
-    keySel.value = t.keySigMode;
-    keySel.addEventListener('change', (e) => {
-      t.keySigMode = e.target.value;
-      startTrainingSession({ focusErrors: t.focusErrors });
-    });
-    keyField.appendChild(keySel);
-    grid.appendChild(keyField);
-
-    // Armadura sub-mode selector
-    const armSubField = document.createElement('label');
-    armSubField.className = 'rotulo-campo';
-    armSubField.dataset.role = 'cfg-arm-sub';
-    armSubField.innerHTML = `<span>Vertente de Armaduras</span>`;
-    const armSubSel = document.createElement('select');
-    armSubSel.className = 'campo';
-    armSubSel.setAttribute('aria-label', 'Vertente do treino de armaduras');
-    [
-      { id: 'armadura_para_tonalidade', label: 'Armadura → Tonalidade' },
-      { id: 'tonalidade_para_armadura', label: 'Tonalidade → Armadura' },
-      { id: 'contagem', label: 'Contagem de Sustenidos/Bemóis' }
-    ].forEach(sm => {
-      const o = document.createElement('option');
-      o.value = sm.id;
-      o.textContent = sm.label;
-      armSubSel.appendChild(o);
-    });
-    armSubSel.value = t.armaduraSubMode;
-    armSubSel.addEventListener('change', (e) => {
-      t.armaduraSubMode = e.target.value;
-      startTrainingSession({ focusErrors: t.focusErrors });
-    });
-    armSubField.appendChild(armSubSel);
-    grid.appendChild(armSubField);
-
-    // Armadura mode filter
-    const armFilterField = document.createElement('label');
-    armFilterField.className = 'rotulo-campo';
-    armFilterField.dataset.role = 'cfg-arm-filter';
-    armFilterField.innerHTML = `<span>Filtro de Tonalidades</span>`;
-    const armFilterSel = document.createElement('select');
-    armFilterSel.className = 'campo';
-    armFilterSel.setAttribute('aria-label', 'Filtrar tonalidades maiores ou menores');
-    [
-      { id: 'all', label: 'Misto (Maiores e Menores)' },
-      { id: 'major', label: 'Apenas Maiores' },
-      { id: 'minor', label: 'Apenas Menores' }
-    ].forEach(f => {
-      const o = document.createElement('option');
-      o.value = f.id;
-      o.textContent = f.label;
-      armFilterSel.appendChild(o);
-    });
-    armFilterSel.value = t.armaduraFilter;
-    armFilterSel.addEventListener('change', (e) => {
-      t.armaduraFilter = e.target.value;
-      startTrainingSession({ focusErrors: t.focusErrors });
-    });
-    armFilterField.appendChild(armFilterSel);
-    grid.appendChild(armFilterField);
-
-    // Session length selector
-    const lenField = document.createElement('label');
-    lenField.className = 'rotulo-campo';
-    lenField.innerHTML = `<span>Quantidade por Sessão</span>`;
-    const lenSel = document.createElement('select');
-    lenSel.className = 'campo';
-    lenSel.setAttribute('aria-label', 'Quantidade de itens na sessão');
-    [
-      { val: '5', label: '5 notas / itens' },
-      { val: '10', label: '10 notas / itens' },
-      { val: '20', label: '20 notas / itens' },
-      { val: '50', label: '50 notas / itens' },
-      { val: '100', label: '100 notas / itens' },
-      { val: 'unlimited', label: 'Ilimitada (até Encerrar)' }
-    ].forEach(l => {
-      const o = document.createElement('option');
-      o.value = l.val;
-      o.textContent = l.label;
-      lenSel.appendChild(o);
-    });
-    lenSel.value = String(t.sessionLength);
-    lenSel.addEventListener('change', (e) => {
-      t.sessionLength = e.target.value === 'unlimited' ? 'unlimited' : parseInt(e.target.value, 10);
-      startTrainingSession({ focusErrors: t.focusErrors });
-    });
-    lenField.appendChild(lenSel);
-    grid.appendChild(lenField);
-
-    const advBox = document.createElement('div');
-    advBox.className = 'treino-settings-drawer';
-    advBox.hidden = true;
-    const advBody = document.createElement('div');
-    advBody.className = 'treino-adv-body';
-    advBox.appendChild(advBody);
-    cfgCard.appendChild(advBox);
-    advBody.appendChild(grid);
-
-    cfgToggleBtn.addEventListener('click', () => {
-      advBox.hidden = !advBox.hidden;
-      cfgToggleBtn.setAttribute('aria-expanded', advBox.hidden ? 'false' : 'true');
-      cfgToggleBtn.classList.toggle('active', !advBox.hidden);
-    });
-
-    // Checkboxes row
-    const checksRow = document.createElement('div');
-    checksRow.style.display = 'flex';
-    checksRow.style.flexWrap = 'wrap';
-    checksRow.style.gap = '0.5rem 1rem';
-    checksRow.dataset.role = 'cfg-note-checks';
-
-    const flowLabel = document.createElement('label');
-    flowLabel.className = 'marcador';
-    const flowCheck = document.createElement('input');
-    flowCheck.type = 'checkbox';
-    flowCheck.id = 'chkFlowMode';
-    flowCheck.checked = t.flowMode;
-    flowCheck.addEventListener('change', (e) => {
-      t.flowMode = !!e.target.checked;
-      renderTrainingActiveDOM();
-    });
-    flowLabel.appendChild(flowCheck);
-    flowLabel.appendChild(document.createTextNode('Leitura em fluxo contínuo (fila de 5 notas)'));
-
-    const affectsLabel = document.createElement('label');
-    affectsLabel.className = 'marcador';
-    const affectsCheck = document.createElement('input');
-    affectsCheck.type = 'checkbox';
-    affectsCheck.id = 'chkKeySigAffectsNotes';
-    affectsCheck.checked = t.keySigAffectsNotes;
-    affectsCheck.addEventListener('change', (e) => {
-      t.keySigAffectsNotes = !!e.target.checked;
-      startTrainingSession({ focusErrors: t.focusErrors });
-    });
-    affectsLabel.appendChild(affectsCheck);
-    affectsLabel.appendChild(document.createTextNode('Armadura altera os acidentes das notas'));
-
-    const accLabel = document.createElement('label');
-    accLabel.className = 'marcador';
-    const accCheck = document.createElement('input');
-    accCheck.type = 'checkbox';
-    accCheck.id = 'chkIncludeAccidentals';
-    accCheck.checked = t.includeAccidentals;
-    accCheck.addEventListener('change', (e) => {
-      t.includeAccidentals = !!e.target.checked;
-      startTrainingSession({ focusErrors: t.focusErrors });
-    });
-    accLabel.appendChild(accCheck);
-    accLabel.appendChild(document.createTextNode('Incluir acidentes cromáticos (♯ / ♭)'));
-
-    checksRow.appendChild(flowLabel);
-    checksRow.appendChild(affectsLabel);
-    checksRow.appendChild(accLabel);
-    advBody.appendChild(checksRow);
-
-    // Session Action Buttons
-    const actionRow = document.createElement('div');
-    actionRow.className = 'linha-botoes';
-    actionRow.style.margin = '0';
-
-    const startBtn = document.createElement('button');
-    startBtn.type = 'button';
-    startBtn.className = 'btn pequeno primario';
-    startBtn.textContent = 'Reiniciar Sessão';
-    startBtn.addEventListener('click', () => {
-      advBox.hidden = true;
-      cfgToggleBtn.setAttribute('aria-expanded', 'false');
-      cfgToggleBtn.classList.remove('active');
-      startTrainingSession({ focusErrors: false });
-    });
-
-    const drillBtn = document.createElement('button');
-    drillBtn.type = 'button';
-    drillBtn.className = 'btn pequeno fantasma';
-    drillBtn.textContent = 'Focar nas Mais Erradas';
-    drillBtn.addEventListener('click', () => {
-      advBox.hidden = true;
-      cfgToggleBtn.setAttribute('aria-expanded', 'false');
-      cfgToggleBtn.classList.remove('active');
-      startTrainingSession({ focusErrors: true });
-    });
-
-    actionRow.appendChild(startBtn);
-    actionRow.appendChild(drillBtn);
-    advBody.appendChild(actionRow);
-
     wrap.appendChild(cfgCard);
 
     const stage = document.createElement('div');
@@ -7849,25 +8049,14 @@ if (document.readyState === 'loading') {
     container.innerHTML = '';
     container.appendChild(wrap);
 
-    const syncConfigVisibility = () => {
-      const isArm = t.mode === 'armaduras';
-      modeTabs.querySelectorAll('.quiz-mode-btn').forEach(b => b.classList.toggle('active', b.dataset.tmode === t.mode));
-      keyField.hidden = isArm;
-      checksRow.hidden = isArm;
-      flowLabel.hidden = t.mode !== 'teclado';
-      armSubField.hidden = !isArm;
-      armFilterField.hidden = !isArm || t.armaduraSubMode !== 'armadura_para_tonalidade';
-      const sumEl = cfgToggleBtn.querySelector('[data-role="cfg-summary"]');
-      if (sumEl) {
-        const cTxt = t.clef === 'treble' ? 'Sol' : (t.clef === 'bass' ? 'Fá' : 'Dupla');
-        const lTxt = t.sessionLength === 'unlimited' ? '∞' : `${t.sessionLength}`;
-        sumEl.textContent = isArm ? `Armaduras · ${lTxt}` : `${cTxt} · ${lTxt}`;
-      }
-    };
-
-    clefSel.addEventListener('change', syncConfigVisibility);
-    lenSel.addEventListener('change', syncConfigVisibility);
-    armSubSel.addEventListener('change', syncConfigVisibility);
+    function syncConfigVisibility() {
+      modeTabs.querySelectorAll('.quiz-mode-btn').forEach(b => {
+        const on = b.dataset.tmode === t.mode;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      refreshTrainingSummary();
+    }
 
     syncConfigVisibility();
     startTrainingSession({ focusErrors: t.focusErrors });
@@ -7955,7 +8144,36 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     updateViaCache: 'none'
   }).then(function (reg) {
     if (reg && typeof reg.update === 'function') reg.update().catch(function () {});
+    /* Procura versão nova ao voltar para o app (útil quando ele fica aberto por dias). */
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible' && reg && reg.update) reg.update().catch(function () {});
+    });
   }).catch(function () {});
+
+  /* Avisa quando uma versão nova assumiu o controle, para recarregar com um toque. */
+  var tinhaControlador = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (!tinhaControlador) { tinhaControlador = true; return; }
+    if (document.getElementById('aviso-atualizacao')) return;
+    var barra = document.createElement('div');
+    barra.id = 'aviso-atualizacao';
+    barra.setAttribute('role', 'status');
+    barra.innerHTML = '<span>Nova versão do PianoPractice disponível.</span>';
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn primario pequeno';
+    b.textContent = 'Atualizar';
+    b.addEventListener('click', function () { location.reload(); });
+    var x = document.createElement('button');
+    x.type = 'button';
+    x.className = 'ib';
+    x.setAttribute('aria-label', 'Dispensar');
+    x.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-fechar"/></svg>';
+    x.addEventListener('click', function () { barra.remove(); });
+    barra.appendChild(b);
+    barra.appendChild(x);
+    document.body.appendChild(barra);
+  });
 }
 })();
 </script>

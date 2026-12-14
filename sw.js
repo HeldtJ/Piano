@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_VERSION = 'v6';
+const CACHE_VERSION = 'v7';
 const CORE_CACHE = 'pianopractice-core-' + CACHE_VERSION;
 
 const CORE_ASSETS = [

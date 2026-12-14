@@ -1,9 +1,4 @@
-"""Interactive Piano Modules, Theme-Adaptive SVG Renderers, Practical Training Engine & Web MIDI
-Exports `JS_PIANO_MODULES` which registers `window.PianoModules`:
-  { renderTool, renderTraining, renderFlashcardStaffSvg, initMidi, handleMidiMessage, getMidiStatus, getState }
-"""
 
-JS_PIANO_MODULES = r'''
 (function () {
   'use strict';
 
@@ -970,61 +965,443 @@ JS_PIANO_MODULES = r'''
   }
 
   /* ==========================================================================
-     8. INLINE AUDIO & WEB MIDI TOOLBAR BUILDERS
+     8. PREFERÊNCIAS PERSISTENTES E CENTRAL DE CONFIGURAÇÕES (engrenagem do topo)
+     Todas as preferências do app ficam aqui; as telas mostram apenas ações.
      ========================================================================== */
-  function buildAudioBarElement() {
-    const bar = document.createElement('div');
-    bar.className = 'tool-audio-bar';
+  const PIANO_RANGES = [
+    { id: 'mobile', label: 'Central (C3–B5)' },
+    { id: 'medium', label: 'Estendida (C2–C7)' },
+    { id: 'full', label: '88 teclas (A0–C8)' }
+  ];
+  const LABEL_FORMATS = [
+    { id: 'anglo', label: 'Cifra (C4, F#3)' },
+    { id: 'solfege', label: 'Solfejo (Dó 4)' },
+    { id: 'complete', label: 'Completo (C4 / Dó 4)' },
+    { id: 'freq', label: 'Frequência (Hz)' }
+  ];
+  const TRAINING_CLEFS = [
+    { id: 'treble', label: 'Clave de Sol' },
+    { id: 'bass', label: 'Clave de Fá' },
+    { id: 'grand', label: 'Pauta dupla (Sol e Fá)' }
+  ];
+  const SESSION_LENGTHS = [
+    { id: '5', label: '5 itens' },
+    { id: '10', label: '10 itens' },
+    { id: '20', label: '20 itens' },
+    { id: '50', label: '50 itens' },
+    { id: '100', label: '100 itens' },
+    { id: 'unlimited', label: 'Ilimitada (até Encerrar)' }
+  ];
+  const ARM_SUBMODES = [
+    { id: 'armadura_para_tonalidade', label: 'Armadura → Tonalidade' },
+    { id: 'tonalidade_para_armadura', label: 'Tonalidade → Armadura' },
+    { id: 'contagem', label: 'Contagem de sustenidos e bemóis' }
+  ];
+  const ARM_FILTERS = [
+    { id: 'all', label: 'Maiores e menores' },
+    { id: 'major', label: 'Apenas maiores' },
+    { id: 'minor', label: 'Apenas menores' }
+  ];
+  const TRAINING_PREF_KEYS = ['clef', 'keySigMode', 'keySigAffectsNotes', 'includeAccidentals', 'armaduraSubMode', 'armaduraFilter', 'sessionLength', 'flowMode'];
 
-    const left = document.createElement('div');
-    left.className = 'tool-audio-controls';
-    left.innerHTML = `<span class="device-label"><span aria-hidden="true">🎧</span> Áudio</span>`;
-
-    const right = document.createElement('div');
-    right.className = 'tool-audio-controls';
-
-    const volWrap = document.createElement('label');
-    volWrap.className = 'volume-control';
-    volWrap.innerHTML = `<span aria-hidden="true">🔊</span><span class="sr-only">Volume do áudio</span>`;
-    const slider = document.createElement('input');
-    slider.type = 'range';
-    slider.min = '0';
-    slider.max = '1';
-    slider.step = '0.05';
-    slider.value = String(audio.volume);
-    slider.setAttribute('aria-label', 'Volume do áudio');
-    slider.addEventListener('input', (e) => {
-      audio.setVolume(parseFloat(e.target.value));
-    });
-    volWrap.appendChild(slider);
-
-    const toggleBtn = document.createElement('button');
-    toggleBtn.type = 'button';
-    toggleBtn.className = `btn pequeno ${audio.enabled ? 'fantasma' : 'perigo'}`;
-    const syncAudioBtn = () => {
-      toggleBtn.className = `btn pequeno ${audio.enabled ? 'fantasma' : 'perigo'}`;
-      toggleBtn.textContent = audio.enabled ? '🔊 Áudio Ativo' : '🔇 Áudio Mudo';
-    };
-    syncAudioBtn();
-    toggleBtn.addEventListener('click', () => {
-      audio.enabled = !audio.enabled;
-      syncAudioBtn();
-    });
-
-    right.appendChild(volWrap);
-    right.appendChild(toggleBtn);
-    bar.appendChild(left);
-    bar.appendChild(right);
-    return bar;
+  function hasId(list, id) { return list.some(o => o.id === id); }
+  function validTrainingPref(key, v) {
+    switch (key) {
+      case 'clef': return hasId(TRAINING_CLEFS, v);
+      case 'keySigMode': return v === 'random' || TONALITIES.some(k => k.id === v);
+      case 'armaduraSubMode': return hasId(ARM_SUBMODES, v);
+      case 'armaduraFilter': return hasId(ARM_FILTERS, v);
+      case 'sessionLength': return v === 'unlimited' || [5, 10, 20, 50, 100].indexOf(v) >= 0;
+      default: return typeof v === 'boolean';
+    }
   }
 
-  /** Barra única e compacta: áudio + (opcional) piano MIDI. */
-  function buildDeviceStrip(withMidi) {
-    const strip = document.createElement('div');
-    strip.className = 'device-strip';
-    strip.appendChild(buildAudioBarElement());
-    if (withMidi) strip.appendChild(buildMidiBarElement());
-    return strip;
+  function getCfg() {
+    const s = getShellState();
+    if (!s) return null;
+    if (!s.cfg || typeof s.cfg !== 'object') s.cfg = {};
+    return s.cfg;
+  }
+
+  /** Carrega as preferências salvas (S.cfg) para o estado das ferramentas e do treino. */
+  function applyStoredPrefs() {
+    const cfg = getCfg();
+    if (!cfg) return;
+    if (typeof cfg.volume === 'number' && isFinite(cfg.volume)) audio.setVolume(cfg.volume);
+    if (typeof cfg.audioOn === 'boolean') audio.enabled = cfg.audioOn;
+    if (hasId(PIANO_RANGES, cfg.pianoRange)) {
+      modState.tool.pianoRange = cfg.pianoRange;
+      modState.training.pianoRange = cfg.pianoRange;
+    }
+    if (hasId(LABEL_FORMATS, cfg.labelFormat)) {
+      modState.tool.keyOverlayMode = cfg.labelFormat;
+      modState.training.labelFormat = cfg.labelFormat;
+    }
+    if (typeof cfg.showKeyLabels === 'boolean') {
+      modState.tool.showKeyLabels = cfg.showKeyLabels;
+      modState.training.showKeyLabels = cfg.showKeyLabels;
+    }
+    const tp = cfg.treino;
+    if (tp && typeof tp === 'object' && !Array.isArray(tp)) {
+      TRAINING_PREF_KEYS.forEach(k => {
+        if (Object.prototype.hasOwnProperty.call(tp, k) && validTrainingPref(k, tp[k])) modState.training[k] = tp[k];
+      });
+    }
+  }
+
+  function savePref(key, val) {
+    const cfg = getCfg();
+    if (!cfg) return;
+    cfg[key] = val;
+    saveShellState();
+  }
+
+  function saveTrainingPrefs() {
+    const out = {};
+    TRAINING_PREF_KEYS.forEach(k => { out[k] = modState.training[k]; });
+    savePref('treino', out);
+  }
+
+  function trainingSummaryText() {
+    const t = modState.training;
+    const lTxt = t.sessionLength === 'unlimited' ? '∞' : String(t.sessionLength);
+    if (t.mode === 'armaduras') return `Armaduras · ${lTxt}`;
+    const cTxt = t.clef === 'treble' ? 'Sol' : (t.clef === 'bass' ? 'Fá' : 'Sol + Fá');
+    let kTxt = 'Dó M';
+    if (t.keySigMode === 'random') kTxt = 'Tom aleatório';
+    else {
+      const k = TONALITIES.find(x => x.id === t.keySigMode);
+      if (k) kTxt = k.name;
+    }
+    return `${cTxt} · ${kTxt} · ${lTxt}`;
+  }
+
+  function refreshTrainingSummary() {
+    document.querySelectorAll('[data-role="cfg-summary"]').forEach(el => { el.textContent = trainingSummaryText(); });
+  }
+
+  /** Aplica uma mudança de preferência à tela aberta (treino ou ferramenta). */
+  function rerenderActiveView(restartTraining) {
+    if (modState.activeViewType === 'training' && modState.activeTrainingRoot && modState.activeTrainingRoot.isConnected) {
+      if (restartTraining) startTrainingSession({ focusErrors: modState.training.focusErrors });
+      else renderTrainingActiveDOM();
+      refreshTrainingSummary();
+    } else if (modState.activeViewType === 'tool' && modState.activeToolRoot && modState.activeToolId && modState.activeToolRoot.isConnected) {
+      renderTool(modState.activeToolRoot, modState.activeToolId);
+    }
+  }
+
+  /* ---- Pequenos construtores de controles do painel ---- */
+  function cfgEl(tag, cls, text) {
+    const el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (text) el.textContent = text;
+    return el;
+  }
+
+  function cfgRow(title, hint, control, wide) {
+    const row = cfgEl('div', 'cfg-row' + (wide ? ' cfg-row-wide' : ''));
+    const txt = cfgEl('div', 'cfg-row-txt');
+    txt.appendChild(cfgEl('span', 'cfg-row-tit', title));
+    if (hint) txt.appendChild(cfgEl('span', 'cfg-row-hint', hint));
+    row.appendChild(txt);
+    if (control) row.appendChild(control);
+    return row;
+  }
+
+  function cfgSelect(ariaLabel, options, value, onChange) {
+    const sel = cfgEl('select', 'campo cfg-select');
+    sel.setAttribute('aria-label', ariaLabel);
+    options.forEach(o => {
+      const opt = document.createElement('option');
+      opt.value = o.id;
+      opt.textContent = o.label;
+      sel.appendChild(opt);
+    });
+    sel.value = String(value);
+    sel.addEventListener('change', (e) => onChange(e.target.value));
+    return sel;
+  }
+
+  function cfgSwitch(id, ariaLabel, checked, onChange) {
+    const wrap = cfgEl('label', 'cfg-switch');
+    const inp = document.createElement('input');
+    inp.type = 'checkbox';
+    if (id) inp.id = id;
+    inp.setAttribute('role', 'switch');
+    inp.setAttribute('aria-label', ariaLabel);
+    inp.checked = !!checked;
+    inp.addEventListener('change', (e) => onChange(!!e.target.checked));
+    wrap.appendChild(inp);
+    wrap.appendChild(cfgEl('span', 'cfg-switch-track'));
+    return wrap;
+  }
+
+  function cfgSegmented(ariaLabel, options, value, onChange) {
+    const grp = cfgEl('div', 'cfg-seg');
+    grp.setAttribute('role', 'radiogroup');
+    grp.setAttribute('aria-label', ariaLabel);
+    const sync = (v) => grp.querySelectorAll('button').forEach(b => {
+      const on = b.dataset.val === v;
+      b.classList.toggle('ativo', on);
+      b.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
+    options.forEach(o => {
+      const b = cfgEl('button', '', o.label);
+      b.type = 'button';
+      b.setAttribute('role', 'radio');
+      b.dataset.val = o.id;
+      b.addEventListener('click', () => { sync(o.id); onChange(o.id); });
+      grp.appendChild(b);
+    });
+    sync(value);
+    return grp;
+  }
+
+  function cfgSection(id, title, icon) {
+    const sec = cfgEl('section', 'cfg-sec');
+    sec.id = 'cfg-sec-' + id;
+    sec.dataset.sec = id;
+    const h = cfgEl('h3', 'cfg-sec-tit');
+    if (icon) h.innerHTML = `<svg class="ic" aria-hidden="true"><use href="#i-${icon}"/></svg>`;
+    h.appendChild(document.createTextNode(title));
+    sec.appendChild(h);
+    const card = cfgEl('div', 'cfg-card');
+    sec.appendChild(card);
+    return { sec, card };
+  }
+
+  function closeSettingsDialog() {
+    const dlg = document.getElementById('dialogo');
+    if (!dlg) return;
+    if (dlg.close) dlg.close(); else dlg.removeAttribute('open');
+  }
+
+  function openSettingsDialog(section) {
+    const dlg = document.getElementById('dialogo');
+    if (!dlg) return;
+    applyStoredPrefs();
+    const shell = window.PianoShell || {};
+    const t = modState.training;
+
+    const wrap = cfgEl('div', 'cfg-modal');
+    const head = cfgEl('div', 'cfg-modal-head');
+    head.appendChild(cfgEl('h2', '', 'Configurações'));
+    const closeX = cfgEl('button', 'ib');
+    closeX.type = 'button';
+    closeX.setAttribute('aria-label', 'Fechar configurações');
+    closeX.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-fechar"/></svg>';
+    closeX.addEventListener('click', closeSettingsDialog);
+    head.appendChild(closeX);
+    wrap.appendChild(head);
+
+    const nav = cfgEl('nav', 'cfg-nav');
+    nav.setAttribute('aria-label', 'Seções das configurações');
+    wrap.appendChild(nav);
+    const body = cfgEl('div', 'cfg-body');
+    wrap.appendChild(body);
+
+    const addSection = (id, title, icon, navLabel) => {
+      const s = cfgSection(id, title, icon);
+      body.appendChild(s.sec);
+      const chip = cfgEl('button', 'cfg-nav-chip', navLabel || title);
+      chip.type = 'button';
+      chip.dataset.sec = id;
+      chip.addEventListener('click', () => {
+        s.sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        nav.querySelectorAll('.cfg-nav-chip').forEach(c => c.classList.toggle('ativo', c === chip));
+      });
+      nav.appendChild(chip);
+      return s.card;
+    };
+
+    // 1. Aparência
+    const cAp = addSection('aparencia', 'Aparência', 'sol');
+    const temaPref = typeof shell.temaPreferido === 'function' ? shell.temaPreferido() : null;
+    cAp.appendChild(cfgRow('Tema', 'Automático segue o tema do sistema.', cfgSegmented('Tema do aplicativo', [
+      { id: 'auto', label: 'Automático' }, { id: 'light', label: 'Claro' }, { id: 'dark', label: 'Escuro' }
+    ], temaPref || 'auto', (v) => { if (shell.definirTema) shell.definirTema(v === 'auto' ? null : v); }), true));
+    if (Array.isArray(shell.ACENTOS)) {
+      const sw = cfgEl('div', 'cfg-swatches');
+      sw.setAttribute('role', 'radiogroup');
+      sw.setAttribute('aria-label', 'Cor de destaque');
+      const cur = shell.acentoAtual ? shell.acentoAtual() : 'azul';
+      const nomes = { azul: 'Azul', verde: 'Verde', violeta: 'Violeta', vinho: 'Vinho', ambar: 'Âmbar', teal: 'Turquesa' };
+      shell.ACENTOS.forEach(c => {
+        const b = cfgEl('button', 'cfg-swatch' + (c === cur ? ' ativo' : ''));
+        b.type = 'button';
+        b.dataset.acento = c;
+        b.setAttribute('role', 'radio');
+        b.setAttribute('aria-checked', c === cur ? 'true' : 'false');
+        b.setAttribute('aria-label', nomes[c] || c);
+        b.title = nomes[c] || c;
+        b.addEventListener('click', () => {
+          if (shell.definirAcento) shell.definirAcento(c);
+          sw.querySelectorAll('.cfg-swatch').forEach(x => {
+            const on = x === b;
+            x.classList.toggle('ativo', on);
+            x.setAttribute('aria-checked', on ? 'true' : 'false');
+          });
+        });
+        sw.appendChild(b);
+      });
+      cAp.appendChild(cfgRow('Cor de destaque', null, sw, true));
+    }
+
+    // 2. Som
+    const cAu = addSection('audio', 'Som', 'som');
+    const vol = document.createElement('input');
+    vol.type = 'range';
+    vol.min = '0'; vol.max = '1'; vol.step = '0.05';
+    vol.value = String(audio.volume);
+    vol.className = 'cfg-range';
+    vol.setAttribute('aria-label', 'Volume do áudio');
+    vol.addEventListener('input', (e) => audio.setVolume(parseFloat(e.target.value)));
+    vol.addEventListener('change', () => savePref('volume', audio.volume));
+    cAu.appendChild(cfgRow('Som do piano', 'Toca as notas no navegador.', cfgSwitch('cfgAudioOn', 'Som do piano', audio.enabled, (v) => {
+      audio.enabled = v;
+      savePref('audioOn', v);
+      vol.disabled = !v;
+    })));
+    vol.disabled = !audio.enabled;
+    cAu.appendChild(cfgRow('Volume', null, vol, true));
+
+    // 3. Piano MIDI
+    const cMi = addSection('midi', 'Piano MIDI (USB)', 'midi', 'MIDI');
+    const midiEl = buildMidiBarElement(true);
+    const innerMidiBtn = midiEl.querySelector('#btnConnectMidi');
+    if (innerMidiBtn && document.getElementById('btnConnectMidi')) innerMidiBtn.removeAttribute('id');
+    cMi.appendChild(midiEl);
+
+    // 4. Teclado
+    const cKb = addSection('teclado', 'Teclado na tela', 'acorde', 'Teclado');
+    cKb.appendChild(cfgRow('Extensão do teclado', null, cfgSelect('Extensão do teclado', PIANO_RANGES, modState.tool.pianoRange, (v) => {
+      modState.tool.pianoRange = v;
+      modState.training.pianoRange = v;
+      savePref('pianoRange', v);
+      rerenderActiveView(true);
+    })));
+    cKb.appendChild(cfgRow('Mostrar nomes nas teclas', null, cfgSwitch('cfgShowKeyLabels', 'Mostrar nomes das notas sobre as teclas', modState.tool.showKeyLabels, (v) => {
+      modState.tool.showKeyLabels = v;
+      modState.training.showKeyLabels = v;
+      setCfgFlag('showKeyLabels', v);
+      rerenderActiveView(false);
+    })));
+    cKb.appendChild(cfgRow('Formato dos nomes', null, cfgSelect('Rótulo sobre as teclas', LABEL_FORMATS, modState.tool.keyOverlayMode, (v) => {
+      modState.tool.keyOverlayMode = v;
+      modState.training.labelFormat = v;
+      savePref('labelFormat', v);
+      rerenderActiveView(false);
+    })));
+
+    // 5. Treino prático
+    const cTr = addSection('treino', 'Treino prático', 'checar', 'Treino');
+    const trainingChanged = (restart) => {
+      saveTrainingPrefs();
+      refreshTrainingSummary();
+      if (modState.activeViewType === 'training') rerenderActiveView(restart);
+    };
+    cTr.appendChild(cfgRow('Itens por sessão', null, cfgSelect('Quantidade de itens na sessão', SESSION_LENGTHS, t.sessionLength, (v) => {
+      t.sessionLength = v === 'unlimited' ? 'unlimited' : parseInt(v, 10);
+      trainingChanged(true);
+    })));
+    cTr.appendChild(cfgEl('p', 'cfg-sub', 'Leitura de notas (modos Teclado e Escrita)'));
+    cTr.appendChild(cfgRow('Clave', null, cfgSelect('Selecionar clave', TRAINING_CLEFS, t.clef, (v) => {
+      t.clef = v;
+      trainingChanged(true);
+    })));
+    const keyOpts = [{ id: 'random', label: 'Aleatória' }].concat(TONALITIES.map(k => ({
+      id: k.id, label: `${k.name} (${k.accCount === 0 ? 'sem acidentes' : k.accCount + k.accType})`
+    })));
+    cTr.appendChild(cfgRow('Armadura de clave', null, cfgSelect('Armadura de clave ativa no treino', keyOpts, t.keySigMode, (v) => {
+      t.keySigMode = v;
+      trainingChanged(true);
+    })));
+    cTr.appendChild(cfgRow('Armadura altera as notas', 'Ex.: em Sol maior, todo Fá vira Fá♯.', cfgSwitch('chkKeySigAffectsNotes', 'Armadura altera os acidentes das notas', t.keySigAffectsNotes, (v) => {
+      t.keySigAffectsNotes = v;
+      trainingChanged(true);
+    })));
+    cTr.appendChild(cfgRow('Incluir acidentes (♯ / ♭)', null, cfgSwitch('chkIncludeAccidentals', 'Incluir acidentes cromáticos', t.includeAccidentals, (v) => {
+      t.includeAccidentals = v;
+      trainingChanged(true);
+    })));
+    cTr.appendChild(cfgRow('Leitura em fluxo', 'Mostra uma fila de 5 notas na pauta (modo Teclado).', cfgSwitch('chkFlowMode', 'Leitura em fluxo contínuo', t.flowMode, (v) => {
+      t.flowMode = v;
+      trainingChanged(false);
+    })));
+    cTr.appendChild(cfgEl('p', 'cfg-sub', 'Modo Armaduras'));
+    const filterRow = cfgRow('Tonalidades', null, cfgSelect('Filtrar tonalidades maiores ou menores', ARM_FILTERS, t.armaduraFilter, (v) => {
+      t.armaduraFilter = v;
+      trainingChanged(true);
+    }));
+    cTr.appendChild(cfgRow('Exercício', null, cfgSelect('Vertente do treino de armaduras', ARM_SUBMODES, t.armaduraSubMode, (v) => {
+      t.armaduraSubMode = v;
+      filterRow.hidden = v !== 'armadura_para_tonalidade';
+      trainingChanged(true);
+    })));
+    filterRow.hidden = t.armaduraSubMode !== 'armadura_para_tonalidade';
+    cTr.appendChild(filterRow);
+    const drill = cfgEl('button', 'btn fantasma pequeno cfg-acao', 'Treinar as notas mais erradas');
+    drill.type = 'button';
+    drill.addEventListener('click', () => {
+      closeSettingsDialog();
+      if (modState.activeViewType === 'training' && modState.activeTrainingRoot && modState.activeTrainingRoot.isConnected) {
+        startTrainingSession({ focusErrors: true });
+      } else if (typeof window.ir === 'function') {
+        window.ir('#/treino?focus=errors');
+      }
+    });
+    cTr.appendChild(drill);
+
+    // 6. Progresso e dados
+    const cDa = addSection('dados', 'Progresso e backup', 'progresso', 'Dados');
+    if (typeof shell.montarPainelDados === 'function') cDa.appendChild(shell.montarPainelDados());
+
+    // 7. Aplicativo
+    const cApp = addSection('app', 'Aplicativo', 'baixar', 'App');
+    const standalone = (() => { try { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } })();
+    if (typeof shell.podeInstalar === 'function' && shell.podeInstalar()) {
+      const inst = cfgEl('button', 'btn primario pequeno', 'Instalar PianoPractice');
+      inst.type = 'button';
+      inst.addEventListener('click', () => { closeSettingsDialog(); shell.instalar(); });
+      cApp.appendChild(cfgRow('Instalar no dispositivo', 'Abre em janela própria e funciona offline.', inst));
+    } else {
+      cApp.appendChild(cfgRow(standalone ? 'Aplicativo instalado' : 'Instalação', standalone
+        ? 'Você está usando o PianoPractice como aplicativo.'
+        : 'No Chrome, use o menu ⋮ > Instalar app (ou Adicionar à tela inicial).', null));
+    }
+    cApp.appendChild(cfgRow('Funciona offline', 'Depois do primeiro acesso, tudo fica salvo no dispositivo.', null));
+
+    const foot = cfgEl('div', 'cfg-foot');
+    const btnOk = cfgEl('button', 'btn primario', 'Concluir');
+    btnOk.type = 'button';
+    btnOk.addEventListener('click', closeSettingsDialog);
+    foot.appendChild(btnOk);
+    wrap.appendChild(foot);
+
+    // Destaca a seção visível na barra de atalhos
+    body.addEventListener('scroll', () => {
+      const top = body.getBoundingClientRect().top + 24;
+      let atual = null;
+      body.querySelectorAll('.cfg-sec').forEach(sec => { if (sec.getBoundingClientRect().top <= top) atual = sec.dataset.sec; });
+      if (!atual) atual = body.querySelector('.cfg-sec').dataset.sec;
+      nav.querySelectorAll('.cfg-nav-chip').forEach(c => c.classList.toggle('ativo', c.dataset.sec === atual));
+    }, { passive: true });
+
+    dlg.textContent = '';
+    dlg.className = 'cfg-sheet';
+    dlg.setAttribute('aria-label', 'Configurações');
+    dlg.appendChild(wrap);
+    if (!modState._cfgCloseWired) {
+      modState._cfgCloseWired = true;
+      dlg.addEventListener('close', () => { dlg.classList.remove('cfg-sheet'); });
+    }
+    if (dlg.showModal) { if (!dlg.open) dlg.showModal(); } else dlg.setAttribute('open', '');
+
+    const alvo = section && body.querySelector('#cfg-sec-' + section);
+    const chipAlvo = nav.querySelector(`.cfg-nav-chip[data-sec="${section || 'aparencia'}"]`) || nav.querySelector('.cfg-nav-chip');
+    if (chipAlvo) chipAlvo.classList.add('ativo');
+    if (alvo) requestAnimationFrame(() => { body.scrollTop = alvo.offsetTop - body.offsetTop - 8; });
   }
 
   function refreshAllMidiBars() {
@@ -1069,189 +1446,7 @@ JS_PIANO_MODULES = r'''
     });
   }
 
-  function buildCompactMidiPill() {
-    const isConn = modState.midi.status === 'connected';
-    const isUnavail = modState.midi.status === 'unavailable';
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.id = 'btnConnectMidi';
-    btn.className = 'midi-pill-btn' + (isConn ? ' connected' : '');
-    btn.setAttribute('aria-label', 'Conectar Piano MIDI (USB)');
-    btn.title = 'Conectar ou verificar piano MIDI via cabo USB';
-    btn.innerHTML = `<span class="midi-dot${isConn ? ' connected' : (isUnavail ? ' unavailable' : '')}" aria-hidden="true"></span><span class="midi-pill-txt">${isConn && modState.midi.inputs[0] ? modState.midi.inputs[0].name : 'MIDI USB'}</span>`;
-    btn.addEventListener('click', () => {
-      initMidi().then((st) => {
-        if (st.status === 'unavailable') notifyUser('Web MIDI indisponível neste navegador.');
-        else if (st.status === 'connected') notifyUser(`MIDI conectado: ${st.inputs.map(i => i.name).join(', ')}`);
-        else notifyUser('Acesso MIDI autorizado. Conecte seu piano via cabo USB.');
-      });
-    });
-    return btn;
-  }
-
-  function openSettingsDialog() {
-    const dlg = document.getElementById('dialogo');
-    if (!dlg) return;
-
-    const wrap = document.createElement('div');
-    wrap.className = 'dlg cfg-modal';
-
-    const head = document.createElement('div');
-    head.className = 'cfg-modal-head';
-    head.innerHTML = '<h2>Configurações</h2>';
-    const closeX = document.createElement('button');
-    closeX.type = 'button';
-    closeX.className = 'ib';
-    closeX.setAttribute('aria-label', 'Fechar configurações');
-    closeX.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-fechar"/></svg>';
-    closeX.addEventListener('click', () => { if (dlg.close) dlg.close(); else dlg.removeAttribute('open'); });
-    head.appendChild(closeX);
-    wrap.appendChild(head);
-
-    // 1. Áudio
-    const secAudio = document.createElement('section');
-    secAudio.className = 'cfg-sec';
-    secAudio.innerHTML = '<h3 class="cfg-sec-tit">Áudio do piano</h3>';
-    secAudio.appendChild(buildAudioBarElement());
-    wrap.appendChild(secAudio);
-
-    // 2. Piano MIDI (USB)
-    const secMidi = document.createElement('section');
-    secMidi.className = 'cfg-sec';
-    secMidi.innerHTML = '<h3 class="cfg-sec-tit">Piano MIDI (USB)</h3>';
-    const midiEl = buildMidiBarElement();
-    // Avoid duplicate #btnConnectMidi id if training pill is already mounted
-    const innerMidiBtn = midiEl.querySelector('#btnConnectMidi');
-    if (innerMidiBtn && document.getElementById('btnConnectMidi')) {
-      innerMidiBtn.removeAttribute('id');
-    }
-    secMidi.appendChild(midiEl);
-    wrap.appendChild(secMidi);
-
-    // 3. Teclado
-    const secKb = document.createElement('section');
-    secKb.className = 'cfg-sec';
-    secKb.innerHTML = '<h3 class="cfg-sec-tit">Teclado e rótulos</h3>';
-
-    const curRange = modState.activeViewType === 'training' ? modState.training.pianoRange : modState.tool.pianoRange;
-    const curFmt = modState.activeViewType === 'training' ? modState.training.labelFormat : modState.tool.keyOverlayMode;
-    const curShow = modState.activeViewType === 'training' ? modState.training.showKeyLabels : modState.tool.showKeyLabels;
-
-    const rerenderActiveView = (restartTraining) => {
-      if (modState.activeViewType === 'training' && modState.activeTrainingRoot) {
-        if (restartTraining) startTrainingSession({ focusErrors: modState.training.focusErrors });
-        else renderTrainingActiveDOM();
-      } else if (modState.activeViewType === 'tool' && modState.activeToolRoot && modState.activeToolId) {
-        renderTool(modState.activeToolId, modState.activeToolRoot);
-      }
-    };
-
-    const kbGrid = document.createElement('div');
-    kbGrid.className = 'cfg-grid';
-
-    const rangeLbl = document.createElement('label');
-    rangeLbl.className = 'rotulo-campo';
-    rangeLbl.innerHTML = '<span>Extensão do teclado</span>';
-    const rangeSel = document.createElement('select');
-    rangeSel.className = 'campo';
-    [
-      { id: 'mobile', label: 'Central (C3–B5)' },
-      { id: 'medium', label: 'Estendida (C2–C7)' },
-      { id: 'full', label: '88 Teclas (A0–C8)' }
-    ].forEach(r => {
-      const o = document.createElement('option');
-      o.value = r.id;
-      o.textContent = r.label;
-      rangeSel.appendChild(o);
-    });
-    rangeSel.value = curRange;
-    rangeSel.addEventListener('change', (e) => {
-      modState.tool.pianoRange = e.target.value;
-      modState.training.pianoRange = e.target.value;
-      rerenderActiveView(true);
-    });
-    rangeLbl.appendChild(rangeSel);
-    kbGrid.appendChild(rangeLbl);
-
-    const fmtLbl = document.createElement('label');
-    fmtLbl.className = 'rotulo-campo';
-    fmtLbl.innerHTML = '<span>Rótulo sobre as teclas</span>';
-    const fmtSel = document.createElement('select');
-    fmtSel.className = 'campo';
-    [
-      { val: 'anglo', label: 'Cifra (C4, F#3)' },
-      { val: 'solfege', label: 'Solfejo (Dó 4)' },
-      { val: 'complete', label: 'Completo (C4 / Dó 4)' },
-      { val: 'freq', label: 'Frequência (Hz)' }
-    ].forEach(f => {
-      const o = document.createElement('option');
-      o.value = f.val;
-      o.textContent = f.label;
-      fmtSel.appendChild(o);
-    });
-    fmtSel.value = curFmt;
-    fmtSel.addEventListener('change', (e) => {
-      modState.tool.keyOverlayMode = e.target.value;
-      modState.training.labelFormat = e.target.value;
-      rerenderActiveView(false);
-    });
-    fmtLbl.appendChild(fmtSel);
-    kbGrid.appendChild(fmtLbl);
-    secKb.appendChild(kbGrid);
-
-    const lblToggle = document.createElement('label');
-    lblToggle.className = 'marcador';
-    lblToggle.style.marginTop = '.45rem';
-    const lblCheck = document.createElement('input');
-    lblCheck.type = 'checkbox';
-    lblCheck.checked = curShow;
-    lblCheck.addEventListener('change', (e) => {
-      const v = !!e.target.checked;
-      modState.tool.showKeyLabels = v;
-      modState.training.showKeyLabels = v;
-      setCfgFlag('showKeyLabels', v);
-      rerenderActiveView(false);
-    });
-    lblToggle.appendChild(lblCheck);
-    lblToggle.appendChild(document.createTextNode('Mostrar nomes das notas sobre as teclas'));
-    secKb.appendChild(lblToggle);
-
-    const flowToggle = document.createElement('label');
-    flowToggle.className = 'marcador';
-    const flowCheck = document.createElement('input');
-    flowCheck.type = 'checkbox';
-    flowCheck.checked = modState.training.flowMode;
-    flowCheck.addEventListener('change', (e) => {
-      modState.training.flowMode = !!e.target.checked;
-      if (modState.activeViewType === 'training' && modState.activeTrainingRoot) {
-        const cb = modState.activeTrainingRoot.querySelector('#chkFlowMode');
-        if (cb) cb.checked = modState.training.flowMode;
-        renderTrainingActiveDOM();
-      }
-    });
-    flowToggle.appendChild(flowCheck);
-    flowToggle.appendChild(document.createTextNode('Leitura em fluxo contínuo no Treino (fila de 5 notas na pauta)'));
-    secKb.appendChild(flowToggle);
-    wrap.appendChild(secKb);
-
-    const foot = document.createElement('div');
-    foot.className = 'linha-botoes';
-    foot.style.justifyContent = 'flex-end';
-    foot.style.margin = '.5rem 0 0';
-    const btnOk = document.createElement('button');
-    btnOk.type = 'button';
-    btnOk.className = 'btn primario pequeno';
-    btnOk.textContent = 'Concluir';
-    btnOk.addEventListener('click', () => { if (dlg.close) dlg.close(); else dlg.removeAttribute('open'); });
-    foot.appendChild(btnOk);
-    wrap.appendChild(foot);
-
-    dlg.textContent = '';
-    dlg.appendChild(wrap);
-    if (dlg.showModal) { if (!dlg.open) dlg.showModal(); } else dlg.setAttribute('open', '');
-  }
-
-  function buildMidiBarElement() {
+  function buildMidiBarElement(expanded) {
     const bar = document.createElement('div');
     bar.className = 'midi-bar';
 
@@ -1300,6 +1495,20 @@ JS_PIANO_MODULES = r'''
     echoLabel.appendChild(echoCheck);
     echoLabel.appendChild(document.createTextNode('Som no navegador ao tocar MIDI'));
     echoLabel.style.whiteSpace = 'nowrap';
+
+    if (expanded) {
+      bar.classList.add('midi-bar-expanded');
+      controls.appendChild(connectBtn);
+      bar.appendChild(statusWrap);
+      bar.appendChild(controls);
+      const devRow = cfgRow('Dispositivo', null, devSelect);
+      devSelect.classList.add('campo', 'cfg-select');
+      bar.appendChild(devRow);
+      const echoRow = cfgRow('Som no app ao tocar o piano MIDI', 'Desligue se o seu piano já tem som próprio.', cfgSwitch(null, 'Som no navegador ao tocar MIDI', getCfgFlag('midiEchoAudio', true), (v) => setCfgFlag('midiEchoAudio', v)));
+      bar.appendChild(echoRow);
+      setTimeout(refreshAllMidiBars, 0);
+      return bar;
+    }
 
     const more = document.createElement('details');
     more.className = 'midi-more';
@@ -1552,7 +1761,6 @@ JS_PIANO_MODULES = r'''
       range = modState.tool.pianoRange,
       labelFormat = modState.tool.keyOverlayMode,
       showLabels = modState.tool.showKeyLabels,
-      onToggleLabels,
       onKeyActivated,
       onSkip = null,
       legendType = 'reflector'
@@ -1567,19 +1775,10 @@ JS_PIANO_MODULES = r'''
     const left = document.createElement('div');
     left.className = 'piano-mini-group';
 
-    const toggleLblBtn = document.createElement('button');
-    toggleLblBtn.type = 'button';
-    toggleLblBtn.className = 'btn-mini' + (showLabels ? ' active' : '');
-    toggleLblBtn.textContent = showLabels ? 'Ocultar nomes das teclas' : 'Mostrar nomes das teclas';
-    toggleLblBtn.addEventListener('click', () => {
-      if (onToggleLabels) onToggleLabels();
-    });
-    left.appendChild(toggleLblBtn);
-
     const centerBtn = document.createElement('button');
     centerBtn.type = 'button';
     centerBtn.className = 'btn-mini btn-mini-c4';
-    centerBtn.textContent = '★ C4';
+    centerBtn.textContent = 'Centralizar C4';
     centerBtn.title = 'Centralizar teclado no Dó central (C4)';
     left.appendChild(centerBtn);
 
@@ -1595,14 +1794,6 @@ JS_PIANO_MODULES = r'''
       right.appendChild(skipBtn);
     }
 
-    const gearBtn = document.createElement('button');
-    gearBtn.type = 'button';
-    gearBtn.className = 'btn-mini btn-mini-icon';
-    gearBtn.setAttribute('aria-label', 'Configurações do teclado e áudio');
-    gearBtn.title = 'Extensão, rótulos, áudio e MIDI';
-    gearBtn.innerHTML = '<span aria-hidden="true">⚙</span>';
-    gearBtn.addEventListener('click', openSettingsDialog);
-    right.appendChild(gearBtn);
 
     toolbar.appendChild(left);
     toolbar.appendChild(right);
@@ -1640,7 +1831,7 @@ JS_PIANO_MODULES = r'''
       panel.appendChild(legend);
     }
 
-    return { panel, scrollWrap, track, toggleLblBtn };
+    return { panel, scrollWrap, track };
   }
 
   /* --- 10.1 PARTITURA & TECLADO REFLECTOR + COMPASSO EXPLORER --- */
@@ -1694,7 +1885,7 @@ JS_PIANO_MODULES = r'''
         <div class="staff-steppers">
           <button class="btn-step" data-role="step-down" type="button">▼ Descer</button>
           <button class="btn-step" data-role="step-up" type="button">▲ Subir</button>
-          <button class="btn-step btn-play-note" data-role="play-note" type="button">🔊 Tocar Nota</button>
+          <button class="btn-step btn-play-note" data-role="play-note" type="button"><svg class="ic" aria-hidden="true"><use href="#i-som"/></svg>Tocar Nota</button>
         </div>
       </div>
     `;
@@ -1727,11 +1918,6 @@ JS_PIANO_MODULES = r'''
       },
       onFormatChange: (fmt) => {
         modState.tool.keyOverlayMode = fmt;
-        syncReflector();
-      },
-      onToggleLabels: () => {
-        modState.tool.showKeyLabels = !modState.tool.showKeyLabels;
-        dock.toggleLblBtn.textContent = modState.tool.showKeyLabels ? 'Ocultar nomes das teclas' : 'Mostrar nomes das teclas';
         syncReflector();
       },
       onKeyActivated: (key) => {
@@ -2208,7 +2394,7 @@ JS_PIANO_MODULES = r'''
           <svg viewBox="0 0 760 240" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Acorde na partitura" data-role="chord-svg"></svg>
         </div>
         <div class="chord-audio-bar">
-          <button class="btn-chord-audio btn-play-chord-main" data-role="play-block" type="button">🔊 Tocar Acorde (Bloco)</button>
+          <button class="btn-chord-audio btn-play-chord-main" data-role="play-block" type="button"><svg class="ic" aria-hidden="true"><use href="#i-som"/></svg>Tocar Acorde (Bloco)</button>
           <button class="btn-chord-audio" data-role="play-arp" type="button">🎶 Arpejo Ascendente</button>
           <button class="btn-chord-audio" data-role="play-arp-ud" type="button">🔁 Arpejo Subindo & Descendo</button>
         </div>
@@ -2231,11 +2417,6 @@ JS_PIANO_MODULES = r'''
       showLabels: modState.tool.showKeyLabels,
       onRangeChange: (nr) => { modState.tool.pianoRange = nr; renderAcordesTool(container); },
       onFormatChange: (fmt) => { modState.tool.keyOverlayMode = fmt; syncChordUI(); },
-      onToggleLabels: () => {
-        modState.tool.showKeyLabels = !modState.tool.showKeyLabels;
-        dock.toggleLblBtn.textContent = modState.tool.showKeyLabels ? 'Ocultar nomes das teclas' : 'Mostrar nomes das teclas';
-        syncChordUI();
-      },
       onKeyActivated: (key) => audio.playNote(key.freq)
     });
     shell.appendChild(dock.panel);
@@ -2498,7 +2679,7 @@ JS_PIANO_MODULES = r'''
           <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem;margin-bottom:.45rem;">
             <span style="font-weight:700;font-size:.9rem;">Escala Diatônica</span>
             <div style="display:flex;flex-wrap:wrap;gap:.4rem;">
-              <button class="btn-step" data-role="play-scale" type="button">🔊 Ouvir Escala</button>
+              <button class="btn-step" data-role="play-scale" type="button"><svg class="ic" aria-hidden="true"><use href="#i-som"/></svg>Ouvir Escala</button>
               <button class="btn-step" data-role="hl-scale" type="button">🎹 Destacar no Teclado</button>
             </div>
           </div>
@@ -2507,7 +2688,7 @@ JS_PIANO_MODULES = r'''
         <div>
           <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem;margin-bottom:.45rem;">
             <span style="font-weight:700;font-size:.9rem;">Campo Harmônico & Cadência</span>
-            <button class="btn-step" data-role="play-cadence" type="button">🔊 Ouvir Cadência (I–IV–V–I)</button>
+            <button class="btn-step" data-role="play-cadence" type="button"><svg class="ic" aria-hidden="true"><use href="#i-som"/></svg>Ouvir Cadência (I–IV–V–I)</button>
           </div>
           <div class="harmonic-table-wrapper">
             <table class="harmonic-table">
@@ -2527,11 +2708,6 @@ JS_PIANO_MODULES = r'''
       showLabels: modState.tool.showKeyLabels,
       onRangeChange: (nr) => { modState.tool.pianoRange = nr; renderTonalidadesTool(container); },
       onFormatChange: (fmt) => { modState.tool.keyOverlayMode = fmt; syncKeyUI(); },
-      onToggleLabels: () => {
-        modState.tool.showKeyLabels = !modState.tool.showKeyLabels;
-        dock.toggleLblBtn.textContent = modState.tool.showKeyLabels ? 'Ocultar nomes das teclas' : 'Mostrar nomes das teclas';
-        syncKeyUI();
-      },
       onKeyActivated: (key) => audio.playNote(key.freq)
     });
     shell.appendChild(dock.panel);
@@ -2727,11 +2903,6 @@ JS_PIANO_MODULES = r'''
       showLabels: modState.tool.showKeyLabels,
       onRangeChange: (nr) => { modState.tool.pianoRange = nr; renderTransposicaoTool(container); },
       onFormatChange: (fmt) => { modState.tool.keyOverlayMode = fmt; syncTransUI(); },
-      onToggleLabels: () => {
-        modState.tool.showKeyLabels = !modState.tool.showKeyLabels;
-        dock.toggleLblBtn.textContent = modState.tool.showKeyLabels ? 'Ocultar nomes das teclas' : 'Mostrar nomes das teclas';
-        syncTransUI();
-      },
       onKeyActivated: (key) => {
         audio.playNote(key.freq);
         modState.tool.writtenNote = resolveMidiForReflector(key.midi, 'natural');
@@ -2791,6 +2962,7 @@ JS_PIANO_MODULES = r'''
       modState.tool.compasso.isPlaying = false;
     }
 
+    applyStoredPrefs();
     modState.activeViewType = 'tool';
     modState.activeToolId = toolId;
     modState.activeToolRoot = container;
@@ -3528,8 +3700,8 @@ JS_PIANO_MODULES = r'''
           <span class="hud-pill hud-ok">✓ <strong data-role="hud-hits">${t.acertos}</strong></span>
           <span class="hud-pill hud-err">✗ <strong data-role="hud-errors">${t.errosCount}</strong></span>
           <span class="hud-pill"><strong data-role="hud-pct">${pct}%</strong></span>
-          <span class="hud-pill hud-streak" title="Sequência de acertos">🔥 <strong data-role="hud-streak">${t.streak}</strong></span>
-          <span class="hud-pill hud-pace" title="Tempo médio por nota">⏱ <strong data-role="hud-pace">${avgPace}</strong></span>
+          <span class="hud-pill hud-streak" title="Sequência de acertos"><svg class="ic" aria-hidden="true"><use href="#i-fogo"/></svg> <strong data-role="hud-streak">${t.streak}</strong></span>
+          <span class="hud-pill hud-pace" title="Tempo médio por nota"><svg class="ic" aria-hidden="true"><use href="#i-relogio"/></svg> <strong data-role="hud-pace">${avgPace}</strong></span>
           ${t.focusErrors ? `<span class="chip chip-erro">Foco nos mais errados</span>` : ''}
         </div>
         <button id="btnEndTrainingSession" type="button" class="btn-mini btn-mini-danger">Encerrar</button>
@@ -3585,11 +3757,6 @@ JS_PIANO_MODULES = r'''
         labelFormat: t.labelFormat,
         showLabels: t.showKeyLabels,
         onSkip: loadNextTrainingPrompt,
-        onToggleLabels: () => {
-          t.showKeyLabels = !t.showKeyLabels;
-          setCfgFlag('showKeyLabels', t.showKeyLabels);
-          renderTrainingActiveDOM();
-        },
         onKeyActivated: (key, keyEl, src) => {
           audio.playNote(key.freq);
           evaluateKeyboardAnswer(key.midi, keyEl, src);
@@ -3884,6 +4051,29 @@ JS_PIANO_MODULES = r'''
     }
   }
 
+  /** Modo foco: esconde topo e menus e, quando possível, entra em tela cheia. */
+  function setFocusMode(on) {
+    document.body.classList.toggle('modo-foco', !!on);
+    document.querySelectorAll('#btnFocusMode').forEach(b => {
+      b.classList.toggle('ativo-foco', !!on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    try {
+      if (on && document.documentElement.requestFullscreen && !document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else if (!on && document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
+    } catch (e) {}
+    if (!modState._focusWired) {
+      modState._focusWired = true;
+      document.addEventListener('fullscreenchange', () => {
+        if (!document.fullscreenElement && document.body.classList.contains('modo-foco')) setFocusMode(false);
+      });
+      window.addEventListener('hashchange', () => { if (document.body.classList.contains('modo-foco')) setFocusMode(false); });
+    }
+  }
+
   function renderTraining(container, options = {}) {
     if (!container) return;
     if (modState.training.advanceTimer) {
@@ -3894,6 +4084,7 @@ JS_PIANO_MODULES = r'''
     modState.activeViewType = 'training';
     modState.activeTrainingRoot = container;
 
+    applyStoredPrefs();
     const t = modState.training;
     t.showKeyLabels = getCfgFlag('showKeyLabels', true);
     if (options.initialMode) t.mode = options.initialMode;
@@ -3933,250 +4124,41 @@ JS_PIANO_MODULES = r'''
 
     const rightTools = document.createElement('div');
     rightTools.className = 'treino-top-actions';
-    rightTools.appendChild(buildCompactMidiPill());
 
-    const cfgToggleBtn = document.createElement('button');
-    cfgToggleBtn.type = 'button';
-    cfgToggleBtn.className = 'btn-mini treino-cfg-toggle';
-    cfgToggleBtn.id = 'btnToggleSessionCfg';
-    cfgToggleBtn.setAttribute('aria-expanded', 'false');
-    cfgToggleBtn.innerHTML = '<span aria-hidden="true">⚙</span><span data-role="cfg-summary">Sessão</span>';
-    rightTools.appendChild(cfgToggleBtn);
+    // Resumo da sessão: abre a central de configurações já na seção Treino
+    const cfgBtn = document.createElement('button');
+    cfgBtn.type = 'button';
+    cfgBtn.className = 'btn-mini treino-cfg-toggle';
+    cfgBtn.id = 'btnSessionCfg';
+    cfgBtn.title = 'Ajustar clave, armadura e tamanho da sessão';
+    cfgBtn.setAttribute('aria-label', 'Configurações do treino');
+    cfgBtn.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-config"/></svg><span data-role="cfg-summary"></span>';
+    cfgBtn.addEventListener('click', () => openSettingsDialog('treino'));
+    rightTools.appendChild(cfgBtn);
+
+    const restartBtn = document.createElement('button');
+    restartBtn.type = 'button';
+    restartBtn.className = 'btn-mini btn-mini-icon';
+    restartBtn.id = 'btnRestartSession';
+    restartBtn.title = 'Reiniciar sessão';
+    restartBtn.setAttribute('aria-label', 'Reiniciar sessão');
+    restartBtn.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-reiniciar"/></svg>';
+    restartBtn.addEventListener('click', () => startTrainingSession({ focusErrors: false }));
+    rightTools.appendChild(restartBtn);
+
+    const focusBtn = document.createElement('button');
+    focusBtn.type = 'button';
+    focusBtn.className = 'btn-mini btn-mini-icon' + (document.body.classList.contains('modo-foco') ? ' ativo-foco' : '');
+    focusBtn.id = 'btnFocusMode';
+    focusBtn.title = 'Modo foco (tela cheia)';
+    focusBtn.setAttribute('aria-label', 'Modo foco em tela cheia');
+    focusBtn.setAttribute('aria-pressed', document.body.classList.contains('modo-foco') ? 'true' : 'false');
+    focusBtn.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-foco"/></svg>';
+    focusBtn.addEventListener('click', () => setFocusMode(!document.body.classList.contains('modo-foco')));
+    rightTools.appendChild(focusBtn);
+
     topRow.appendChild(rightTools);
     cfgCard.appendChild(topRow);
-
-    const grid = document.createElement('div');
-    grid.className = 'treino-controls-grid';
-
-    // Clef selector
-    const clefField = document.createElement('label');
-    clefField.className = 'rotulo-campo';
-    clefField.innerHTML = `<span>Clave</span>`;
-    const clefSel = document.createElement('select');
-    clefSel.className = 'campo';
-    clefSel.setAttribute('aria-label', 'Selecionar clave');
-    [
-      { id: 'treble', label: 'Clave de Sol' },
-      { id: 'bass', label: 'Clave de Fá' },
-      { id: 'grand', label: 'Ambas em Conjunto (Pauta Dupla)' }
-    ].forEach(c => {
-      const o = document.createElement('option');
-      o.value = c.id;
-      o.textContent = c.label;
-      clefSel.appendChild(o);
-    });
-    clefSel.value = t.clef;
-    clefSel.addEventListener('change', (e) => {
-      t.clef = e.target.value;
-      startTrainingSession({ focusErrors: t.focusErrors });
-    });
-    clefField.appendChild(clefSel);
-    grid.appendChild(clefField);
-
-    // Key signature selector (for teclado / escrita)
-    const keyField = document.createElement('label');
-    keyField.className = 'rotulo-campo';
-    keyField.dataset.role = 'cfg-key-field';
-    keyField.innerHTML = `<span>Armadura de Clave</span>`;
-    const keySel = document.createElement('select');
-    keySel.className = 'campo';
-    keySel.setAttribute('aria-label', 'Armadura de clave ativa no treino');
-    const optRand = document.createElement('option');
-    optRand.value = 'random';
-    optRand.textContent = 'Aleatória';
-    keySel.appendChild(optRand);
-    TONALITIES.forEach(k => {
-      const o = document.createElement('option');
-      o.value = k.id;
-      const accTxt = k.accCount === 0 ? '0 acidentes' : `${k.accCount}${k.accType}`;
-      o.textContent = `${k.name} (${accTxt})`;
-      keySel.appendChild(o);
-    });
-    keySel.value = t.keySigMode;
-    keySel.addEventListener('change', (e) => {
-      t.keySigMode = e.target.value;
-      startTrainingSession({ focusErrors: t.focusErrors });
-    });
-    keyField.appendChild(keySel);
-    grid.appendChild(keyField);
-
-    // Armadura sub-mode selector
-    const armSubField = document.createElement('label');
-    armSubField.className = 'rotulo-campo';
-    armSubField.dataset.role = 'cfg-arm-sub';
-    armSubField.innerHTML = `<span>Vertente de Armaduras</span>`;
-    const armSubSel = document.createElement('select');
-    armSubSel.className = 'campo';
-    armSubSel.setAttribute('aria-label', 'Vertente do treino de armaduras');
-    [
-      { id: 'armadura_para_tonalidade', label: 'Armadura → Tonalidade' },
-      { id: 'tonalidade_para_armadura', label: 'Tonalidade → Armadura' },
-      { id: 'contagem', label: 'Contagem de Sustenidos/Bemóis' }
-    ].forEach(sm => {
-      const o = document.createElement('option');
-      o.value = sm.id;
-      o.textContent = sm.label;
-      armSubSel.appendChild(o);
-    });
-    armSubSel.value = t.armaduraSubMode;
-    armSubSel.addEventListener('change', (e) => {
-      t.armaduraSubMode = e.target.value;
-      startTrainingSession({ focusErrors: t.focusErrors });
-    });
-    armSubField.appendChild(armSubSel);
-    grid.appendChild(armSubField);
-
-    // Armadura mode filter
-    const armFilterField = document.createElement('label');
-    armFilterField.className = 'rotulo-campo';
-    armFilterField.dataset.role = 'cfg-arm-filter';
-    armFilterField.innerHTML = `<span>Filtro de Tonalidades</span>`;
-    const armFilterSel = document.createElement('select');
-    armFilterSel.className = 'campo';
-    armFilterSel.setAttribute('aria-label', 'Filtrar tonalidades maiores ou menores');
-    [
-      { id: 'all', label: 'Misto (Maiores e Menores)' },
-      { id: 'major', label: 'Apenas Maiores' },
-      { id: 'minor', label: 'Apenas Menores' }
-    ].forEach(f => {
-      const o = document.createElement('option');
-      o.value = f.id;
-      o.textContent = f.label;
-      armFilterSel.appendChild(o);
-    });
-    armFilterSel.value = t.armaduraFilter;
-    armFilterSel.addEventListener('change', (e) => {
-      t.armaduraFilter = e.target.value;
-      startTrainingSession({ focusErrors: t.focusErrors });
-    });
-    armFilterField.appendChild(armFilterSel);
-    grid.appendChild(armFilterField);
-
-    // Session length selector
-    const lenField = document.createElement('label');
-    lenField.className = 'rotulo-campo';
-    lenField.innerHTML = `<span>Quantidade por Sessão</span>`;
-    const lenSel = document.createElement('select');
-    lenSel.className = 'campo';
-    lenSel.setAttribute('aria-label', 'Quantidade de itens na sessão');
-    [
-      { val: '5', label: '5 notas / itens' },
-      { val: '10', label: '10 notas / itens' },
-      { val: '20', label: '20 notas / itens' },
-      { val: '50', label: '50 notas / itens' },
-      { val: '100', label: '100 notas / itens' },
-      { val: 'unlimited', label: 'Ilimitada (até Encerrar)' }
-    ].forEach(l => {
-      const o = document.createElement('option');
-      o.value = l.val;
-      o.textContent = l.label;
-      lenSel.appendChild(o);
-    });
-    lenSel.value = String(t.sessionLength);
-    lenSel.addEventListener('change', (e) => {
-      t.sessionLength = e.target.value === 'unlimited' ? 'unlimited' : parseInt(e.target.value, 10);
-      startTrainingSession({ focusErrors: t.focusErrors });
-    });
-    lenField.appendChild(lenSel);
-    grid.appendChild(lenField);
-
-    const advBox = document.createElement('div');
-    advBox.className = 'treino-settings-drawer';
-    advBox.hidden = true;
-    const advBody = document.createElement('div');
-    advBody.className = 'treino-adv-body';
-    advBox.appendChild(advBody);
-    cfgCard.appendChild(advBox);
-    advBody.appendChild(grid);
-
-    cfgToggleBtn.addEventListener('click', () => {
-      advBox.hidden = !advBox.hidden;
-      cfgToggleBtn.setAttribute('aria-expanded', advBox.hidden ? 'false' : 'true');
-      cfgToggleBtn.classList.toggle('active', !advBox.hidden);
-    });
-
-    // Checkboxes row
-    const checksRow = document.createElement('div');
-    checksRow.style.display = 'flex';
-    checksRow.style.flexWrap = 'wrap';
-    checksRow.style.gap = '0.5rem 1rem';
-    checksRow.dataset.role = 'cfg-note-checks';
-
-    const flowLabel = document.createElement('label');
-    flowLabel.className = 'marcador';
-    const flowCheck = document.createElement('input');
-    flowCheck.type = 'checkbox';
-    flowCheck.id = 'chkFlowMode';
-    flowCheck.checked = t.flowMode;
-    flowCheck.addEventListener('change', (e) => {
-      t.flowMode = !!e.target.checked;
-      renderTrainingActiveDOM();
-    });
-    flowLabel.appendChild(flowCheck);
-    flowLabel.appendChild(document.createTextNode('Leitura em fluxo contínuo (fila de 5 notas)'));
-
-    const affectsLabel = document.createElement('label');
-    affectsLabel.className = 'marcador';
-    const affectsCheck = document.createElement('input');
-    affectsCheck.type = 'checkbox';
-    affectsCheck.id = 'chkKeySigAffectsNotes';
-    affectsCheck.checked = t.keySigAffectsNotes;
-    affectsCheck.addEventListener('change', (e) => {
-      t.keySigAffectsNotes = !!e.target.checked;
-      startTrainingSession({ focusErrors: t.focusErrors });
-    });
-    affectsLabel.appendChild(affectsCheck);
-    affectsLabel.appendChild(document.createTextNode('Armadura altera os acidentes das notas'));
-
-    const accLabel = document.createElement('label');
-    accLabel.className = 'marcador';
-    const accCheck = document.createElement('input');
-    accCheck.type = 'checkbox';
-    accCheck.id = 'chkIncludeAccidentals';
-    accCheck.checked = t.includeAccidentals;
-    accCheck.addEventListener('change', (e) => {
-      t.includeAccidentals = !!e.target.checked;
-      startTrainingSession({ focusErrors: t.focusErrors });
-    });
-    accLabel.appendChild(accCheck);
-    accLabel.appendChild(document.createTextNode('Incluir acidentes cromáticos (♯ / ♭)'));
-
-    checksRow.appendChild(flowLabel);
-    checksRow.appendChild(affectsLabel);
-    checksRow.appendChild(accLabel);
-    advBody.appendChild(checksRow);
-
-    // Session Action Buttons
-    const actionRow = document.createElement('div');
-    actionRow.className = 'linha-botoes';
-    actionRow.style.margin = '0';
-
-    const startBtn = document.createElement('button');
-    startBtn.type = 'button';
-    startBtn.className = 'btn pequeno primario';
-    startBtn.textContent = 'Reiniciar Sessão';
-    startBtn.addEventListener('click', () => {
-      advBox.hidden = true;
-      cfgToggleBtn.setAttribute('aria-expanded', 'false');
-      cfgToggleBtn.classList.remove('active');
-      startTrainingSession({ focusErrors: false });
-    });
-
-    const drillBtn = document.createElement('button');
-    drillBtn.type = 'button';
-    drillBtn.className = 'btn pequeno fantasma';
-    drillBtn.textContent = 'Focar nas Mais Erradas';
-    drillBtn.addEventListener('click', () => {
-      advBox.hidden = true;
-      cfgToggleBtn.setAttribute('aria-expanded', 'false');
-      cfgToggleBtn.classList.remove('active');
-      startTrainingSession({ focusErrors: true });
-    });
-
-    actionRow.appendChild(startBtn);
-    actionRow.appendChild(drillBtn);
-    advBody.appendChild(actionRow);
-
     wrap.appendChild(cfgCard);
 
     const stage = document.createElement('div');
@@ -4187,25 +4169,14 @@ JS_PIANO_MODULES = r'''
     container.innerHTML = '';
     container.appendChild(wrap);
 
-    const syncConfigVisibility = () => {
-      const isArm = t.mode === 'armaduras';
-      modeTabs.querySelectorAll('.quiz-mode-btn').forEach(b => b.classList.toggle('active', b.dataset.tmode === t.mode));
-      keyField.hidden = isArm;
-      checksRow.hidden = isArm;
-      flowLabel.hidden = t.mode !== 'teclado';
-      armSubField.hidden = !isArm;
-      armFilterField.hidden = !isArm || t.armaduraSubMode !== 'armadura_para_tonalidade';
-      const sumEl = cfgToggleBtn.querySelector('[data-role="cfg-summary"]');
-      if (sumEl) {
-        const cTxt = t.clef === 'treble' ? 'Sol' : (t.clef === 'bass' ? 'Fá' : 'Dupla');
-        const lTxt = t.sessionLength === 'unlimited' ? '∞' : `${t.sessionLength}`;
-        sumEl.textContent = isArm ? `Armaduras · ${lTxt}` : `${cTxt} · ${lTxt}`;
-      }
-    };
-
-    clefSel.addEventListener('change', syncConfigVisibility);
-    lenSel.addEventListener('change', syncConfigVisibility);
-    armSubSel.addEventListener('change', syncConfigVisibility);
+    function syncConfigVisibility() {
+      modeTabs.querySelectorAll('.quiz-mode-btn').forEach(b => {
+        const on = b.dataset.tmode === t.mode;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      refreshTrainingSummary();
+    }
 
     syncConfigVisibility();
     startTrainingSession({ focusErrors: t.focusErrors });
@@ -4286,4 +4257,3 @@ JS_PIANO_MODULES = r'''
     cleanup
   };
 })();
-'''

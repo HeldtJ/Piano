@@ -1,13 +1,4 @@
-"""Music Theory Data & Repertoire for Piano Application
-Contains:
-- 88 piano keys definition with full enharmonics (# and b), C4 = MIDI 60 = Dó central
-- 24 Tonalities (12 Major + 12 Minor) with scale notes, solfege, triads, tetrads, harmonic functions, cadences
-- Repertoire measures with octave transpositions (Für Elise, Chopin Nocturne, Debussy, Satie, Chopin Prelude)
-- 21 enharmonic chord roots x 16 chord qualities + tertian chord builder
-- Hardened enharmonic pitch, scale sequence, key signature alteration, and cadence chord resolvers
-"""
 
-JS_THEORY_DATA = r'''
   /* ==========================================================================
      1. COMPLETE MUSIC THEORY ENGINE & DICTIONARIES
      ========================================================================== */
@@ -978,4 +969,3 @@ JS_THEORY_DATA = r'''
 
     return { rootId, typeId };
   }
-'''

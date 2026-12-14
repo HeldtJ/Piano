@@ -178,8 +178,7 @@ def test_2_responsive_and_theme_parity(browser, runner: TestRunner):
     runner.check("Light meta theme-color is #f7f6f2", light_tokens["meta"] == "#f7f6f2", str(light_tokens))
 
     # Toggle to dark theme
-    page.click("#btn-tema")
-    page.wait_for_timeout(200)
+    set_theme(page, "dark")
     dark_tokens = page.evaluate("""() => {
       const s = getComputedStyle(document.documentElement);
       const m = document.querySelector('meta[name="theme-color"]');
@@ -424,7 +423,7 @@ def test_5_preserved_modules(browser, runner: TestRunner):
 
     # 5.1 Partitura & Teclado
     goto_hash(page, "#/x-partitura", 350)
-    runner.check("Partitura: Grand Staff SVG visible", page.locator("#principal svg").count() >= 1)
+    runner.check("Partitura: Grand Staff SVG visible", page.locator("#principal svg:not(.ic)").count() >= 1)
     part_text = page.locator("#principal").inner_text()
     runner.check("Partitura: default written note shows C4 / Dó 4", "C4 (Dó 4)" in part_text, part_text[:250])
 
@@ -471,7 +470,7 @@ def test_5_preserved_modules(browser, runner: TestRunner):
     root_sel.select_option(index=2)
     qual_sel.select_option(index=3)
     page.wait_for_timeout(200)
-    runner.check("Acordes: chord staff SVG renders", page.locator("#principal svg").count() >= 1)
+    runner.check("Acordes: chord staff SVG renders", page.locator("#principal svg:not(.ic)").count() >= 1)
 
     # 5.3 Círculo de Quintas & 24 Tonalidades
     goto_hash(page, "#/x-tonalidades", 350)
@@ -508,41 +507,63 @@ def wait_not_advancing(page):
     )
 
 
-def ensure_session_cfg_open(page):
-    btn = page.locator("#btnToggleSessionCfg").first
-    if btn.count() > 0 and btn.get_attribute("aria-expanded") != "true":
-        btn.click()
+def open_settings(page, section=None):
+    """Abre a central de configurações (engrenagem do topo), se ainda não estiver aberta."""
+    if page.locator("dialog#dialogo.cfg-sheet[open]").count() == 0:
+        page.click("#btn-config")
+        page.wait_for_timeout(150)
+    if section:
+        chip = page.locator(f"#dialogo .cfg-nav-chip[data-sec='{section}']").first
+        if chip.count():
+            chip.click()
+            page.wait_for_timeout(80)
+
+
+def close_settings(page):
+    if page.locator("dialog#dialogo[open]").count():
+        page.locator("#dialogo .cfg-foot button:has-text('Concluir')").first.click()
         page.wait_for_timeout(120)
+
+
+def cfg_select(page, aria_label, value, wait_ms=200):
+    """Define um <select> da central de configurações e fecha o painel."""
+    open_settings(page)
+    sel = page.locator(f"#dialogo select[aria-label='{aria_label}']").first
+    if sel.input_value() != value:
+        sel.select_option(value=value)
+        page.wait_for_timeout(wait_ms)
+    close_settings(page)
+
+
+def cfg_check(page, input_id, checked, wait_ms=200):
+    """Liga/desliga um interruptor da central de configurações e fecha o painel."""
+    open_settings(page)
+    chk = page.locator(f"#dialogo #{input_id}").first
+    if chk.is_checked() != checked:
+        chk.click()
+        page.wait_for_timeout(wait_ms)
+    close_settings(page)
+
+
+def set_theme(page, theme):
+    open_settings(page, "aparencia")
+    page.locator(f"#dialogo .cfg-seg button[data-val='{theme}']").first.click()
+    page.wait_for_timeout(120)
+    close_settings(page)
 
 
 def find_target_prompt(page, predicate, max_steps=60, clef=None, key_sig=None, key_affects=None, include_acc=None):
     """Configures training options and steps through prompts until predicate(training_state) is True."""
     wait_not_advancing(page)
-    ensure_session_cfg_open(page)
-    len_sel = page.locator("select[aria-label='Quantidade de itens na sessão']").first
-    if len_sel.count() > 0 and len_sel.input_value() != "unlimited":
-        len_sel.select_option(value="unlimited")
-        page.wait_for_timeout(150)
+    cfg_select(page, "Quantidade de itens na sessão", "unlimited", 150)
     if clef is not None:
-        clef_sel = page.locator("select[aria-label='Selecionar clave']").first
-        if clef_sel.count() > 0 and clef_sel.input_value() != clef:
-            clef_sel.select_option(value=clef)
-            page.wait_for_timeout(150)
+        cfg_select(page, "Selecionar clave", clef, 150)
     if key_sig is not None:
-        ks_sel = page.locator("select[aria-label='Armadura de clave ativa no treino']").first
-        if ks_sel.count() > 0 and ks_sel.input_value() != key_sig:
-            ks_sel.select_option(value=key_sig)
-            page.wait_for_timeout(150)
+        cfg_select(page, "Armadura de clave ativa no treino", key_sig, 150)
     if key_affects is not None:
-        chk = page.locator("#chkKeySigAffectsNotes").first
-        if chk.count() > 0 and chk.is_checked() != key_affects:
-            chk.click()
-            page.wait_for_timeout(150)
+        cfg_check(page, "chkKeySigAffectsNotes", key_affects, 150)
     if include_acc is not None:
-        acc_chk = page.locator("#chkIncludeAccidentals").first
-        if acc_chk.count() > 0 and acc_chk.is_checked() != include_acc:
-            acc_chk.click()
-            page.wait_for_timeout(150)
+        cfg_check(page, "chkIncludeAccidentals", include_acc, 150)
 
     for _ in range(max_steps):
         wait_not_advancing(page)
@@ -585,22 +606,16 @@ def test_6_practical_training_and_c4_fix(browser, runner: TestRunner):
     c4_key = page.locator(".piano-key.is-middle-c[data-midi='60']")
     runner.check("Keyboard has Middle C marker (.is-middle-c[data-midi='60'])", c4_key.count() == 1)
 
-    # Verify key label toggle
-    label_btn = page.locator("button:has-text('nomes das teclas')").first
-    runner.check("Key label toggle button present", label_btn.count() == 1)
-    before_lbl = label_btn.inner_text()
-    label_btn.click()
-    page.wait_for_timeout(150)
-    after_lbl = label_btn.inner_text()
-    runner.check("Key label toggle changes button text/state", before_lbl != after_lbl, f"{before_lbl} -> {after_lbl}")
-    label_btn.click()
-    page.wait_for_timeout(150)
+    # Verify key label toggle (now in the settings panel only)
+    runner.check("No settings buttons inside the keyboard dock", page.locator(".piano-panel button:has-text('nomes das teclas'), .piano-panel .btn-mini-icon").count() == 0)
+    before_lbl = page.locator(".piano-keys-track.labels-hidden").count()
+    cfg_check(page, "cfgShowKeyLabels", False, 150)
+    after_lbl = page.locator(".piano-keys-track.labels-hidden").count()
+    runner.check("Key label switch in settings hides key names", before_lbl == 0 and after_lbl == 1, f"{before_lbl} -> {after_lbl}")
+    cfg_check(page, "cfgShowKeyLabels", True, 150)
 
     # Verify unlimited session and drag-to-scroll (> 15px) does NOT score
-    ensure_session_cfg_open(page)
-    len_sel = page.locator("select[aria-label='Quantidade de itens na sessão']").first
-    len_sel.select_option(value="unlimited")
-    page.wait_for_timeout(200)
+    cfg_select(page, "Quantidade de itens na sessão", "unlimited")
 
     resp_before = get_train_state(page).get("respondidas", 0)
 
@@ -692,14 +707,12 @@ def test_6_practical_training_and_c4_fix(browser, runner: TestRunner):
 
     # Test clefs (bass & grand)
     wait_not_advancing(page)
-    clef_sel = page.locator("select[aria-label='Selecionar clave']").first
     for clef_name in ("bass", "grand", "treble"):
-        clef_sel.select_option(value=clef_name)
-        page.wait_for_timeout(200)
+        cfg_select(page, "Selecionar clave", clef_name)
         st_clef = get_train_state(page)
         runner.check(
             f"Clef '{clef_name}' active and renders staff SVG",
-            st_clef.get("clef") == clef_name and page.locator("#principal svg").count() >= 1,
+            st_clef.get("clef") == clef_name and page.locator("#principal svg:not(.ic)").count() >= 1,
         )
 
     # Test keySigAffectsNotes visual coherence & pitch mapping (G Major)
@@ -713,7 +726,7 @@ def test_6_practical_training_and_c4_fix(browser, runner: TestRunner):
         include_acc=False,
     )
     # A pauta usa glifos vetoriais (Bravura) marcados com data-glyph, não mais texto Unicode.
-    sharps_true = page.locator('#principal svg').first.locator('[data-glyph="sharp"]').count()
+    sharps_true = page.locator('#principal svg:not(.ic)').first.locator('[data-glyph="sharp"]').count()
     runner.check(
         "G Major with keySigAffectsNotes=true draws sharp key sig on prompt staff",
         sharps_true >= 1,
@@ -734,7 +747,7 @@ def test_6_practical_training_and_c4_fix(browser, runner: TestRunner):
         key_affects=False,
         include_acc=False,
     )
-    sharps_false = page.locator('#principal svg').first.locator('[data-glyph="sharp"]').count()
+    sharps_false = page.locator('#principal svg:not(.ic)').first.locator('[data-glyph="sharp"]').count()
     runner.check(
         "G Major with keySigAffectsNotes=false draws NO contradictory sharp key sig on prompt staff",
         sharps_false == 0,
@@ -747,13 +760,10 @@ def test_6_practical_training_and_c4_fix(browser, runner: TestRunner):
     )
 
     # Reset back to C major for clean session tests
-    page.locator("select[aria-label='Armadura de clave ativa no treino']").first.select_option(value="c-major")
-    page.wait_for_timeout(200)
+    cfg_select(page, "Armadura de clave ativa no treino", "c-major")
 
     # Session length 5 completion test
-    len_sel = page.locator("select[aria-label='Quantidade de itens na sessão']").first
-    len_sel.select_option(value="5")
-    page.wait_for_timeout(200)
+    cfg_select(page, "Quantidade de itens na sessão", "5")
     expected_hits = 0
     for idx in range(5):
         wait_not_advancing(page)
@@ -778,9 +788,7 @@ def test_6_practical_training_and_c4_fix(browser, runner: TestRunner):
     runner.check("Session summary shows percentage", f"{expected_pct}%" in summary_text, summary_text[:400])
 
     # Early termination ("Encerrar") test in keyboard mode
-    len_sel = page.locator("select[aria-label='Quantidade de itens na sessão']").first
-    len_sel.select_option(value="10")
-    page.wait_for_timeout(250)
+    cfg_select(page, "Quantidade de itens na sessão", "10", 250)
     for idx in range(2):
         wait_not_advancing(page)
         st_q = get_train_state(page)
@@ -802,11 +810,8 @@ def test_6_practical_training_and_c4_fix(browser, runner: TestRunner):
     page.wait_for_timeout(250)
 
     # Check G Major + keySigAffectsNotes shows 'Armadura' and 'Bequadro'
-    page.locator("select[aria-label='Armadura de clave ativa no treino']").first.select_option(value="g-major")
-    chk = page.locator("#chkKeySigAffectsNotes").first
-    if not chk.is_checked():
-        chk.click()
-    page.wait_for_timeout(200)
+    cfg_select(page, "Armadura de clave ativa no treino", "g-major")
+    cfg_check(page, "chkKeySigAffectsNotes", True)
     acc_area_text = page.locator("#principal").inner_text()
     runner.check(
         "Escrita mode with G Major shows 'Armadura' and 'Bequadro' options",
@@ -815,10 +820,8 @@ def test_6_practical_training_and_c4_fix(browser, runner: TestRunner):
     )
 
     # Reset to C Major, session length 5
-    page.locator("select[aria-label='Armadura de clave ativa no treino']").first.select_option(value="c-major")
-    page.wait_for_timeout(150)
-    page.locator("select[aria-label='Quantidade de itens na sessão']").first.select_option(value="5")
-    page.wait_for_timeout(200)
+    cfg_select(page, "Armadura de clave ativa no treino", "c-major", 150)
+    cfg_select(page, "Quantidade de itens na sessão", "5")
 
     # Test staff click + Subir / Descer + Confirmar Posição
     prompt_txt = page.locator("#principal").inner_text()
@@ -829,12 +832,11 @@ def test_6_practical_training_and_c4_fix(browser, runner: TestRunner):
     )
 
     # Regression: clicking directly on SVG staff <line> elements & dashed C4 line in escrita -> pauta
-    page.locator("select[aria-label='Selecionar clave']").first.select_option(value="treble")
-    page.wait_for_timeout(150)
-    page.locator("#principal svg").first.scroll_into_view_if_needed()
+    cfg_select(page, "Selecionar clave", "treble", 150)
+    page.locator("#principal svg:not(.ic)").first.scroll_into_view_if_needed()
     page.wait_for_timeout(100)
     treble_targets = page.evaluate("""() => {
-        const svg = document.querySelector('#principal svg');
+        const svg = document.querySelector('#principal svg:not(.ic)');
         const lines = Array.from(svg.querySelectorAll('line[data-staff-line]'));
         return lines.map(l => {
             const r = l.getBoundingClientRect();
@@ -856,12 +858,11 @@ def test_6_practical_training_and_c4_fix(browser, runner: TestRunner):
         )
 
     # Also test grand staff dashed Middle C line (step 0)
-    page.locator("select[aria-label='Selecionar clave']").first.select_option(value="grand")
-    page.wait_for_timeout(150)
-    page.locator("#principal svg").first.scroll_into_view_if_needed()
+    cfg_select(page, "Selecionar clave", "grand", 150)
+    page.locator("#principal svg:not(.ic)").first.scroll_into_view_if_needed()
     page.wait_for_timeout(100)
     c4_line_pt = page.evaluate("""() => {
-        const svg = document.querySelector('#principal svg');
+        const svg = document.querySelector('#principal svg:not(.ic)');
         const l = svg.querySelector('line[stroke-dasharray]');
         if (!l) return null;
         const r = l.getBoundingClientRect();
@@ -875,8 +876,7 @@ def test_6_practical_training_and_c4_fix(browser, runner: TestRunner):
         get_train_state(page).get("placedStep") == 0,
         f"got placedStep={get_train_state(page).get('placedStep')}",
     )
-    page.locator("select[aria-label='Selecionar clave']").first.select_option(value="treble")
-    page.wait_for_timeout(150)
+    cfg_select(page, "Selecionar clave", "treble", 150)
 
     step_after_click = get_train_state(page).get("placedStep")
     page.locator("button[data-role='esc-up']").first.click()
@@ -913,14 +913,12 @@ def test_6_practical_training_and_c4_fix(browser, runner: TestRunner):
     # Mode 3: armaduras (all 3 sub-modes)
     page.locator("button[data-tmode='armaduras']").first.click()
     page.wait_for_timeout(250)
-    sub_sel = page.locator("select[aria-label='Vertente do treino de armaduras']").first
     for submode, action in (
         ("armadura_para_tonalidade", "choice"),
         ("tonalidade_para_armadura", "builder"),
         ("contagem", "choice"),
     ):
-        sub_sel.select_option(value=submode)
-        page.wait_for_timeout(200)
+        cfg_select(page, "Vertente do treino de armaduras", submode)
         if action == "choice":
             opts = page.locator(".armadura-choice-btn")
             runner.check(f"{submode} shows multiple-choice buttons", opts.count() >= 4)
@@ -1011,8 +1009,10 @@ def test_7_persistence_export_clear_and_error_drill(browser, runner: TestRunner)
 
     # Test Export JSON
     goto_hash(page, "#/erros", 250)
-    exp_btn = page.locator("#principal button:has-text('Exportar JSON')").first
-    runner.check("Error Notebook has Exportar JSON button", exp_btn.count() == 1)
+    runner.check("Error Notebook no longer carries backup buttons (moved to settings)", page.locator("#principal button:has-text('Exportar JSON')").count() == 0)
+    open_settings(page, "dados")
+    exp_btn = page.locator("#dialogo button:has-text('Exportar JSON')").first
+    runner.check("Settings 'Dados' section has Exportar JSON button", exp_btn.count() == 1)
 
     with page.expect_download() as dl_info:
         exp_btn.click()
@@ -1027,6 +1027,7 @@ def test_7_persistence_export_clear_and_error_drill(browser, runner: TestRunner)
         payload.get("plataforma") == STORAGE_KEY and isinstance(payload.get("estado"), dict),
         str(list(payload.keys())),
     )
+    close_settings(page)
 
     # Regression: Cross-clef Error Drill preservation (bass F#3 misses:8 + treble E4 misses:2 -> auto-widens to grand & serves F#3)
     page.evaluate("""(k) => {
@@ -1054,8 +1055,7 @@ def test_7_persistence_export_clear_and_error_drill(browser, runner: TestRunner)
     )
 
     # Regression: JSON Import (valid backup, __proto__/constructor rejection, invalid JSON handling)
-    page.click("#btn-progresso")
-    page.wait_for_timeout(200)
+    open_settings(page, "dados")
     file_inp = page.locator("#dialogo input[type='file']").first
     runner.check("Progress modal has JSON import file input", file_inp.count() == 1)
 
@@ -1086,8 +1086,7 @@ def test_7_persistence_export_clear_and_error_drill(browser, runner: TestRunner)
 
         # 2) Prototype pollution payload
         if not page.locator("#dialogo[open]").count():
-            page.click("#btn-progresso")
-            page.wait_for_timeout(200)
+            open_settings(page, "dados")
         proto_path = os.path.join(td_imp, "proto_attack.json")
         with open(proto_path, "w", encoding="utf-8") as f:
             f.write('{"plataforma":"' + STORAGE_KEY + '","estado":{"v":2,"__proto__":{"polluted":true},"constructor":{"prototype":{"polluted2":true}},"blocos":{"__proto__":1},"cards":{},"treino":{"totalRespondidas":1,"totalAcertos":1,"sessoesConcluidas":0,"erros":{},"historico":[]}}}')
@@ -1102,8 +1101,7 @@ def test_7_persistence_export_clear_and_error_drill(browser, runner: TestRunner)
 
         # 3) Invalid JSON file
         if not page.locator("#dialogo[open]").count():
-            page.click("#btn-progresso")
-            page.wait_for_timeout(200)
+            open_settings(page, "dados")
         bad_path = os.path.join(td_imp, "invalid.json")
         with open(bad_path, "w", encoding="utf-8") as f:
             f.write("{not valid json!!!")
@@ -1123,8 +1121,9 @@ def test_7_persistence_export_clear_and_error_drill(browser, runner: TestRunner)
     # Test Clear Data / Zerar progresso (custom <dialog id="dialogo"> confirmation)
     goto_hash(page, "#/erros", 250)
     page.on("dialog", lambda d: d.accept())
-    clr_btn = page.locator("#principal button:has-text('Limpar Dados')").first
-    runner.check("Error Notebook has Limpar Dados button", clr_btn.count() == 1)
+    open_settings(page, "dados")
+    clr_btn = page.locator("#dialogo button:has-text('Limpar Dados')").first
+    runner.check("Settings 'Dados' section has Limpar Dados button", clr_btn.count() == 1)
     clr_btn.click()
     page.wait_for_timeout(250)
     confirm_dlg = page.locator("#dialogo[open] button:has-text('Sim,'), #dialogo[open] button.perigo").first
@@ -1217,14 +1216,15 @@ def test_8_web_midi_and_degradation(browser, runner: TestRunner):
 
     p_midi.locator("button[data-tmode='teclado']").first.click()
     p_midi.wait_for_timeout(200)
-    ensure_session_cfg_open(p_midi)
-    p_midi.locator("select[aria-label='Quantidade de itens na sessão']").first.select_option(value="unlimited")
+    open_settings(p_midi, "midi")
+    p_midi.locator("#dialogo select[aria-label='Quantidade de itens na sessão']").first.select_option(value="unlimited")
     p_midi.wait_for_timeout(200)
 
     connect_btn = p_midi.locator("#btnConnectMidi").first
     runner.check("Connect MIDI button present", connect_btn.count() == 1)
     connect_btn.click()
     p_midi.wait_for_timeout(300)
+    close_settings(p_midi)
 
     m_stat = p_midi.evaluate("() => window.PianoModules.getMidiStatus()")
     runner.check(

@@ -20,6 +20,7 @@ APP_DATA = {
     "topicos": [
         {
             "id": "leitura-claves",
+            "curto": "Leitura nas claves",
             "numero": 1,
             "titulo": "Leitura nas Claves de Sol e Fá e o Dó Central (C4)",
             "resumo": "Compreenda a anatomia da pauta dupla, os pontos de referência das duas claves, a ponte do Dó central e a notação inglesa com oitava.",
@@ -165,6 +166,7 @@ APP_DATA = {
         },
         {
             "id": "oitavas-transposicao",
+            "curto": "Oitavas e transposição",
             "numero": 2,
             "titulo": "Transposição de Oitava (8va, 8vb, 15ma, 15mb) e Semitons",
             "resumo": "Aprenda a interpretar colchetes de oitava na partitura, diferenciar a nota escrita da tecla real no piano e transpor passagens por semitons.",
@@ -252,6 +254,7 @@ APP_DATA = {
         },
         {
             "id": "tonalidades-armaduras",
+            "curto": "Armaduras e tonalidades",
             "numero": 3,
             "titulo": "Armaduras de Clave e Círculo de Quintas (24 Tonalidades)",
             "resumo": "Domine a ordem fixa dos sustenidos e bemóis, as regras práticas para identificar tonalidades maiores e menores relativas e o efeito da armadura sobre a leitura.",
@@ -354,6 +357,7 @@ APP_DATA = {
         },
         {
             "id": "acordes-harmonia",
+            "curto": "Acordes e harmonia",
             "numero": 4,
             "titulo": "Formação de Acordes, Inversões e Campo Harmônico",
             "resumo": "Entenda a construção de tríades e tétrades por empilhamento de terças, a grafia enarmônica correta, as inversões no teclado e as funções harmônicas.",
