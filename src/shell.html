@@ -133,7 +133,36 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     updateViaCache: 'none'
   }).then(function (reg) {
     if (reg && typeof reg.update === 'function') reg.update().catch(function () {});
+    /* Procura versão nova ao voltar para o app (útil quando ele fica aberto por dias). */
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible' && reg && reg.update) reg.update().catch(function () {});
+    });
   }).catch(function () {});
+
+  /* Avisa quando uma versão nova assumiu o controle, para recarregar com um toque. */
+  var tinhaControlador = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (!tinhaControlador) { tinhaControlador = true; return; }
+    if (document.getElementById('aviso-atualizacao')) return;
+    var barra = document.createElement('div');
+    barra.id = 'aviso-atualizacao';
+    barra.setAttribute('role', 'status');
+    barra.innerHTML = '<span>Nova versão do PianoPractice disponível.</span>';
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn primario pequeno';
+    b.textContent = 'Atualizar';
+    b.addEventListener('click', function () { location.reload(); });
+    var x = document.createElement('button');
+    x.type = 'button';
+    x.className = 'ib';
+    x.setAttribute('aria-label', 'Dispensar');
+    x.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-fechar"/></svg>';
+    x.addEventListener('click', function () { barra.remove(); });
+    barra.appendChild(b);
+    barra.appendChild(x);
+    document.body.appendChild(barra);
+  });
 }
 })();
 </script>

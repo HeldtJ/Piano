@@ -1060,6 +1060,20 @@ body.modo-foco .piano-panel-stage .key-black { height: 104px; }
   .atalho-valor { font-size: 1.35rem; order: 3; }
 }
 
+/* Aviso de versão nova (service worker) */
+#aviso-atualizacao { position: fixed; z-index: 95; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: .6rem; width: max-content; max-width: min(94vw, 480px); padding: .45rem .45rem .45rem 1rem; border-radius: 14px; background: var(--tx); color: var(--bg); box-shadow: var(--sombra); font-size: .92rem; animation: telaEntra .25s ease-out; }
+#aviso-atualizacao .ib { color: var(--bg); width: 36px; height: 36px; }
+@media (min-width: 1024px) { #aviso-atualizacao { bottom: 1.5rem; } }
+
+/* Janela instalada no Windows com a barra de título integrada (Window Controls Overlay) */
+@media (display-mode: window-controls-overlay) {
+  .topo { -webkit-app-region: drag; app-region: drag; padding-left: max(.75rem, env(titlebar-area-x, 0px)); padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + .5rem); }
+  .topo button, .topo a, .topo input, .topo .busca, #busca-res { -webkit-app-region: no-drag; app-region: no-drag; }
+}
+@media (display-mode: standalone), (display-mode: window-controls-overlay) {
+  .pular { display: none; }
+}
+
 </style>
 </head>
 <body>
@@ -8130,7 +8144,36 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     updateViaCache: 'none'
   }).then(function (reg) {
     if (reg && typeof reg.update === 'function') reg.update().catch(function () {});
+    /* Procura versão nova ao voltar para o app (útil quando ele fica aberto por dias). */
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible' && reg && reg.update) reg.update().catch(function () {});
+    });
   }).catch(function () {});
+
+  /* Avisa quando uma versão nova assumiu o controle, para recarregar com um toque. */
+  var tinhaControlador = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (!tinhaControlador) { tinhaControlador = true; return; }
+    if (document.getElementById('aviso-atualizacao')) return;
+    var barra = document.createElement('div');
+    barra.id = 'aviso-atualizacao';
+    barra.setAttribute('role', 'status');
+    barra.innerHTML = '<span>Nova versão do PianoPractice disponível.</span>';
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn primario pequeno';
+    b.textContent = 'Atualizar';
+    b.addEventListener('click', function () { location.reload(); });
+    var x = document.createElement('button');
+    x.type = 'button';
+    x.className = 'ib';
+    x.setAttribute('aria-label', 'Dispensar');
+    x.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-fechar"/></svg>';
+    x.addEventListener('click', function () { barra.remove(); });
+    barra.appendChild(b);
+    barra.appendChild(x);
+    document.body.appendChild(barra);
+  });
 }
 })();
 </script>

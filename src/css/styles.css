@@ -1006,3 +1006,17 @@ body.modo-foco .piano-panel-stage .key-black { height: 104px; }
   .atalho-det { display: none; }
   .atalho-valor { font-size: 1.35rem; order: 3; }
 }
+
+/* Aviso de versão nova (service worker) */
+#aviso-atualizacao { position: fixed; z-index: 95; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: .6rem; width: max-content; max-width: min(94vw, 480px); padding: .45rem .45rem .45rem 1rem; border-radius: 14px; background: var(--tx); color: var(--bg); box-shadow: var(--sombra); font-size: .92rem; animation: telaEntra .25s ease-out; }
+#aviso-atualizacao .ib { color: var(--bg); width: 36px; height: 36px; }
+@media (min-width: 1024px) { #aviso-atualizacao { bottom: 1.5rem; } }
+
+/* Janela instalada no Windows com a barra de título integrada (Window Controls Overlay) */
+@media (display-mode: window-controls-overlay) {
+  .topo { -webkit-app-region: drag; app-region: drag; padding-left: max(.75rem, env(titlebar-area-x, 0px)); padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + .5rem); }
+  .topo button, .topo a, .topo input, .topo .busca, #busca-res { -webkit-app-region: no-drag; app-region: no-drag; }
+}
+@media (display-mode: standalone), (display-mode: window-controls-overlay) {
+  .pular { display: none; }
+}
