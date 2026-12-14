@@ -95,6 +95,7 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
   <symbol id="i-circulo-quintas" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></symbol>
   <symbol id="i-acorde" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 5v9M12 5v9M16 5v9M3 14h18"/></symbol>
   <symbol id="i-midi" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="12" r="1"/><circle cx="12" cy="8.5" r="1"/><circle cx="16" cy="12" r="1"/><path d="M10 16h4"/></symbol>
+  <symbol id="i-config" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
 </svg>
 
 <a class="pular" href="#principal" onclick="document.getElementById('principal').focus();return false;">Pular para o conteúdo</a>
@@ -109,8 +110,9 @@ HTML_TEMPLATE = r'''<!DOCTYPE html>
     <div id="busca-res" hidden></div>
   </div>
   <button id="btn-instalar" class="ib" type="button" aria-label="Instalar aplicativo" title="Instalar aplicativo" hidden><svg class="ic" aria-hidden="true"><use href="#i-baixar"/></svg></button>
-  <button id="btn-progresso" class="ib" type="button" aria-label="Progresso e backup"><svg class="ic" aria-hidden="true"><use href="#i-progresso"/></svg></button>
-  <button id="btn-tema" class="ib" type="button" aria-label="Alternar entre tema claro e escuro"><svg class="ic ic-lua" aria-hidden="true"><use href="#i-lua"/></svg><svg class="ic ic-sol" aria-hidden="true"><use href="#i-sol"/></svg></button>
+  <button id="btn-progresso" class="ib" type="button" aria-label="Progresso e backup" title="Progresso e backup"><svg class="ic" aria-hidden="true"><use href="#i-progresso"/></svg></button>
+  <button id="btn-tema" class="ib" type="button" aria-label="Alternar entre tema claro e escuro" title="Alternar tema"><svg class="ic ic-lua" aria-hidden="true"><use href="#i-lua"/></svg><svg class="ic ic-sol" aria-hidden="true"><use href="#i-sol"/></svg></button>
+  <button id="btn-config" class="ib ib-config" type="button" aria-label="Configurações de áudio, MIDI e teclado" title="Configurações"><svg class="ic" aria-hidden="true"><use href="#i-config"/></svg><span class="cfg-midi-dot" id="cfg-midi-dot" aria-hidden="true"></span></button>
 </header>
 
 <div id="veu" hidden></div>

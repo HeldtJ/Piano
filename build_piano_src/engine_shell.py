@@ -810,10 +810,9 @@ function filaCards(topico, categoria, modo) {
 }
 
 function vCards(m, r) {
-  var pagina = h('div', { class: 'pagina' });
-  pagina.appendChild(h('header', { class: 'cabeca-simples' },
-    h('h1', { text: 'Flashcards' }),
-    h('p', { class: 'resumo', text: 'Identifique a nota na pauta ou responda mentalmente antes de virar a carta. Avalie com sinceridade para ajustar o intervalo da repetição espaçada.' })));
+  var pagina = h('div', { class: 'pagina pagina-cards' });
+  pagina.appendChild(h('header', { class: 'cabeca-compacta' },
+    h('h1', { text: 'Flashcards' })));
   var corpo = h('div');
   pagina.appendChild(corpo);
   m.appendChild(pagina);
@@ -1008,10 +1007,7 @@ function cardsUI(raiz, o) {
    TREINO PRÁTICO E CADERNO DE ERROS COMBINADO
    ========================================================================== */
 function vTreino(m, r) {
-  var pagina = h('div', { class: 'pagina' });
-  pagina.appendChild(h('header', { class: 'cabeca-simples' },
-    h('h1', { text: 'Treino Prático' }),
-    h('p', { class: 'resumo', text: 'Pratique leitura nas claves de Sol e Fá, posicionamento escrito na pauta, teclado rolável com entrada MIDI e armaduras de clave.' })));
+  var pagina = h('div', { class: 'pagina pagina-treino' });
   var palco = h('div');
   pagina.appendChild(palco);
   m.appendChild(pagina);
@@ -1153,16 +1149,14 @@ function cartaoTopico(t) {
 
 function vInicio(m) {
   var pagina = h('div', { class: 'pagina inicio' });
-  var ult = TOPO[S.cfg.ultimoTopico] || TOP[0];
-  var iniciouEstudo = Object.keys(S.blocos || {}).length > 0;
+  var ce = contarErros();
   var botoes = h('div', { class: 'linha-botoes' });
-  if (TEM.conteudo && ult) {
-    botoes.appendChild(h('a', { class: 'btn primario grande', href: hrefTopico(ult) }, iniciouEstudo ? 'Continuar estudando' : 'Começar a estudar', ic('seta')));
+  botoes.appendChild(h('a', { class: 'btn primario grande', href: '#/treino' }, ic('checar'), 'Treino Rápido'));
+  if (ce > 0) {
+    botoes.appendChild(h('a', { class: 'btn fantasma grande', href: '#/treino?focus=errors&clef=grand' }, 'Reforçar Erros (' + ce + ')'));
   }
-  botoes.appendChild(h('a', { class: 'btn fantasma grande', href: '#/treino' }, 'Treino Prático'));
-  if (TEM.cards) {
-    botoes.appendChild(h('a', { class: 'btn fantasma grande', href: '#/cards' }, 'Revisar Flashcards'));
-  }
+  botoes.appendChild(h('a', { class: 'btn fantasma grande', href: '#/x-partitura' }, ic('musica'), 'Partitura & Teclado'));
+  botoes.appendChild(h('a', { class: 'btn fantasma grande', href: '#/x-acordes' }, ic('acorde'), 'Acordes'));
   botoes.appendChild(h('button', {
     id: 'btn-instalar-home',
     class: 'btn primario grande',
@@ -1171,21 +1165,20 @@ function vInicio(m) {
     onclick: acionarInstalacao
   }, ic('baixar'), 'Instalar aplicativo'));
 
-  pagina.appendChild(h('section', { class: 'hero' },
-    META.disciplina ? h('p', { class: 'sobre', text: META.disciplina }) : null,
+  pagina.appendChild(h('section', { class: 'hero hero-app' },
+    h('p', { class: 'sobre', text: 'PIANOPRACTICE · PRÁTICA DIÁRIA' }),
     h('h1', { text: META.titulo || 'Guia de Partituras e Teclado para Piano' }),
-    META.subtitulo ? h('p', { class: 'resumo', text: META.subtitulo }) : null,
+    h('p', { class: 'resumo', text: 'Leitura nas claves de Sol e Fá, armaduras, acordes e treino direto no teclado ou piano USB-MIDI.' }),
     botoes));
 
   pagina.appendChild(painelGeral());
 
   var dv = contarDevidos();
   var tr = estatTreino();
-  var ce = contarErros();
   var tiles = [
+    ['#/treino', 'Precisão no treino', tr.respondidas > 0 ? tr.pct + '%' : '—', tr.respondidas > 0 ? plural(tr.respondidas, 'nota avaliada', 'notas avaliadas') : 'pronto para começar'],
     ['#/cards', 'Flashcards para hoje', String(dv), 'de ' + CARDS.length + ' no total'],
-    ['#/treino', 'Precisão no treino', tr.respondidas > 0 ? tr.pct + '%' : '—', tr.respondidas > 0 ? plural(tr.respondidas, 'nota avaliada', 'notas avaliadas') : 'nenhuma tentativa ainda'],
-    ['#/erros', 'Caderno de erros', String(ce), ce ? 'itens para revisar' : 'nada pendente']
+    ['#/erros', 'Caderno de erros', String(ce), ce ? 'itens para reforçar' : 'nada pendente']
   ];
   pagina.appendChild(h('div', { class: 'estatisticas' }, tiles.map(function (x) {
     return h('a', { class: 'estat', href: x[0] },
@@ -1193,21 +1186,6 @@ function vInicio(m) {
       h('span', { class: 'estat-n', text: x[2] }),
       h('span', { class: 'estat-s', text: x[3] }));
   })));
-
-  if (TOP.length > 1) {
-    var alvo = TOP.slice().sort(function (a, b) { return progressoTopico(a) - progressoTopico(b) || a._i - b._i; })[0];
-    if (progressoTopico(alvo) < 100) {
-      pagina.appendChild(h('aside', { class: 'sugestao' },
-        h('p', null, h('strong', { text: 'Sugestão: ' }),
-          progressoTopico(alvo) === 0 ? 'comece pelo tópico ' : 'o tópico com menor progresso é '),
-        h('a', { class: 'btn pequeno', href: hrefTopico(alvo) }, limpo(alvo.titulo))));
-    }
-  }
-
-  if (TOP.length) {
-    pagina.appendChild(h('h2', { class: 'titulo-secao', text: 'Tópicos de Estudo' }));
-    pagina.appendChild(h('div', { class: 'grade-topicos' }, TOP.map(cartaoTopico)));
-  }
 
   pagina.appendChild(h('h2', { class: 'titulo-secao', text: 'Ferramentas Musicais Interativas' }));
   pagina.appendChild(h('div', { class: 'grade-ferramentas' }, FERRAMENTAS.map(function (f) {
@@ -1217,6 +1195,11 @@ function vInicio(m) {
         h('span', { class: 'tc-tit', text: f.rotulo }),
         h('span', { class: 'tc-res', text: f.desc })));
   })));
+
+  if (TOP.length) {
+    pagina.appendChild(h('h2', { class: 'titulo-secao', text: 'Tópicos de Estudo' }));
+    pagina.appendChild(h('div', { class: 'grade-topicos' }, TOP.map(cartaoTopico)));
+  }
 
   if (META.aviso) pagina.appendChild(h('p', { class: 'nota-rodape' }, fmt(META.aviso)));
   m.appendChild(pagina);
@@ -1234,23 +1217,10 @@ function montarNav() {
   L.textContent = '';
   L.appendChild(h('div', { class: 'nav-grupo' }, itemNav('#/', 'casa', 'Início', v === 'inicio')));
 
-  if (TOP.length) {
-    var gt = h('div', { class: 'nav-grupo' }, h('p', { class: 'nav-titulo', text: 'Tópicos' }));
-    TOP.forEach(function (t) {
-      var p = progressoTopico(t), ativo = tid === t.id;
-      gt.appendChild(h('a', { class: 'nav-top ' + corTopico(t) + (ativo ? ' ativo' : ''), href: hrefTopico(t), 'aria-current': ativo ? 'page' : null },
-        h('span', { class: 'nav-num', text: t.numero || (t._i + 1) }),
-        h('span', { class: 'nav-rot', text: limpo(t.titulo) }),
-        h('span', { class: 'nav-pct', text: p + '%', 'aria-label': p + ' por cento concluído' })));
-    });
-    L.appendChild(gt);
-  }
-
   var pr = h('div', { class: 'nav-grupo' }, h('p', { class: 'nav-titulo', text: 'Praticar' }));
-  if (TEM.cards) pr.appendChild(itemNav('#/cards', 'cartas', 'Flashcards', v === 'cards', contarDevidos() || null));
   if (TEM.treino) pr.appendChild(itemNav('#/treino', 'checar', 'Treino Prático', v === 'treino'));
+  if (TEM.cards) pr.appendChild(itemNav('#/cards', 'cartas', 'Flashcards', v === 'cards', contarDevidos() || null));
   if (TEM.erros) pr.appendChild(itemNav('#/erros', 'caderno', 'Caderno de erros', v === 'erros', contarErros() || null));
-  if (TEM.glossario) pr.appendChild(itemNav('#/glossario', 'lista', 'Glossário', v === 'glossario'));
   L.appendChild(pr);
 
   var fx = h('div', { class: 'nav-grupo' }, h('p', { class: 'nav-titulo', text: 'Ferramentas' }));
@@ -1264,22 +1234,35 @@ function montarNav() {
   });
   L.appendChild(fx);
 
+  if (TOP.length) {
+    var gt = h('div', { class: 'nav-grupo' }, h('p', { class: 'nav-titulo', text: 'Estudo Teórico' }));
+    TOP.forEach(function (t) {
+      var p = progressoTopico(t), ativo = tid === t.id;
+      gt.appendChild(h('a', { class: 'nav-top ' + corTopico(t) + (ativo ? ' ativo' : ''), href: hrefTopico(t), 'aria-current': ativo ? 'page' : null },
+        h('span', { class: 'nav-num', text: t.numero || (t._i + 1) }),
+        h('span', { class: 'nav-rot', text: limpo(t.titulo) }),
+        h('span', { class: 'nav-pct', text: p + '%', 'aria-label': p + ' por cento concluído' })));
+    });
+    if (TEM.glossario) gt.appendChild(itemNav('#/glossario', 'lista', 'Glossário', v === 'glossario'));
+    L.appendChild(gt);
+  }
+
   montarInferior();
 }
 
 function montarInferior() {
   var B = $('#inferior'); if (!B) return;
-  var v = ROTA.v, ult = TOPO[S.cfg.ultimoTopico] || TOP[0], it = [];
+  var v = ROTA.v, it = [];
   function bi(href, icone, rotulo, ativo, badge) {
     return h('a', { class: 'inf-item' + (ativo ? ' ativo' : ''), href: href, 'aria-current': ativo ? 'page' : null },
       h('span', { class: 'inf-ic' }, ic(icone), badge ? h('span', { class: 'nav-badge', text: badge }) : null),
       h('span', { text: rotulo }));
   }
   it.push(bi('#/', 'casa', 'Início', v === 'inicio'));
-  if (TEM.conteudo && ult) it.push(bi(hrefTopico(ult), 'livro', 'Estudo', v === 'topico'));
-  if (TEM.cards) it.push(bi('#/cards', 'cartas', 'Cartas', v === 'cards', contarDevidos() || null));
   it.push(bi('#/treino', 'checar', 'Treino', v === 'treino'));
-  it.push(bi('#/erros', 'caderno', 'Erros', v === 'erros', contarErros() || null));
+  it.push(bi('#/x-partitura', 'musica', 'Pauta', v === 'x-partitura'));
+  if (TEM.cards) it.push(bi('#/cards', 'cartas', 'Cartas', v === 'cards', contarDevidos() || null));
+  it.push(bi('#/x-acordes', 'acorde', 'Acordes', v === 'x-acordes'));
   B.textContent = '';
   it.slice(0, 5).forEach(function (x) { B.appendChild(x); });
 }
@@ -1617,10 +1600,9 @@ function rota() {
   var main = $('#principal'); main.textContent = '';
 
   if (ferr) {
-    var pgf = h('div', { class: 'pagina' });
-    pgf.appendChild(h('header', { class: 'cabeca-simples' },
-      h('h1', { text: ferr.rotulo }),
-      h('p', { class: 'resumo', text: ferr.desc })));
+    var pgf = h('div', { class: 'pagina pagina-ferramenta' });
+    pgf.appendChild(h('header', { class: 'cabeca-compacta' },
+      h('h1', { text: ferr.rotulo })));
     var palcoFerr = h('div');
     pgf.appendChild(palcoFerr);
     main.appendChild(pgf);
@@ -1658,6 +1640,13 @@ function iniciar() {
   $('#veu').addEventListener('click', fecharGaveta);
   $('#btn-tema').addEventListener('click', alternarTema);
   $('#btn-progresso').addEventListener('click', abrirProgresso);
+  if ($('#btn-config')) {
+    $('#btn-config').addEventListener('click', function () {
+      if (window.PianoModules && typeof window.PianoModules.openSettingsDialog === 'function') {
+        window.PianoModules.openSettingsDialog();
+      }
+    });
+  }
   if ($('#btn-instalar')) $('#btn-instalar').addEventListener('click', acionarInstalacao);
   window.__onPwaInstallChange = sincronizarPromptInstalacao;
   if (!window.__pwaCaptureReady) {

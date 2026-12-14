@@ -508,9 +508,17 @@ def wait_not_advancing(page):
     )
 
 
+def ensure_session_cfg_open(page):
+    btn = page.locator("#btnToggleSessionCfg").first
+    if btn.count() > 0 and btn.get_attribute("aria-expanded") != "true":
+        btn.click()
+        page.wait_for_timeout(120)
+
+
 def find_target_prompt(page, predicate, max_steps=60, clef=None, key_sig=None, key_affects=None, include_acc=None):
     """Configures training options and steps through prompts until predicate(training_state) is True."""
     wait_not_advancing(page)
+    ensure_session_cfg_open(page)
     len_sel = page.locator("select[aria-label='Quantidade de itens na sessão']").first
     if len_sel.count() > 0 and len_sel.input_value() != "unlimited":
         len_sel.select_option(value="unlimited")
@@ -589,6 +597,7 @@ def test_6_practical_training_and_c4_fix(browser, runner: TestRunner):
     page.wait_for_timeout(150)
 
     # Verify unlimited session and drag-to-scroll (> 15px) does NOT score
+    ensure_session_cfg_open(page)
     len_sel = page.locator("select[aria-label='Quantidade de itens na sessão']").first
     len_sel.select_option(value="unlimited")
     page.wait_for_timeout(200)
@@ -1208,6 +1217,7 @@ def test_8_web_midi_and_degradation(browser, runner: TestRunner):
 
     p_midi.locator("button[data-tmode='teclado']").first.click()
     p_midi.wait_for_timeout(200)
+    ensure_session_cfg_open(p_midi)
     p_midi.locator("select[aria-label='Quantidade de itens na sessão']").first.select_option(value="unlimited")
     p_midi.wait_for_timeout(200)
 

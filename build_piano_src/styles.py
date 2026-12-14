@@ -51,10 +51,10 @@ CSS_STYLES = r'''
 html { -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--topo-h) + 12px); }
 body { margin: 0; background: var(--bg); color: var(--tx); font: 1rem/1.65 var(--sans); overflow-wrap: break-word; overflow-x: hidden; -webkit-tap-highlight-color: transparent; }
 body.sem-rolagem { overflow: hidden; }
-h1, h2, h3 { font-family: var(--serif); line-height: 1.25; margin: 0; letter-spacing: -.01em; text-wrap: balance; }
-h1 { font-size: clamp(1.65rem, 5.5vw, 2.35rem); }
-h2 { font-size: clamp(1.3rem, 4vw, 1.6rem); }
-h3 { font-size: 1.15rem; margin: 1.5rem 0 .5rem; }
+h1, h2, h3 { font-family: var(--sans); font-weight: 700; line-height: 1.22; margin: 0; letter-spacing: -.02em; text-wrap: balance; }
+h1 { font-size: clamp(1.35rem, 4.2vw, 1.85rem); }
+h2 { font-size: clamp(1.1rem, 3.2vw, 1.35rem); }
+h3 { font-size: 1.02rem; margin: 1.1rem 0 .45rem; }
 p { margin: 0 0 .9rem; }
 a { color: var(--ac); }
 code { font: .9em var(--mono); background: var(--surf2); padding: .1em .35em; border-radius: 5px; }
@@ -103,7 +103,7 @@ textarea.campo { resize: vertical; line-height: 1.5; }
 .ib:hover { background: var(--surf2); }
 .ib .ic { width: 1.4rem; height: 1.4rem; }
 .marca { flex: 1; min-width: 0; min-height: 44px; display: flex; flex-direction: column; justify-content: center; line-height: 1.2; padding: 0 .25rem; }
-.marca b { display: block; font: 700 1.02rem/1.2 var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.marca b { display: block; font: 700 .98rem/1.2 var(--sans); letter-spacing: -.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .marca span { display: block; font-size: .76rem; color: var(--mu); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .marca span:empty { display: none; }
 .ic-sol { display: none; } [data-theme='dark'] .ic-sol { display: block; } [data-theme='dark'] .ic-lua { display: none; }
@@ -470,7 +470,12 @@ a.pp-linha:hover .pp-rot { color: var(--ac); }
 .fast-note-pill.is-middle-c, .btn-dock.btn-center-c4, .oct-jump-btn.is-c4 {
   background: var(--warn-soft); border-color: color-mix(in srgb, var(--warn) 45%, var(--bd)); color: var(--warn); font-weight: 700;
 }
-.fast-note-pill.is-middle-c.active { background: var(--warn); color: var(--on-ac); border-color: var(--warn); }
+.fast-note-pill.is-middle-c.active, .fast-note-pill.active.is-middle-c {
+  background: var(--warn) !important; color: #ffffff !important; border-color: var(--warn) !important;
+}
+[data-theme='dark'] .fast-note-pill.is-middle-c.active, [data-theme='dark'] .fast-note-pill.active.is-middle-c {
+  color: #0b0e14 !important;
+}
 
 .diatonic-fast-bar { display: flex; align-items: center; gap: .35rem; overflow-x: auto; padding: .25rem 0; scrollbar-width: thin; }
 .svg-staff-container, .compasso-svg-wrapper, .key-sig-staff-wrapper {
@@ -670,8 +675,186 @@ a.pp-linha:hover .pp-rot { color: var(--ac); }
 .legend-dot { width: 9px; height: 9px; border-radius: 3px; flex: none; }
 
 @media (max-width: 600px) {
-  .key-white { width: 34px; height: 124px; }
-  .key-black { width: 22px; height: 74px; }
-  .middle-c-tag { top: auto; bottom: 24px; font-size: .56rem; }
+  .key-white { width: 34px; height: 118px; }
+  .key-black { width: 22px; height: 70px; }
+  .middle-c-tag { top: auto; bottom: 22px; font-size: .56rem; }
+}
+
+/* ============================================================
+   APP-FIRST REDESIGN: GEAR SETTINGS, PRACTICE STAGE & COMPACT UI
+   ============================================================ */
+.ib-config { position: relative; }
+.cfg-midi-dot {
+  position: absolute; top: 8px; right: 8px; width: 8px; height: 8px;
+  border-radius: 50%; background: transparent; pointer-events: none;
+  transition: background .2s, box-shadow .2s;
+}
+.cfg-midi-dot.connected {
+  background: var(--ok);
+  box-shadow: 0 0 0 2px var(--surf);
+}
+
+.cfg-modal { display: flex; flex-direction: column; gap: .85rem; max-height: 82vh; overflow-y: auto; }
+.cfg-modal-head { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--bd2); padding-bottom: .45rem; }
+.cfg-modal-head h2 { margin: 0; font-size: 1.15rem; }
+.cfg-sec { display: flex; flex-direction: column; gap: .45rem; padding-bottom: .65rem; border-bottom: 1px solid var(--bd2); }
+.cfg-sec:last-of-type { border-bottom: 0; padding-bottom: 0; }
+.cfg-sec-tit { margin: 0; font-size: .76rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--mu); }
+.cfg-grid { display: grid; grid-template-columns: 1fr; gap: .55rem; }
+@media (min-width: 520px) { .cfg-grid { grid-template-columns: 1fr 1fr; } }
+
+/* Cabeçalhos compactos de app */
+.cabeca-compacta { display: flex; align-items: center; justify-content: space-between; margin: 0 0 .65rem; }
+.cabeca-compacta h1 { font-size: clamp(1.2rem, 3.6vw, 1.5rem); margin: 0; }
+
+/* Home App-First */
+.hero-app { padding: 1.05rem 1.15rem; border-radius: 16px; margin-bottom: .85rem; }
+.hero-app h1 { font-size: clamp(1.3rem, 4vw, 1.75rem); margin-bottom: .25rem; }
+.hero-app .resumo { font-size: .92rem; margin-bottom: .7rem; color: var(--mu); }
+.hero-app .linha-botoes { margin: 0; gap: .45rem; }
+.hero-app .btn.grande { min-height: 44px; padding: .5rem 1rem; font-size: .92rem; }
+.inicio .painel-prog { padding: .8rem 1rem; margin-bottom: .75rem; }
+@media (min-width: 720px) {
+  .inicio .painel-prog .medidores { display: grid; grid-template-columns: repeat(3, 1fr); gap: .85rem; }
+}
+
+/* Flashcards compacto (carta inteira acima da dobra no mobile) */
+.pagina-cards .painel-prog { padding: .6rem .85rem; margin-bottom: .55rem; }
+.pagina-cards .painel-prog h2, .pagina-cards .painel-prog .painel-tit { display: none; }
+.pagina-cards .barra-filtros { gap: .4rem; margin-bottom: .55rem; }
+.pagina-cards .barra-filtros .campo { min-height: 38px; padding: .35rem .65rem; font-size: .88rem; }
+.pagina-cards .carta { padding: .9rem 1rem; gap: .45rem; }
+.pagina-cards .fc-staff-wrap { padding: .25rem; }
+
+/* Dicionário de Acordes compacto */
+.chord-selector-compact { padding: .75rem .9rem; gap: .55rem; }
+.chord-compact-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .55rem; }
+.chord-compact-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.chord-selector-compact .repertoire-select { min-height: 38px; padding: .35rem .65rem; font-size: .88rem; }
+.chord-selector-compact .btn-inversion,
+.chord-selector-compact .btn-octave-preset { min-height: 36px; padding: .3rem .6rem; font-size: .8rem; }
+.chord-matrix-details { border-top: 1px solid var(--bd2); padding-top: .45rem; }
+.chord-matrix-details > summary { cursor: pointer; font-size: .82rem; font-weight: 600; color: var(--mu); user-select: none; }
+.chord-matrix-body { display: flex; flex-direction: column; gap: .55rem; margin-top: .55rem; }
+
+/* Palco de Prática (#/treino) — App-native sem rolagem */
+.pagina-treino { max-width: 980px; }
+.treino-app-stage { display: flex; flex-direction: column; gap: .55rem; }
+.treino-top-bar {
+  background: var(--surf); border: 1px solid var(--bd); border-radius: 14px;
+  padding: .45rem .55rem; display: flex; flex-direction: column; gap: .55rem;
+}
+.treino-top-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .45rem; }
+.treino-top-bar .treino-mode-tabs {
+  display: inline-flex; background: var(--surf2); padding: 3px; border-radius: 10px;
+  border: 1px solid var(--bd); gap: 2px;
+}
+.treino-top-bar .quiz-mode-btn {
+  min-height: 34px; padding: .3rem .7rem; font-size: .82rem; font-weight: 650;
+  border: 0; border-radius: 8px; background: transparent; color: var(--mu);
+}
+.treino-top-bar .quiz-mode-btn.active {
+  background: var(--surf); color: var(--ac); box-shadow: 0 1px 3px rgba(0, 0, 0, .08);
+}
+.treino-top-actions { display: flex; align-items: center; gap: .35rem; margin-left: auto; }
+.treino-settings-drawer {
+  border-top: 1px solid var(--bd2); padding-top: .65rem;
+}
+
+/* Mini botões e pílula MIDI */
+.btn-mini {
+  display: inline-flex; align-items: center; justify-content: center; gap: .35rem;
+  min-height: 34px; padding: .28rem .65rem; border-radius: 9px;
+  border: 1px solid var(--bd); background: var(--surf); color: var(--tx);
+  font: 600 .8rem/1.1 var(--sans); cursor: pointer; white-space: nowrap;
+  transition: background .14s, border-color .14s, color .14s;
+}
+.btn-mini:hover { background: var(--surf2); }
+.btn-mini.active { background: var(--ac-soft); border-color: var(--ac); color: var(--ac); }
+.btn-mini-c4 { background: var(--warn-soft); border-color: color-mix(in srgb, var(--warn) 45%, var(--bd)); color: var(--warn); }
+.btn-mini-danger { border-color: color-mix(in srgb, var(--no) 45%, var(--bd)); color: var(--no); }
+.btn-mini-danger:hover { background: var(--no-soft); }
+.btn-mini-icon { padding: .28rem .48rem; }
+.btn-mini .ic { width: 1rem; height: 1rem; }
+
+.midi-pill-btn {
+  display: inline-flex; align-items: center; gap: .38rem;
+  min-height: 34px; padding: .28rem .65rem; border-radius: 99px;
+  border: 1px solid var(--bd); background: var(--surf2); color: var(--tx);
+  font: 600 .78rem/1.1 var(--sans); cursor: pointer; max-width: 170px;
+}
+.midi-pill-btn.connected { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
+.midi-pill-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* HUD Integrado com barra de progresso */
+.treino-stage-body { display: flex; flex-direction: column; gap: .5rem; }
+.treino-hud-strip {
+  padding: 0; overflow: hidden; background: var(--surf);
+  border: 1px solid var(--bd); border-radius: 12px; gap: 0;
+}
+.treino-progress-track { width: 100%; height: 4px; background: var(--surf2); overflow: hidden; }
+.treino-progress-track > span {
+  display: block; height: 100%; background: var(--ac);
+  transition: width .25s ease;
+}
+.treino-hud-row {
+  display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+  padding: .42rem .65rem; width: 100%;
+}
+.treino-hud-strip .treino-hud-stats { gap: .45rem .75rem; font-size: .82rem; }
+.hud-pill {
+  display: inline-flex; align-items: center; gap: .22rem;
+  font-size: .82rem; color: var(--mu); font-variant-numeric: tabular-nums;
+}
+.hud-pill strong { color: var(--tx); font-family: var(--sans); font-size: .86rem; font-weight: 700; }
+.hud-ok strong { color: var(--ok); }
+.hud-err strong { color: var(--no); }
+.hud-streak strong { color: var(--warn); }
+
+/* Palco da Pauta limpa (sem caixas dentro de caixas) */
+.treino-stage-card {
+  padding: .55rem .75rem .65rem; gap: .35rem;
+  background: var(--paper); border: 1px solid var(--paper-bd); box-shadow: none;
+}
+.treino-stage-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .3rem; }
+.treino-stage-caption { font-size: .78rem; font-weight: 700; color: var(--mu); text-transform: uppercase; letter-spacing: .04em; }
+.treino-sub-note { font-size: .76rem; margin: 0; }
+.treino-staff-open {
+  max-width: 680px; width: 100%; margin: 0 auto;
+  background: transparent; border: 0; box-shadow: none; padding: .15rem 0;
+  border-radius: 10px;
+}
+.treino-stage-card .treino-feedback { padding: .48rem .75rem; font-size: .84rem; border-radius: 9px; }
+
+@keyframes staffHitOk {
+  0% { background: color-mix(in srgb, var(--ok) 14%, transparent); }
+  100% { background: transparent; }
+}
+@keyframes staffShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  75% { transform: translateX(5px); }
+}
+.staff-hit-ok { animation: staffHitOk .38s ease-out; }
+.staff-hit-err { animation: staffShake .28s ease-in-out; }
+
+/* Piano Mini Bar (1 única linha compacta acima das teclas) */
+.piano-panel-stage { padding: .5rem .55rem; gap: .4rem; box-shadow: none; }
+.piano-mini-bar { display: flex; align-items: center; justify-content: space-between; gap: .4rem; flex-wrap: wrap; }
+.piano-mini-group { display: flex; align-items: center; gap: .35rem; }
+
+@media (max-width: 640px) {
+  #principal { padding: .6rem .65rem calc(74px + env(safe-area-inset-bottom)); }
+  .treino-top-bar { padding: .38rem .42rem; }
+  .treino-top-bar .treino-mode-tabs { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); }
+  .treino-top-bar .quiz-mode-btn { min-height: 32px; font-size: .74rem; padding: .25rem .25rem; }
+  .treino-top-actions { width: 100%; justify-content: space-between; margin-left: 0; }
+  .treino-hud-row { padding: .35rem .5rem; }
+  .hud-pace { display: none; }
+  .treino-stage-card { padding: .4rem .5rem .45rem; }
+  .piano-panel-stage { padding: .4rem .42rem; }
+  .btn-mini { min-height: 32px; padding: .22rem .5rem; font-size: .74rem; }
+  .key-white { width: 34px; height: 112px; }
+  .key-black { width: 22px; height: 66px; }
 }
 '''
