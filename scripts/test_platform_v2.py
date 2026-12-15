@@ -639,7 +639,26 @@ def test_6_practical_training_and_c4_fix(browser, runner: TestRunner):
         f"respondidas {resp_before}->{resp_after}, scrollLeft {scroll_before}->{scroll_after}",
     )
 
-    # Key answers on press: pointerdown alone (no pointerup) already registers the answer
+    # Dragging horizontally across the keys scrolls the keyboard and does NOT play/score
+    resp_b = get_train_state(page).get("respondidas", 0)
+    sc_b = page.evaluate("() => document.querySelector('.tk-scroll').scrollLeft")
+    sbox = page.locator(".tk-scroll").first.bounding_box()
+    kx = sbox["x"] + sbox["width"] / 2
+    ky = sbox["y"] + sbox["height"] * 0.85
+    page.mouse.move(kx, ky)
+    page.mouse.down()
+    page.mouse.move(kx + 80, ky, steps=4)
+    page.mouse.up()
+    page.wait_for_timeout(250)
+    resp_a = get_train_state(page).get("respondidas", 0)
+    sc_a = page.evaluate("() => document.querySelector('.tk-scroll').scrollLeft")
+    runner.check(
+        "Dragging across the keys scrolls without registering an answer",
+        resp_a == resp_b and sc_a != sc_b,
+        f"respondidas {resp_b}->{resp_a}, scrollLeft {sc_b}->{sc_a}",
+    )
+
+    # Holding a key still registers the answer without waiting for release
     st_now = get_train_state(page)
     tmidi = (st_now.get("currentPrompt") or {}).get("midi")
     key_now = page.locator(f".piano-key[data-midi='{tmidi}']").first
@@ -647,13 +666,13 @@ def test_6_practical_training_and_c4_fix(browser, runner: TestRunner):
     kb = key_now.bounding_box()
     page.mouse.move(kb["x"] + kb["width"] / 2, kb["y"] + kb["height"] * 0.85)
     page.mouse.down()
-    page.wait_for_timeout(60)
+    page.wait_for_timeout(260)
     resp_down = get_train_state(page).get("respondidas", 0)
     page.mouse.up()
     runner.check(
-        "Key press registers on pointerdown (before release)",
-        resp_down == resp_after + 1,
-        f"respondidas {resp_after}->{resp_down}",
+        "Holding a key registers the answer before release",
+        resp_down == resp_a + 1,
+        f"respondidas {resp_a}->{resp_down}",
     )
     wait_not_advancing(page)
 
