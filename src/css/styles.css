@@ -1027,3 +1027,167 @@ body.modo-foco .piano-panel-stage .key-black { height: 104px; }
 .figura-pauta-svg { display: block; width: 100%; height: auto; color: var(--tx); }
 .figura-pauta-leg { margin: .25rem 0 0; font-size: .85rem; font-weight: 600; color: var(--mu); text-align: center; }
 .svg-caixa-pauta { background: var(--paper); border-color: var(--paper-bd); }
+
+/* ==========================================================================
+   TREINO NO TECLADO — palco estável (pauta fixa que desliza, teclado de
+   borda a borda, feedback sem deslocar nada) e modo foco em tela cheia
+   ========================================================================== */
+.tk-stage {
+  display: flex; flex-direction: column; gap: .35rem; min-width: 0;
+  --kh: clamp(118px, 25vh, 190px);
+}
+.tk-hud { display: flex; align-items: center; gap: .6rem; min-height: 34px; }
+.tk-hud .tk-progress { flex: 1; height: 6px; border-radius: 99px; min-width: 60px; }
+.tk-hud .tk-progress > span { border-radius: 99px; }
+.tk-hud-stats { display: flex; align-items: center; gap: .65rem; flex: none; }
+.tk-count { font: 700 .86rem/1 var(--sans); color: var(--tx); font-variant-numeric: tabular-nums; }
+.tk-exit { display: none; }
+.tk-end { min-height: 30px; padding: .2rem .55rem; font-size: .76rem; }
+
+.tk-staff {
+  position: relative; width: 100%; padding: .2rem 0;
+  border-radius: 14px; background: var(--paper);
+}
+.tk-staff svg {
+  display: block; width: 100%; height: auto; max-height: 34vh; margin: 0 auto;
+  color: var(--tx); overflow: visible;
+}
+.tk-band { fill: var(--ac); fill-opacity: .08; }
+.tk-notes { will-change: transform; }
+.tk-leaving { animation: tkSai .22s ease-out forwards; }
+.tk-entering { animation: tkEntra .26s ease-out both; }
+@keyframes tkSai { from { opacity: 1; } to { opacity: 0; } }
+@keyframes tkEntra { from { opacity: 0; } to { opacity: 1; } }
+.tk-staff.staff-hit-err { animation: staffShake .28s ease-in-out; }
+
+/* Linha de feedback com altura reservada: o texto muda, o layout não */
+.tk-hint {
+  margin: 0; min-height: 1.35em; height: 1.35em; overflow: hidden;
+  text-align: center; font-size: .86rem; line-height: 1.35; color: var(--mu);
+  white-space: nowrap; text-overflow: ellipsis;
+}
+.tk-hint.ok { color: var(--ok); font-weight: 650; }
+.tk-hint.erro { color: var(--no); font-weight: 650; }
+
+/* Teclado de borda a borda: largura das teclas calculada pela tela (--wk) */
+.tk-keyboard {
+  padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; gap: 0;
+}
+.tk-scroll {
+  border: 0; border-radius: 12px; padding: 0; background: var(--surf2);
+  scrollbar-width: none; overscroll-behavior-x: contain;
+}
+.tk-scroll::-webkit-scrollbar { display: none; }
+.tk-board { position: relative; display: inline-flex; flex-direction: column; min-width: 100%; --wk: 34px; }
+.tk-oct-strip {
+  position: relative; height: 24px; flex: none; touch-action: pan-x; cursor: grab;
+  border-bottom: 1px solid var(--bd);
+}
+.tk-oct {
+  position: absolute; top: 0; height: 100%; display: flex; align-items: center;
+  padding-left: 4px; border-left: 1px solid var(--bd);
+  font: 650 .68rem/1 var(--sans); color: var(--mu); white-space: nowrap; pointer-events: none;
+}
+.tk-oct-c4 { color: var(--warn); border-left-color: var(--warn); }
+.tk-flags { position: absolute; left: 0; right: 0; top: 0; height: 24px; pointer-events: none; z-index: 8; }
+.tk-flag {
+  position: absolute; top: 1px; transform: translateX(-50%);
+  padding: 2px 7px; border-radius: 99px; white-space: nowrap;
+  font: 700 .74rem/1.2 var(--sans); color: #fff; background: var(--ac);
+  animation: tkFlag .9s ease-out forwards;
+}
+.tk-flag.ok, .tk-flag.certa { background: var(--ok); }
+.tk-flag.erro { background: var(--no); }
+.tk-flag.erro, .tk-flag.certa { animation-duration: 1.4s; }
+@keyframes tkFlag {
+  0% { opacity: 0; transform: translate(-50%, 4px); }
+  12% { opacity: 1; transform: translate(-50%, 0); }
+  75% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.tk-board .piano-keys-track { touch-action: none; }
+.tk-board .piano-key { touch-action: none; transition: background .06s; }
+body .tk-stage .tk-board .key-white {
+  width: var(--wk); height: var(--kh); padding-bottom: 6px;
+  border-radius: 0 0 6px 6px; border-bottom-width: 3px;
+}
+body .tk-stage .tk-board .key-black {
+  width: var(--bk, calc(var(--wk) * .6)); height: calc(var(--kh) * .62);
+  border-radius: 0 0 4px 4px;
+}
+.tk-board .key-white.active-press { transform: none; background: var(--ac-soft); }
+.tk-board .key-black.active-press { transform: none; background: #3a4458; }
+.tk-board .key-label { font-size: clamp(.56rem, calc(var(--wk) * .3), .72rem); }
+.tk-board .key-black .key-label { font-size: clamp(.5rem, calc(var(--wk) * .26), .62rem); }
+.tk-board .middle-c-tag { display: none; }
+.tk-board .middle-c-marker { top: 6px; width: 7px; height: 7px; }
+
+.tk-actions { display: flex; justify-content: center; padding-top: .15rem; }
+.tk-skip {
+  min-height: 40px; min-width: 9rem; padding: .4rem 1.4rem; border-radius: 99px;
+  border: 1px solid var(--bd); background: var(--surf); color: var(--tx);
+  font: 650 .88rem/1 var(--sans); cursor: pointer; touch-action: manipulation;
+}
+.tk-skip:hover { background: var(--surf2); }
+
+/* Barra do treino em uma só linha: abas à esquerda, ações à direita */
+.treino-top-bar { padding: .3rem .35rem; }
+.treino-top-row { flex-wrap: nowrap; }
+.treino-top-bar .treino-mode-tabs { flex: 1 1 auto; min-width: 0; }
+.treino-top-actions { flex: none; }
+@media (max-width: 640px) {
+  .treino-top-bar .treino-mode-tabs { width: auto; display: flex; }
+  .treino-top-bar .quiz-mode-btn { flex: 1; padding: .2rem .3rem; font-size: .72rem; }
+  .treino-top-actions { width: auto; margin-left: 0; gap: .25rem; }
+  .treino-top-actions .treino-cfg-toggle { margin-right: 0; }
+  .treino-cfg-toggle [data-role='cfg-summary'] { display: none; }
+  .tk-hud-stats .hud-ok, .tk-hud-stats .hud-err { display: none; }
+  .tk-stage { --kh: clamp(140px, 30vh, 240px); }
+}
+
+/* Modo foco: palco de tela inteira */
+body.modo-foco #principal { padding: 0 !important; min-height: 100dvh; }
+body.modo-foco .treino-wrap { max-width: none; margin: 0; gap: 0; }
+body.modo-foco .pagina, body.modo-foco .pagina-treino { max-width: none; margin: 0; }
+body.modo-foco .treino-top-bar { display: none; }
+body.modo-foco .treino-app-stage { min-height: 100dvh; }
+body.modo-foco .treino-stage-body { min-height: 100dvh; }
+body.modo-foco .tk-stage {
+  min-height: 100dvh; height: 100dvh; gap: 0;
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+  padding: max(.5rem, env(safe-area-inset-top)) 0 max(.5rem, env(safe-area-inset-bottom));
+  --kh: clamp(130px, 34dvh, 320px);
+}
+body.modo-foco .tk-hud { padding: 0 max(.75rem, env(safe-area-inset-right)) .25rem max(.75rem, env(safe-area-inset-left)); }
+body.modo-foco .tk-exit {
+  display: inline-grid; place-items: center; flex: none; width: 36px; height: 36px;
+  border-radius: 50%; border: 0; background: var(--surf2); color: var(--tx); cursor: pointer;
+}
+body.modo-foco .tk-exit .ic { width: 1.1rem; height: 1.1rem; }
+body.modo-foco .tk-staff {
+  display: flex; align-items: center; justify-content: center; min-height: 0;
+  background: transparent; border-radius: 0; padding: .25rem max(.75rem, env(safe-area-inset-right)) 0 max(.75rem, env(safe-area-inset-left));
+}
+body.modo-foco .tk-staff svg { height: 100%; max-height: 100%; width: 100%; max-width: 1200px; }
+body.modo-foco .tk-hint { padding: .2rem 1rem .35rem; }
+body.modo-foco .tk-scroll { border-radius: 0; }
+body.modo-foco .tk-actions { padding: .55rem max(.75rem, env(safe-area-inset-right)) 0 max(.75rem, env(safe-area-inset-left)); }
+body.modo-foco .tk-skip { width: min(100%, 520px); }
+@media (orientation: landscape) and (max-height: 520px) {
+  /* Celular deitado: Pular sobe para a linha do feedback e o teclado fica mais baixo */
+  body.modo-foco .tk-stage {
+    --kh: clamp(96px, 36dvh, 200px);
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    grid-template-areas: "hud hud" "staff staff" "hint skip" "kb kb";
+  }
+  body.modo-foco .tk-hud { grid-area: hud; padding-bottom: 0; }
+  body.modo-foco .tk-staff { grid-area: staff; }
+  body.modo-foco .tk-hint { grid-area: hint; padding: .25rem 1rem; text-align: left; }
+  body.modo-foco .tk-keyboard { grid-area: kb; }
+  body.modo-foco .tk-actions { grid-area: skip; padding: .15rem max(.75rem, env(safe-area-inset-right)) .2rem .5rem; }
+  body.modo-foco .tk-skip { min-height: 30px; width: auto; min-width: 7rem; padding: .25rem 1rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tk-leaving, .tk-entering, .tk-flag { animation-duration: .01s; }
+}

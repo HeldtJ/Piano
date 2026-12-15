@@ -614,27 +614,48 @@ def test_6_practical_training_and_c4_fix(browser, runner: TestRunner):
     runner.check("Key label switch in settings hides key names", before_lbl == 0 and after_lbl == 1, f"{before_lbl} -> {after_lbl}")
     cfg_check(page, "cfgShowKeyLabels", True, 150)
 
-    # Verify unlimited session and drag-to-scroll (> 15px) does NOT score
+    # Verify unlimited session; scrolling the keyboard (drag on the octave strip) does NOT score.
+    # Keys themselves answer on press (pointerdown), like a real piano.
     cfg_select(page, "Quantidade de itens na sessão", "unlimited")
 
     resp_before = get_train_state(page).get("respondidas", 0)
-
-    c4_key.scroll_into_view_if_needed()
-    box = c4_key.bounding_box()
+    strip = page.locator(".tk-oct-strip").first
+    runner.check("Keyboard has an octave strip for scrolling", strip.count() == 1)
+    scroll_before = page.evaluate("() => document.querySelector('.tk-scroll').scrollLeft")
+    box = strip.bounding_box()
     cx = box["x"] + box["width"] / 2
     cy = box["y"] + box["height"] / 2
     page.mouse.move(cx, cy)
     page.mouse.down()
-    page.mouse.move(cx - 36, cy, steps=6)
+    page.mouse.move(cx - 60, cy, steps=6)
     page.mouse.up()
     page.wait_for_timeout(250)
 
     resp_after = get_train_state(page).get("respondidas", 0)
+    scroll_after = page.evaluate("() => document.querySelector('.tk-scroll').scrollLeft")
     runner.check(
-        "Pointer drag (> 15px) on keyboard does NOT register answer",
-        resp_after == resp_before,
-        f"before={resp_before}, after={resp_after}",
+        "Dragging the octave strip scrolls the keyboard without registering an answer",
+        resp_after == resp_before and scroll_after != scroll_before,
+        f"respondidas {resp_before}->{resp_after}, scrollLeft {scroll_before}->{scroll_after}",
     )
+
+    # Key answers on press: pointerdown alone (no pointerup) already registers the answer
+    st_now = get_train_state(page)
+    tmidi = (st_now.get("currentPrompt") or {}).get("midi")
+    key_now = page.locator(f".piano-key[data-midi='{tmidi}']").first
+    key_now.scroll_into_view_if_needed()
+    kb = key_now.bounding_box()
+    page.mouse.move(kb["x"] + kb["width"] / 2, kb["y"] + kb["height"] * 0.85)
+    page.mouse.down()
+    page.wait_for_timeout(60)
+    resp_down = get_train_state(page).get("respondidas", 0)
+    page.mouse.up()
+    runner.check(
+        "Key press registers on pointerdown (before release)",
+        resp_down == resp_after + 1,
+        f"respondidas {resp_after}->{resp_down}",
+    )
+    wait_not_advancing(page)
 
     # Test C4 = 60 vs C3 = 48 bug fix
     st_c4 = find_target_prompt(
@@ -973,7 +994,7 @@ def test_7_persistence_export_clear_and_error_drill(browser, runner: TestRunner)
     st_c4 = find_target_prompt(
         page,
         lambda s: (s.get("currentPrompt") or {}).get("midi") == 60,
-        max_steps=45,
+        max_steps=150,
         clef="treble",
         key_sig="c-major",
     )
@@ -1315,6 +1336,67 @@ def test_8_web_midi_and_degradation(browser, runner: TestRunner):
     ctx_midi.close()
 
 
+def test_9_stable_training_stage(browser, runner: TestRunner):
+    """O palco do treino no teclado não é recriado nem muda de tamanho entre notas."""
+    print("\n[9] Stable keyboard training stage (no rebuild, fixed staff, no layout shift)")
+    for vw, vh, label in ((390, 844, "mobile"), (1280, 850, "desktop")):
+        ctx = browser.new_context(viewport={"width": vw, "height": vh})
+        page = ctx.new_page()
+        errors, ext_reqs = attach_monitors(page)
+        page.goto(file_url(HTML_PATH))
+        page.wait_for_timeout(350)
+        goto_hash(page, "#/treino", 400)
+        page.locator("button[data-tmode='teclado']").first.click()
+        page.wait_for_timeout(250)
+        cfg_select(page, "Quantidade de itens na sessão", "unlimited", 200)
+        wait_not_advancing(page)
+
+        page.evaluate("""() => {
+            const k = document.querySelector('.piano-keys-track .piano-key');
+            k.__marca = 'original';
+        }""")
+        snap_js = """() => {
+            const svg = document.querySelector('[data-role="trainer-staff-svg"]');
+            const kb = document.querySelector('.tk-keyboard');
+            return {
+                vb: svg.getAttribute('viewBox'),
+                staffH: Math.round(svg.getBoundingClientRect().height),
+                kbTop: Math.round(kb.getBoundingClientRect().top + window.scrollY),
+                scroll: Math.round(document.querySelector('.tk-scroll').scrollLeft),
+            };
+        }"""
+        first = page.evaluate(snap_js)
+        snaps = []
+        for i in range(8):
+            wait_not_advancing(page)
+            st = get_train_state(page)
+            tm = st["currentPrompt"]["midi"]
+            # alterna acertos e um erro no meio
+            press = tm if i != 4 else (tm + 1 if tm < 96 else tm - 1)
+            key = page.locator(f".piano-key[data-midi='{press}']").first
+            key.dispatch_event("pointerdown", {"pointerId": 1, "pointerType": "mouse", "button": 0, "bubbles": True})
+            key.dispatch_event("pointerup", {"pointerId": 1, "pointerType": "mouse", "button": 0, "bubbles": True})
+            page.wait_for_timeout(120)
+            snaps.append(page.evaluate(snap_js))
+            wait_not_advancing(page)
+            page.wait_for_timeout(260)
+            snaps.append(page.evaluate(snap_js))
+
+        same_node = page.evaluate("() => document.querySelector('.piano-keys-track .piano-key').__marca === 'original'")
+        runner.check(f"[{label}] keyboard keys are not recreated between notes", same_node)
+        runner.check(f"[{label}] staff viewBox constant across notes (incl. error)",
+                     all(sn["vb"] == first["vb"] for sn in snaps), str({sn["vb"] for sn in snaps}))
+        runner.check(f"[{label}] staff height constant across notes",
+                     all(abs(sn["staffH"] - first["staffH"]) <= 1 for sn in snaps), str({sn["staffH"] for sn in snaps}))
+        runner.check(f"[{label}] keyboard does not move vertically on hit/miss",
+                     all(abs(sn["kbTop"] - first["kbTop"]) <= 1 for sn in snaps), str({sn["kbTop"] for sn in snaps}))
+        st = get_train_state(page)
+        runner.check(f"[{label}] 8 answers recorded (7 hits, 1 miss)",
+                     st["respondidas"] == 8 and st["acertos"] == 7, f"{st['respondidas']} / {st['acertos']}")
+        runner.check(f"[{label}] zero console/page errors", not errors, "; ".join(errors[:5]))
+        ctx.close()
+
+
 def main():
     runner = TestRunner()
     test_1_integrity_and_backup(runner)
@@ -1329,6 +1411,7 @@ def main():
             test_6_practical_training_and_c4_fix(browser, runner)
             test_7_persistence_export_clear_and_error_drill(browser, runner)
             test_8_web_midi_and_degradation(browser, runner)
+            test_9_stable_training_stage(browser, runner)
         finally:
             browser.close()
 
