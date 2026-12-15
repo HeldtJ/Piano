@@ -1158,14 +1158,14 @@ body.modo-foco .piano-panel-stage .key-black { height: 104px; }
   75% { opacity: 1; }
   100% { opacity: 0; }
 }
-.tk-board .piano-keys-track { touch-action: none; }
-.tk-board .piano-key { touch-action: none; transition: background .06s; }
+.tk-board .piano-keys-track { touch-action: pan-x; }
+.tk-board .piano-key { touch-action: pan-x; transition: background .06s; }
 body .tk-stage .tk-board .key-white {
-  width: var(--wk); height: var(--kh); padding-bottom: 6px;
+  width: var(--wk); height: min(var(--kh), calc(var(--wk) * 5)); padding-bottom: 6px;
   border-radius: 0 0 6px 6px; border-bottom-width: 3px;
 }
 body .tk-stage .tk-board .key-black {
-  width: var(--bk, calc(var(--wk) * .6)); height: calc(var(--kh) * .62);
+  width: var(--bk, calc(var(--wk) * .6)); height: calc(min(var(--kh), calc(var(--wk) * 5)) * .62);
   border-radius: 0 0 4px 4px;
 }
 .tk-board .key-white.active-press { transform: none; background: var(--ac-soft); }
@@ -4176,11 +4176,30 @@ if (document.readyState === 'loading') {
       this.init();
       if (!this.ctx || !this.masterGain) return;
       if (this.ctx.state === 'running') {
-        this._voice(freq, duration);
-      } else {
-        // Contexto suspenso: tocar assim que retomar (agendar no currentTime congelado atrasaria a nota)
-        this.resume().then(ok => { if (ok) this._voice(freq, duration); });
+        return this._voice(freq, duration);
       }
+      // Contexto suspenso: tocar assim que retomar (agendar no currentTime congelado atrasaria a nota)
+      const handle = { pending: true, cancelled: false, voice: null };
+      this.resume().then(ok => {
+        if (ok && !handle.cancelled) handle.voice = this._voice(freq, duration);
+      });
+      return handle;
+    }
+
+    /** Abafa uma nota que acabou de começar (ex.: o toque virou rolagem do teclado). */
+    releaseNote(handle) {
+      if (!handle || !this.ctx) return;
+      if (handle.pending) {
+        handle.cancelled = true;
+        if (handle.voice) this.releaseNote(handle.voice);
+        return;
+      }
+      const now = this.ctx.currentTime;
+      try {
+        handle.gain.gain.cancelScheduledValues(now);
+        handle.gain.gain.setTargetAtTime(0.0001, now, 0.012);
+        handle.oscs.forEach(o => { try { o.stop(now + 0.08); } catch (e) {} });
+      } catch (e) {}
     }
 
     _voice(freq, duration) {
@@ -4239,6 +4258,7 @@ if (document.readyState === 'loading') {
           filter.disconnect();
         } catch (e) {}
       };
+      return voice;
     }
 
     playChord(notes, duration = 2.0) {
@@ -7836,7 +7856,8 @@ if (document.readyState === 'loading') {
     hi = Math.min(whitesTotal - 1, hi);
     const count = Math.max(1, hi - lo + 1);
     const focus = document.body.classList.contains('modo-foco');
-    const minWk = W < 520 ? 24 : 30;
+    // No celular, teclas com largura de dedo (o teclado rola e acompanha a nota quando não cabe)
+    const minWk = W < 520 ? 34 : 30;
     const maxWk = focus ? 76 : 58;
     let wk = Math.max(minWk, Math.min(maxWk, W / count));
     if (wk * whitesTotal < W) wk = W / whitesTotal; // nunca deixa sobra à direita
@@ -7853,33 +7874,96 @@ if (document.readyState === 'loading') {
   }
 
   /** Teclas que tocam no instante do toque (pointerdown), com vários dedos ao mesmo tempo. */
-  function wireInstantKeys(tk, onKeyActivated) {
-    const pressed = new Map();
+  /**
+   * Toque nas teclas do treino que distingue tocar de rolar:
+   * - o som sai ~40 ms após o toque se o dedo não começou a deslizar (rápido o bastante
+   *   para soar instantâneo e tempo suficiente para reconhecer um deslize);
+   * - se o dedo/mouse desliza na horizontal, o teclado rola, a nota é abafada e nada é avaliado;
+   * - a resposta é avaliada ao soltar ou depois de segurar a tecla parada por um instante.
+   */
+  const KEY_SOUND_DELAY_MS = 40;
+  const KEY_HOLD_COMMIT_MS = 160;
+  const KEY_DRAG_PX = 9;
+
+  function wireGestureKeys(tk, onSound, onCommit) {
+    const gestures = new Map();
+
+    const startSound = (g) => {
+      if (g.sounded || g.cancelled) return;
+      g.sounded = true;
+      g.keyEl.classList.add('active-press');
+      g.voice = onSound(g.keyObj);
+    };
+    const commit = (g) => {
+      if (g.committed || g.cancelled) return;
+      startSound(g);
+      g.committed = true;
+      onCommit(g.keyObj, g.keyEl);
+    };
+    const cancel = (g) => {
+      if (g.cancelled || g.committed) return;
+      g.cancelled = true;
+      clearTimeout(g.soundTimer);
+      clearTimeout(g.holdTimer);
+      if (g.voice) audio.releaseNote(g.voice);
+      g.keyEl.classList.remove('active-press');
+    };
+    const finish = (id) => {
+      const g = gestures.get(id);
+      if (!g) return;
+      clearTimeout(g.soundTimer);
+      clearTimeout(g.holdTimer);
+      g.keyEl.classList.remove('active-press');
+      gestures.delete(id);
+    };
+
     tk.board.addEventListener('pointerdown', (e) => {
       const keyEl = e.target.closest('.piano-key');
       if (!keyEl) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
-      if (e.cancelable) e.preventDefault();
+      if (e.pointerType === 'mouse' && e.cancelable) e.preventDefault();
       const midi = parseInt(keyEl.dataset.midi, 10);
       const keyObj = ALL_KEYS.find(k => k.midi === midi);
       if (!keyObj) return;
-      keyEl.classList.add('active-press');
-      pressed.set(e.pointerId, keyEl);
-      onKeyActivated(keyObj, keyEl, 'pointer');
+      const g = {
+        keyEl, keyObj, x: e.clientX, y: e.clientY, pointerType: e.pointerType,
+        startScroll: tk.scrollWrap.scrollLeft, sounded: false, committed: false, cancelled: false, dragging: false
+      };
+      gestures.set(e.pointerId, g);
+      g.soundTimer = setTimeout(() => startSound(g), KEY_SOUND_DELAY_MS);
+      g.holdTimer = setTimeout(() => commit(g), KEY_HOLD_COMMIT_MS);
     });
-    const release = (e) => {
-      const el = pressed.get(e.pointerId);
-      if (el) {
-        el.classList.remove('active-press');
-        pressed.delete(e.pointerId);
+
+    tk.board.addEventListener('pointermove', (e) => {
+      const g = gestures.get(e.pointerId);
+      if (!g) return;
+      const dx = e.clientX - g.x;
+      const dy = e.clientY - g.y;
+      if (!g.dragging && !g.committed && Math.abs(dx) > KEY_DRAG_PX && Math.abs(dx) > Math.abs(dy)) {
+        g.dragging = true;
+        cancel(g);
       }
-    };
-    tk.board.addEventListener('pointerup', release);
-    tk.board.addEventListener('pointercancel', release);
-    tk.board.addEventListener('pointerleave', release);
+      // No toque o navegador rola sozinho; com mouse, rolamos à mão
+      if (g.dragging && g.pointerType === 'mouse') {
+        tk.scrollWrap.scrollLeft = g.startScroll - dx;
+      }
+    });
+
+    tk.board.addEventListener('pointerup', (e) => {
+      const g = gestures.get(e.pointerId);
+      if (!g) return;
+      if (!g.cancelled) commit(g);
+      finish(e.pointerId);
+    });
+    // O navegador assumiu o gesto (rolagem nativa no toque): não é uma nota
+    tk.board.addEventListener('pointercancel', (e) => {
+      const g = gestures.get(e.pointerId);
+      if (g) cancel(g);
+      finish(e.pointerId);
+    });
     tk.board.addEventListener('contextmenu', (e) => { if (e.target.closest('.piano-key')) e.preventDefault(); });
 
-    // Rolagem: no toque, arrastando a faixa de oitavas (nativo); com mouse, arrastando a faixa
+    // Faixa de oitavas: com mouse, arrastar rola (no toque a rolagem é nativa)
     let drag = null;
     tk.strip.addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'mouse') return;
@@ -7969,7 +8053,7 @@ if (document.readyState === 'loading') {
     });
     tk.track._afterRender = () => { buildOctaveStrip(tk, t); fitTrainerKeyboard(tk, t, false); };
     buildOctaveStrip(tk, t);
-    wireInstantKeys(tk, onKey);
+    wireGestureKeys(tk, (key) => audio.playNote(key.freq), (key, keyEl) => evaluateKeyboardAnswer(key.midi, keyEl, 'pointer'));
     fitTrainerKeyboard(tk, t, true);
 
     if (typeof ResizeObserver === 'function') {

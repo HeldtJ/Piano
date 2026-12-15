@@ -1105,14 +1105,14 @@ body.modo-foco .piano-panel-stage .key-black { height: 104px; }
   75% { opacity: 1; }
   100% { opacity: 0; }
 }
-.tk-board .piano-keys-track { touch-action: none; }
-.tk-board .piano-key { touch-action: none; transition: background .06s; }
+.tk-board .piano-keys-track { touch-action: pan-x; }
+.tk-board .piano-key { touch-action: pan-x; transition: background .06s; }
 body .tk-stage .tk-board .key-white {
-  width: var(--wk); height: var(--kh); padding-bottom: 6px;
+  width: var(--wk); height: min(var(--kh), calc(var(--wk) * 5)); padding-bottom: 6px;
   border-radius: 0 0 6px 6px; border-bottom-width: 3px;
 }
 body .tk-stage .tk-board .key-black {
-  width: var(--bk, calc(var(--wk) * .6)); height: calc(var(--kh) * .62);
+  width: var(--bk, calc(var(--wk) * .6)); height: calc(min(var(--kh), calc(var(--wk) * 5)) * .62);
   border-radius: 0 0 4px 4px;
 }
 .tk-board .key-white.active-press { transform: none; background: var(--ac-soft); }
