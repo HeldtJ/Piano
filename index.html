@@ -219,7 +219,6 @@ dialog::backdrop { background: rgba(8, 10, 14, .55); }
 .hero h1 { margin-bottom: .4rem; }
 .sobre { margin: 0 0 .35rem; font-size: .78rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--ac); }
 .resumo { color: var(--mu); font-size: 1.02rem; margin-bottom: .6rem; }
-.contagem-prova { display: inline-block; padding: .3rem .8rem; border-radius: 99px; background: var(--surf); border: 1px solid var(--bd); font-size: .88rem; font-weight: 600; margin: .3rem 0 0; }
 .hero .linha-botoes { margin-bottom: 0; }
 .estatisticas { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .75rem; margin: 1rem 0; }
 .estat { display: flex; flex-direction: column; gap: .1rem; padding: .9rem 1rem; border-radius: var(--raio); background: var(--surf); border: 1px solid var(--bd); text-decoration: none; color: var(--tx); min-height: 44px; }
@@ -413,44 +412,12 @@ a.pp-linha:hover .pp-rot { color: var(--ac); }
 .tool-shell, .treino-wrap { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
 .card { background: var(--surf); border: 1px solid var(--bd); border-radius: var(--raio); padding: 1rem 1.1rem; box-shadow: var(--sombra); min-width: 0; }
 
-/* Barra única e compacta de áudio + MIDI dentro das ferramentas e treino (nunca em .topo) */
-.device-strip {
-  display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1.1rem;
-  padding: .45rem .8rem; border-radius: var(--raio); background: var(--surf); border: 1px solid var(--bd); box-shadow: var(--sombra);
-}
-.device-strip .tool-audio-bar, .device-strip .midi-bar { padding: 0; border: 0; background: transparent; box-shadow: none; border-radius: 0; }
-.device-strip .midi-bar { flex: 1 1 360px; min-width: 0; justify-content: flex-start; gap: .5rem .9rem; }
-.device-strip .midi-controls { flex-wrap: nowrap; margin-left: auto; }
-.device-strip .tool-audio-bar { flex: 0 0 auto; gap: .6rem; }
-.device-strip .tool-audio-bar + .midi-bar { border-left: 1px solid var(--bd); padding-left: 1.1rem; }
-.device-label { font-size: .82rem; font-weight: 700; color: var(--mu); white-space: nowrap; }
-.midi-more { position: relative; }
-.midi-more > summary { cursor: pointer; font-size: .82rem; font-weight: 700; color: var(--mu); list-style: none; padding: .35rem .65rem; border-radius: 10px; border: 1.5px solid var(--bd); display: inline-flex; align-items: center; min-height: 44px; background: var(--surf); }
-.midi-more > summary::-webkit-details-marker { display: none; }
-.midi-more > summary::after { content: '▾'; margin-left: .35rem; }
-.midi-more[open] > summary { border-color: var(--ac); color: var(--ac); }
-.midi-more[open] > summary::after { content: '▴'; }
-.midi-more-body {
-  position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 260px;
-  display: flex; flex-direction: column; align-items: stretch; gap: .6rem; padding: .8rem;
-  background: var(--surf); border: 1px solid var(--bd); border-radius: 12px; box-shadow: 0 8px 28px rgba(20,24,32,.18);
-}
-.tool-audio-bar, .midi-bar {
+/* Barra MIDI dentro das Configurações */
+.midi-bar {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem;
   padding: .65rem .9rem; border-radius: var(--raio); background: var(--surf); border: 1px solid var(--bd);
 }
-.tool-audio-controls, .midi-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
-.volume-control { display: inline-flex; align-items: center; gap: .5rem; padding: .15rem .7rem; border-radius: 99px; background: var(--surf2); border: 1px solid var(--bd); min-height: 40px; }
-.volume-control input[type="range"] { width: 88px; min-height: 32px; accent-color: var(--ac); cursor: pointer; }
-@media (max-width: 640px) {
-  .device-strip { gap: .35rem .6rem; padding: .4rem .6rem; }
-  .device-strip .tool-audio-bar { width: 100%; justify-content: space-between; }
-  .device-strip .tool-audio-bar + .midi-bar { border-left: 0; padding-left: 0; border-top: 1px solid var(--bd2); padding-top: .4rem; width: 100%; justify-content: space-between; }
-  .device-strip .tool-audio-controls { flex-wrap: nowrap; }
-  .device-strip .midi-controls { flex-wrap: wrap; justify-content: flex-end; }
-  .volume-control input[type="range"] { width: 76px; }
-  .midi-more-body { min-width: 240px; }
-}
+.midi-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .midi-status { display: inline-flex; align-items: center; gap: .45rem; font-size: .88rem; font-weight: 600; color: var(--tx); }
 .midi-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--mu); flex: none; }
 .midi-dot.connected { background: var(--ok); }
@@ -495,10 +462,10 @@ a.pp-linha:hover .pp-rot { color: var(--ac); }
 
 .btn-accidental, .fast-note-pill, .btn-step, .trans-btn, .btn-comp,
 .btn-root-pill, .btn-type-pill, .btn-inversion, .btn-octave-preset,
-.btn-chord-audio, .key-type-btn, .btn-test-octave, .btn-dock, .oct-jump-btn,
+.btn-chord-audio, .key-type-btn, .btn-test-octave,
 .btn-acc-opt, .armadura-choice-btn, .quiz-mode-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: .35rem;
-  min-height: 44px; padding: .45rem .8rem; border-radius: 10px;
+  min-width: 44px; min-height: 44px; padding: .45rem .8rem; border-radius: 10px;
   border: 1.5px solid var(--bd); background: var(--surf); color: var(--tx);
   font: 600 .86rem/1.2 var(--sans); cursor: pointer; transition: background .15s, border-color .15s;
   white-space: nowrap; user-select: none;
@@ -506,18 +473,18 @@ a.pp-linha:hover .pp-rot { color: var(--ac); }
 .btn-accidental:hover, .fast-note-pill:hover, .btn-step:hover, .trans-btn:hover,
 .btn-comp:hover, .btn-root-pill:hover, .btn-type-pill:hover, .btn-inversion:hover,
 .btn-octave-preset:hover, .btn-chord-audio:hover, .key-type-btn:hover, .btn-test-octave:hover,
-.btn-dock:hover, .oct-jump-btn:hover, .btn-acc-opt:hover, .armadura-choice-btn:hover, .quiz-mode-btn:hover {
+.btn-acc-opt:hover, .armadura-choice-btn:hover, .quiz-mode-btn:hover {
   background: var(--surf2); border-color: var(--mu);
 }
 .btn-accidental.active, .fast-note-pill.active, .trans-btn.active,
 .btn-root-pill.active, .btn-type-pill.active, .btn-inversion.active,
-.btn-octave-preset.active, .key-type-btn.active, .btn-dock.active,
+.btn-octave-preset.active, .key-type-btn.active,
 .btn-acc-opt.active, .btn-acc-opt[aria-pressed='true'], .quiz-mode-btn.active,
 .btn-play-chord-main, .btn-play-comp {
   background: var(--ac); color: var(--on-ac); border-color: var(--ac);
 }
 .btn-step.btn-play-note { background: var(--ok-soft); border-color: color-mix(in srgb, var(--ok) 40%, var(--bd)); color: var(--ok); }
-.fast-note-pill.is-middle-c, .btn-dock.btn-center-c4, .oct-jump-btn.is-c4 {
+.fast-note-pill.is-middle-c {
   background: var(--warn-soft); border-color: color-mix(in srgb, var(--warn) 45%, var(--bd)); color: var(--warn); font-weight: 700;
 }
 .fast-note-pill.is-middle-c.active, .fast-note-pill.active.is-middle-c {
@@ -620,22 +587,14 @@ a.pp-linha:hover .pp-rot { color: var(--ac); }
 .semi-display { background: var(--surf2); border: 1px solid var(--bd); padding: .5rem .85rem; border-radius: 10px; font-weight: 700; min-height: 44px; display: inline-flex; align-items: center; }
 
 /* Treino Prático */
-.treino-config-card, .treino-prompt-card, .treino-summary {
+.treino-prompt-card, .treino-summary {
   background: var(--surf); border: 1px solid var(--bd); border-radius: var(--raio); padding: 1rem 1.1rem; box-shadow: var(--sombra);
   display: flex; flex-direction: column; gap: .85rem;
 }
 .treino-mode-tabs { display: flex; flex-wrap: wrap; gap: .45rem; }
-.treino-adv { border-top: 1px dashed var(--bd); margin-top: .75rem; padding-top: .6rem; }
-.treino-adv > summary { cursor: pointer; font-weight: 700; font-size: .9rem; color: var(--tx); list-style: none; display: flex; align-items: center; gap: .45rem; min-height: 40px; }
-.treino-adv > summary::-webkit-details-marker { display: none; }
-.treino-adv > summary::after { content: '▾'; margin-left: auto; color: var(--mu); }
-.treino-adv[open] > summary::after { content: '▴'; }
-.treino-adv-hint { font-weight: 500; font-size: .78rem; color: var(--mu); }
-.treino-adv-body { display: flex; flex-direction: column; gap: .8rem; margin-top: .6rem; }
 @media (max-width: 640px) {
   .treino-mode-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: .35rem; }
-  .treino-mode-tabs .quiz-mode-btn { width: 100%; justify-content: center; text-align: center; white-space: normal; font-size: .78rem; line-height: 1.2; padding: .5rem .3rem; min-height: 56px; }
-  .treino-adv-hint { display: none; }
+  .treino-mode-tabs .quiz-mode-btn { width: 100%; justify-content: center; text-align: center; white-space: normal; font-size: .78rem; line-height: 1.2; padding: .45rem .3rem; min-height: 48px; }
 }
 .treino-controls-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .75rem; align-items: end; }
 .rotulo-campo { display: flex; flex-direction: column; gap: .3rem; font-weight: 600; font-size: .88rem; color: var(--tx); }
@@ -666,13 +625,13 @@ a.pp-linha:hover .pp-rot { color: var(--ac); }
   background: var(--surf); border: 1px solid var(--bd); border-radius: var(--raio); padding: .85rem; box-shadow: var(--sombra);
   display: flex; flex-direction: column; gap: .6rem; min-width: 0;
 }
-.piano-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
-.dock-left-controls, .dock-right-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
-.octave-jumps-strip { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; }
 .piano-scroll-container {
   width: 100%; overflow-x: auto; overflow-y: hidden; position: relative;
   border-radius: 12px; border: 1px solid var(--bd); background: var(--surf2);
-  padding: 6px 4px 4px; touch-action: pan-x; scrollbar-width: thin;
+  padding: 0 4px 4px; touch-action: pan-x; scrollbar-width: thin;
+}
+.piano-board {
+  position: relative; display: inline-flex; flex-direction: column; min-width: 100%; --wk: 42px;
 }
 .piano-keys-track { position: relative; display: inline-flex; user-select: none; -webkit-user-select: none; touch-action: pan-x; }
 .piano-key { flex-shrink: 0; cursor: pointer; position: relative; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; transition: background .08s, transform .05s; }
@@ -725,6 +684,7 @@ a.pp-linha:hover .pp-rot { color: var(--ac); }
 .legend-dot { width: 9px; height: 9px; border-radius: 3px; flex: none; }
 
 @media (max-width: 600px) {
+  .piano-board { --wk: 34px; }
   .key-white { width: 34px; height: 118px; }
   .key-black { width: 22px; height: 70px; }
   .middle-c-tag { top: auto; bottom: 22px; font-size: .56rem; }
@@ -853,24 +813,21 @@ dialog.cfg-sheet[open] { display: block; }
 .treino-top-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .45rem; }
 .treino-top-bar .treino-mode-tabs {
   display: inline-flex; background: var(--surf2); padding: 3px; border-radius: 10px;
-  border: 1px solid var(--bd); gap: 2px;
+  border: 1px solid var(--bd); gap: 2px; min-width: 0; max-width: 100%;
 }
 .treino-top-bar .quiz-mode-btn {
-  min-height: 34px; padding: .3rem .7rem; font-size: .82rem; font-weight: 650;
+  min-width: 44px; min-height: 44px; padding: .35rem .7rem; font-size: .82rem; font-weight: 650;
   border: 0; border-radius: 8px; background: transparent; color: var(--mu);
 }
 .treino-top-bar .quiz-mode-btn.active {
   background: var(--surf); color: var(--ac); box-shadow: 0 1px 3px rgba(0, 0, 0, .08);
 }
-.treino-top-actions { display: flex; align-items: center; gap: .35rem; margin-left: auto; }
-.treino-settings-drawer {
-  border-top: 1px solid var(--bd2); padding-top: .65rem;
-}
+.treino-top-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin-left: auto; }
 
-/* Mini botões e pílula MIDI */
+/* Mini botões */
 .btn-mini {
   display: inline-flex; align-items: center; justify-content: center; gap: .35rem;
-  min-height: 34px; padding: .28rem .65rem; border-radius: 9px;
+  min-width: 44px; min-height: 44px; padding: .35rem .7rem; border-radius: 9px;
   border: 1px solid var(--bd); background: var(--surf); color: var(--tx);
   font: 600 .8rem/1.1 var(--sans); cursor: pointer; white-space: nowrap;
   transition: background .14s, border-color .14s, color .14s;
@@ -880,20 +837,11 @@ dialog.cfg-sheet[open] { display: block; }
 .btn-mini-c4 { background: var(--warn-soft); border-color: color-mix(in srgb, var(--warn) 45%, var(--bd)); color: var(--warn); }
 .btn-mini-danger { border-color: color-mix(in srgb, var(--no) 45%, var(--bd)); color: var(--no); }
 .btn-mini-danger:hover { background: var(--no-soft); }
-.btn-mini-icon { padding: .28rem .48rem; }
-.btn-mini .ic { width: 1rem; height: 1rem; }
-
-.midi-pill-btn {
-  display: inline-flex; align-items: center; gap: .38rem;
-  min-height: 34px; padding: .28rem .65rem; border-radius: 99px;
-  border: 1px solid var(--bd); background: var(--surf2); color: var(--tx);
-  font: 600 .78rem/1.1 var(--sans); cursor: pointer; max-width: 170px;
-}
-.midi-pill-btn.connected { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
-.midi-pill-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.btn-mini-icon { min-width: 44px; min-height: 44px; padding: .35rem .55rem; }
+.btn-mini .ic { width: 1.05rem; height: 1.05rem; }
 
 /* HUD Integrado com barra de progresso */
-.treino-stage-body { display: flex; flex-direction: column; gap: .5rem; }
+.treino-stage-body { display: flex; flex-direction: column; gap: .5rem; min-width: 0; }
 .treino-hud-strip {
   padding: 0; overflow: hidden; background: var(--surf);
   border: 1px solid var(--bd); border-radius: 12px; gap: 0;
@@ -904,10 +852,10 @@ dialog.cfg-sheet[open] { display: block; }
   transition: width .25s ease;
 }
 .treino-hud-row {
-  display: flex; align-items: center; justify-content: space-between; gap: .5rem;
-  padding: .42rem .65rem; width: 100%;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .45rem .5rem;
+  padding: .42rem .65rem; width: 100%; min-width: 0;
 }
-.treino-hud-strip .treino-hud-stats { gap: .45rem .75rem; font-size: .82rem; }
+.treino-hud-strip .treino-hud-stats { gap: .45rem .75rem; font-size: .82rem; min-width: 0; flex: 1 1 auto; }
 .hud-pill {
   display: inline-flex; align-items: center; gap: .22rem;
   font-size: .82rem; color: var(--mu); font-variant-numeric: tabular-nums;
@@ -952,14 +900,14 @@ dialog.cfg-sheet[open] { display: block; }
 @media (max-width: 640px) {
   #principal { padding: .6rem .65rem calc(74px + env(safe-area-inset-bottom)); }
   .treino-top-bar { padding: .38rem .42rem; }
-  .treino-top-bar .treino-mode-tabs { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); }
-  .treino-top-bar .quiz-mode-btn { min-height: 32px; font-size: .74rem; padding: .25rem .25rem; }
-  .treino-top-actions { width: 100%; justify-content: space-between; margin-left: 0; }
+  .treino-top-bar .treino-mode-tabs { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .treino-top-bar .quiz-mode-btn { min-width: 44px; min-height: 44px; font-size: .74rem; padding: .3rem .25rem; }
+  .treino-top-actions { width: auto; justify-content: flex-end; margin-left: auto; }
   .treino-hud-row { padding: .35rem .5rem; }
   .hud-pace { display: none; }
   .treino-stage-card { padding: .4rem .5rem .45rem; }
   .piano-panel-stage { padding: .4rem .42rem; }
-  .btn-mini { min-height: 32px; padding: .22rem .5rem; font-size: .74rem; }
+  .btn-mini { min-width: 44px; min-height: 44px; padding: .3rem .55rem; font-size: .78rem; }
   .key-white { width: 34px; height: 112px; }
   .key-black { width: 22px; height: 66px; }
 }
@@ -1089,13 +1037,14 @@ body.modo-foco .piano-panel-stage .key-black { height: 104px; }
   display: flex; flex-direction: column; gap: .35rem; min-width: 0;
   --kh: clamp(118px, 25vh, 190px);
 }
-.tk-hud { display: flex; align-items: center; gap: .6rem; min-height: 34px; }
-.tk-hud .tk-progress { flex: 1; height: 6px; border-radius: 99px; min-width: 60px; }
+.tk-hud { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .6rem; min-height: 44px; min-width: 0; }
+.tk-hud .tk-progress { flex: 1 1 60px; height: 6px; border-radius: 99px; min-width: 48px; }
 .tk-hud .tk-progress > span { border-radius: 99px; }
-.tk-hud-stats { display: flex; align-items: center; gap: .65rem; flex: none; }
-.tk-count { font: 700 .86rem/1 var(--sans); color: var(--tx); font-variant-numeric: tabular-nums; }
-.tk-exit { display: none; }
-.tk-end { min-height: 30px; padding: .2rem .55rem; font-size: .76rem; }
+.tk-hud-stats { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .65rem; flex: 0 1 auto; min-width: 0; }
+.tk-count { font: 700 .86rem/1 var(--sans); color: var(--tx); font-variant-numeric: tabular-nums; min-width: 0; }
+.tk-hud-stats .chip, .treino-hud-stats .chip { min-width: 0; max-width: 100%; }
+.tk-exit, .tk-cfg { display: none; }
+.tk-end { min-width: 44px; min-height: 44px; padding: .35rem .7rem; font-size: .8rem; }
 
 .tk-staff {
   position: relative; width: 100%; padding: .2rem 0;
@@ -1133,16 +1082,25 @@ body.modo-foco .piano-panel-stage .key-black { height: 104px; }
 .tk-scroll::-webkit-scrollbar { display: none; }
 .tk-board { position: relative; display: inline-flex; flex-direction: column; min-width: 100%; --wk: 34px; }
 .tk-oct-strip {
-  position: relative; height: 24px; flex: none; touch-action: pan-x; cursor: grab;
+  position: relative; min-height: 44px; height: 44px; flex: none; touch-action: pan-x; cursor: grab;
+  user-select: none; -webkit-user-select: none;
   border-bottom: 1px solid var(--bd);
+  background: color-mix(in srgb, var(--surf) 55%, var(--surf2));
 }
+.tk-oct-strip.is-dragging { cursor: grabbing; }
 .tk-oct {
   position: absolute; top: 0; height: 100%; display: flex; align-items: center;
-  padding-left: 4px; border-left: 1px solid var(--bd);
-  font: 650 .68rem/1 var(--sans); color: var(--mu); white-space: nowrap; pointer-events: none;
+  padding-left: 5px; border-left: 1px solid var(--bd);
+  font: 650 .72rem/1 var(--sans); color: var(--mu); white-space: nowrap; pointer-events: none;
 }
-.tk-oct-c4 { color: var(--warn); border-left-color: var(--warn); }
-.tk-flags { position: absolute; left: 0; right: 0; top: 0; height: 24px; pointer-events: none; z-index: 8; }
+.tk-oct-label { display: inline-block; line-height: 1; pointer-events: none; }
+.tk-oct-tick {
+  position: absolute; bottom: 0; height: 12px;
+  border-left: 1px solid color-mix(in srgb, var(--mu) 32%, transparent);
+  pointer-events: none;
+}
+.tk-oct-c4 { color: var(--warn); border-left-color: var(--warn); font-weight: 700; }
+.tk-flags { position: absolute; left: 0; right: 0; top: 10px; height: 24px; pointer-events: none; z-index: 8; }
 .tk-flag {
   position: absolute; top: 1px; transform: translateX(-50%);
   padding: 2px 7px; border-radius: 99px; white-space: nowrap;
@@ -1158,8 +1116,8 @@ body.modo-foco .piano-panel-stage .key-black { height: 104px; }
   75% { opacity: 1; }
   100% { opacity: 0; }
 }
-.tk-board .piano-keys-track { touch-action: pan-x; }
-.tk-board .piano-key { touch-action: pan-x; transition: background .06s; }
+.tk-board .piano-keys-track, .tk-board .piano-key { touch-action: pan-y; }
+.tk-board .piano-key { transition: background .06s; }
 body .tk-stage .tk-board .key-white {
   width: var(--wk); height: min(var(--kh), calc(var(--wk) * 5)); padding-bottom: 6px;
   border-radius: 0 0 6px 6px; border-bottom-width: 3px;
@@ -1177,21 +1135,21 @@ body .tk-stage .tk-board .key-black {
 
 .tk-actions { display: flex; justify-content: center; padding-top: .15rem; }
 .tk-skip {
-  min-height: 40px; min-width: 9rem; padding: .4rem 1.4rem; border-radius: 99px;
+  min-height: 44px; min-width: 9rem; padding: .45rem 1.4rem; border-radius: 99px;
   border: 1px solid var(--bd); background: var(--surf); color: var(--tx);
   font: 650 .88rem/1 var(--sans); cursor: pointer; touch-action: manipulation;
 }
 .tk-skip:hover { background: var(--surf2); }
 
-/* Barra do treino em uma só linha: abas à esquerda, ações à direita */
-.treino-top-bar { padding: .3rem .35rem; }
-.treino-top-row { flex-wrap: nowrap; }
+/* Barra do treino: abas à esquerda, ações à direita (quebra elegante no celular) */
+.treino-top-bar { padding: .35rem .4rem; }
+.treino-top-row { flex-wrap: wrap; min-width: 0; }
 .treino-top-bar .treino-mode-tabs { flex: 1 1 auto; min-width: 0; }
-.treino-top-actions { flex: none; }
+.treino-top-actions { flex: 0 0 auto; }
 @media (max-width: 640px) {
-  .treino-top-bar .treino-mode-tabs { width: auto; display: flex; }
-  .treino-top-bar .quiz-mode-btn { flex: 1; padding: .2rem .3rem; font-size: .72rem; }
-  .treino-top-actions { width: auto; margin-left: 0; gap: .25rem; }
+  .treino-top-bar .treino-mode-tabs { width: auto; display: flex; flex: 1 1 200px; }
+  .treino-top-bar .quiz-mode-btn { flex: 1 1 0; min-width: 44px; min-height: 44px; padding: .28rem .3rem; font-size: .74rem; white-space: normal; text-align: center; line-height: 1.15; }
+  .treino-top-actions { width: auto; margin-left: auto; gap: .3rem; }
   .treino-top-actions .treino-cfg-toggle { margin-right: 0; }
   .treino-cfg-toggle [data-role='cfg-summary'] { display: none; }
   .tk-hud-stats .hud-ok, .tk-hud-stats .hud-err { display: none; }
@@ -1212,17 +1170,40 @@ body.modo-foco .tk-stage {
   --kh: clamp(130px, 34dvh, 320px);
 }
 body.modo-foco .tk-hud { padding: 0 max(.75rem, env(safe-area-inset-right)) .25rem max(.75rem, env(safe-area-inset-left)); }
-body.modo-foco .tk-exit {
-  display: inline-grid; place-items: center; flex: none; width: 36px; height: 36px;
+body.modo-foco .tk-exit,
+body.modo-foco .tk-cfg {
+  display: inline-grid; place-items: center; flex: none;
+  min-width: 44px; min-height: 44px; width: 44px; height: 44px; padding: 0;
   border-radius: 50%; border: 0; background: var(--surf2); color: var(--tx); cursor: pointer;
+  touch-action: manipulation;
 }
-body.modo-foco .tk-exit .ic { width: 1.1rem; height: 1.1rem; }
+body.modo-foco .tk-exit:hover,
+body.modo-foco .tk-cfg:hover { background: var(--bd); }
+body.modo-foco .tk-exit .ic,
+body.modo-foco .tk-cfg .ic { width: 1.2rem; height: 1.2rem; }
+body.modo-foco .tk-cfg { order: 9; }
+@media (max-width: 560px) {
+  body.modo-foco .tk-hud {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) auto 44px;
+    grid-template-areas:
+      "exit prog prog cfg"
+      "stats stats end end";
+    align-items: center;
+    gap: .3rem .45rem;
+  }
+  body.modo-foco .tk-exit { grid-area: exit; }
+  body.modo-foco .tk-progress { grid-area: prog; min-width: 0; width: 100%; }
+  body.modo-foco .tk-cfg { grid-area: cfg; order: 0; justify-self: end; }
+  body.modo-foco .tk-hud-stats { grid-area: stats; justify-self: start; }
+  body.modo-foco .tk-end { grid-area: end; justify-self: end; }
+}
 body.modo-foco .tk-staff {
   display: flex; align-items: center; justify-content: center; min-height: 0;
   background: transparent; border-radius: 0; padding: .25rem max(.75rem, env(safe-area-inset-right)) 0 max(.75rem, env(safe-area-inset-left));
 }
 body.modo-foco .tk-staff svg { height: 100%; max-height: 100%; width: 100%; max-width: 1200px; }
-body.modo-foco .tk-hint { padding: .2rem 1rem .35rem; }
+body.modo-foco .tk-hint { box-sizing: content-box; padding: .2rem 1rem .35rem; margin-bottom: .5rem; }
 body.modo-foco .tk-scroll { border-radius: 0; }
 body.modo-foco .tk-actions { padding: .55rem max(.75rem, env(safe-area-inset-right)) 0 max(.75rem, env(safe-area-inset-left)); }
 body.modo-foco .tk-skip { width: min(100%, 520px); }
@@ -1236,13 +1217,30 @@ body.modo-foco .tk-skip { width: min(100%, 520px); }
   }
   body.modo-foco .tk-hud { grid-area: hud; padding-bottom: 0; }
   body.modo-foco .tk-staff { grid-area: staff; }
-  body.modo-foco .tk-hint { grid-area: hint; padding: .25rem 1rem; text-align: left; }
+  body.modo-foco .tk-hint { grid-area: hint; padding: .25rem 1rem; margin-bottom: .5rem; text-align: left; }
   body.modo-foco .tk-keyboard { grid-area: kb; }
   body.modo-foco .tk-actions { grid-area: skip; padding: .15rem max(.75rem, env(safe-area-inset-right)) .2rem .5rem; }
-  body.modo-foco .tk-skip { min-height: 30px; width: auto; min-width: 7rem; padding: .25rem 1rem; }
+  body.modo-foco .tk-skip { min-height: 44px; width: auto; min-width: 7rem; padding: .35rem 1.1rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .tk-leaving, .tk-entering, .tk-flag { animation-duration: .01s; }
+}
+@media print {
+  .topo, .nav, .barra-ferramentas, #lateral, #inferior, #veu, #toast, #aviso-atualizacao,
+  .abas, .indice, .btn, .btn-mini, .secao-rodape, .busca, .rodape-topico,
+  .acoes-cartas, .barra-filtros, .bloco-m-rodape, .painel-prog,
+  .treino-top-bar, .tk-hud, .treino-hud, .tk-actions, .tk-oct-strip, .tk-flags,
+  .piano-mini-bar, .backup-bar, dialog, .pular {
+    display: none !important;
+  }
+  #principal { margin: 0 !important; padding: 0 !important; min-height: auto !important; }
+  body { background: #fff !important; color: #000 !important; overflow: visible !important; }
+  .secao, .destaque, .tabela-fig, .recursos, .card, .staff-card, .piano-panel, .pegadinha {
+    break-inside: avoid;
+    box-shadow: none !important;
+  }
+  .bloco-m { border-left: 0; padding-left: 0; }
+  .tab.empilhar, .tab.empilhar tbody, .tab.empilhar tr, .tab.empilhar td { display: revert; }
 }
 
 </style>
@@ -1253,28 +1251,19 @@ body.modo-foco .tk-skip { width: min(100%, 520px); }
   <symbol id="i-livro" viewBox="0 0 24 24"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 21.5v-17"/><path d="M9 7h7"/></symbol>
   <symbol id="i-cartas" viewBox="0 0 24 24"><rect x="3" y="8" width="14" height="13" rx="2"/><path d="M7 8V6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-2"/></symbol>
   <symbol id="i-checar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></symbol>
-  <symbol id="i-cronometro" viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 2M9.5 2.5h5"/></symbol>
   <symbol id="i-caderno" viewBox="0 0 24 24"><path d="M5 3h12a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2z"/><path d="M9 8h6M9 12h6"/></symbol>
   <symbol id="i-lista" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
   <symbol id="i-seta" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
   <symbol id="i-baixar" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></symbol>
   <symbol id="i-subir" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M4 21h16"/></symbol>
   <symbol id="i-lixeira" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
-  <symbol id="i-bandeira" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></symbol>
   <symbol id="i-circulo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></symbol>
   <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
   <symbol id="i-busca" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
   <symbol id="i-sol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
-  <symbol id="i-lua" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></symbol>
   <symbol id="i-progresso" viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6M3 20h18"/></symbol>
-  <symbol id="i-video" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/></symbol>
-  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
-  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></symbol>
-  <symbol id="i-externo" viewBox="0 0 24 24"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
-  <symbol id="i-ampliar" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
   <symbol id="i-fechar" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
-  <symbol id="i-imagem" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></symbol>
   <symbol id="i-som" viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></symbol>
   <symbol id="i-musica" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></symbol>
   <symbol id="i-oitava" viewBox="0 0 24 24"><path d="M7 17V7l-3 3M17 7v10l3-3M10 12h4"/></symbol>
@@ -2468,7 +2457,8 @@ function estadoVazio() {
     },
     cfg: {
       ultimoTopico: TOP[0] ? TOP[0].id : 'leitura-claves',
-      showKeyLabels: true,
+      showKeyLabels: false,
+      showMiddleCMarker: false,
       midiEchoAudio: true
     }
   };
@@ -2539,7 +2529,11 @@ function limparEstado(o) {
   if (o.cfg && typeof o.cfg === 'object' && !Array.isArray(o.cfg)) {
     Object.keys(o.cfg).forEach(function (ck) {
       if (chaveProibida(ck)) return;
-      s.cfg[ck] = o.cfg[ck];
+      if (ck === 'showKeyLabels' || ck === 'showMiddleCMarker') {
+        s.cfg[ck] = o.cfg[ck] === true;
+        return;
+      }
+      if (o.cfg[ck] !== undefined) s.cfg[ck] = o.cfg[ck];
     });
   }
   return s;
@@ -2593,6 +2587,38 @@ function cardsErrados(lista) { return (lista || CARDS).filter(function (c) { ret
 function cardDominado(id) { return !!(S.cards[id] && S.cards[id].b >= 3); }
 
 /* ---------- Estatísticas de Treino Prático (Contrato Seção 11) ---------- */
+var _treinoPersistTimer = null;
+var _treinoPersistDirty = false;
+
+function cancelTreinoPersist() {
+  if (_treinoPersistTimer !== null) {
+    clearTimeout(_treinoPersistTimer);
+    _treinoPersistTimer = null;
+  }
+  _treinoPersistDirty = false;
+}
+
+function flushTreinoPersist() {
+  if (_treinoPersistTimer !== null) {
+    clearTimeout(_treinoPersistTimer);
+    _treinoPersistTimer = null;
+  }
+  if (!_treinoPersistDirty) return;
+  _treinoPersistDirty = false;
+  salvar();
+  atualizarNav();
+  atualizarPaineis();
+}
+
+function scheduleTreinoPersist() {
+  _treinoPersistDirty = true;
+  if (_treinoPersistTimer !== null) return;
+  _treinoPersistTimer = setTimeout(function () {
+    _treinoPersistTimer = null;
+    flushTreinoPersist();
+  }, 32);
+}
+
 function registrarTreinoResultado(ev) {
   if (!ev || !ev.itemKey) return;
   var key = String(ev.itemKey);
@@ -2618,9 +2644,7 @@ function registrarTreinoResultado(ev) {
     reg.lastMiss = new Date().toISOString();
   }
   S.treino.erros[key] = reg;
-  salvar();
-  atualizarNav();
-  atualizarPaineis();
+  scheduleTreinoPersist();
 }
 
 function registrarSessaoTreino(ev) {
@@ -2639,9 +2663,8 @@ function registrarSessaoTreino(ev) {
     pct: pct
   });
   if (S.treino.historico.length > 100) S.treino.historico = S.treino.historico.slice(-100);
-  salvar();
-  atualizarNav();
-  atualizarPaineis();
+  _treinoPersistDirty = true;
+  flushTreinoPersist();
 }
 
 function treinoErrosOrdenados() {
@@ -3707,6 +3730,7 @@ function confirmarDialogo(titulo, texto, rotulo, aoConfirmar) {
 }
 
 function exportarProgresso() {
+  flushTreinoPersist();
   var blob = new Blob([JSON.stringify({ plataforma: KEY, exportadoEm: new Date().toISOString(), estado: S }, null, 2)], { type: 'application/json' });
   var url = URL.createObjectURL(blob);
   var a = h('a', { href: url, download: 'progresso-' + KEY + '-' + hoje() + '.json' });
@@ -3722,6 +3746,7 @@ function importarProgresso(arquivo, msg) {
       var o = JSON.parse(rd.result);
       if (!o || typeof o !== 'object' || !o.estado || typeof o.estado !== 'object') throw new Error('formato');
       if (o.plataforma && o.plataforma !== KEY) { msg.textContent = 'Este arquivo pertence a outra plataforma e não foi importado.'; return; }
+      cancelTreinoPersist();
       S = limparEstado(o.estado); salvar();
       aplicarTema(temaEfetivo()); aplicarAcento();
       SESS = {}; fecharDialogo(); rota(); aviso('Progresso importado com sucesso.');
@@ -3738,6 +3763,7 @@ function limparTodosDados() {
     'Isso apaga os blocos estudados, avaliações dos flashcards, histórico do treino prático e caderno de erros. Não é possível desfazer.',
     'Sim, limpar dados',
     function () {
+      cancelTreinoPersist();
       S = estadoVazio();
       try { localStorage.removeItem(KEY); } catch (e) { SEM_ARMAZENAMENTO = true; }
       SESS = {};
@@ -3914,6 +3940,7 @@ var TITULOS = {
 };
 
 function rota() {
+  flushTreinoPersist();
   TIMERS.forEach(function (t) { clearInterval(t); }); TIMERS = []; TECLAS = null;
   if (window.PianoModules && typeof window.PianoModules.cleanup === 'function') window.PianoModules.cleanup();
   ROTA = lerRota();
@@ -4005,6 +4032,10 @@ function iniciar() {
     if (TECLAS) TECLAS(e);
   });
   window.addEventListener('hashchange', rota);
+  window.addEventListener('pagehide', flushTreinoPersist);
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) flushTreinoPersist();
+  });
   if (SEM_ARMAZENAMENTO) aviso('Este navegador não salva o progresso automaticamente. Use “Progresso e backup” para exportar.');
   rota();
 }
@@ -4027,6 +4058,8 @@ window.atualizarNav = atualizarNav;
 window.atualizarPaineis = atualizarPaineis;
 window.registrarTreinoResultado = registrarTreinoResultado;
 window.registrarSessaoTreino = registrarSessaoTreino;
+window.flushTreinoPersist = flushTreinoPersist;
+window.cancelTreinoPersist = cancelTreinoPersist;
 window.registrarModulo = registrarModulo;
 window.ir = ir;
 window.limpo = limpo;
@@ -4072,6 +4105,9 @@ if (document.readyState === 'loading') {
       this.maxVoices = 14;
       this._wave = null;
       this._resuming = null;
+      this._seqTimers = [];
+      this._unlockHandler = null;
+      this._unlockArmed = false;
     }
 
     init() {
@@ -4100,6 +4136,11 @@ if (document.readyState === 'loading') {
           out = comp;
         } catch (e) {}
         this.masterGain.connect(out);
+        if (typeof this.ctx.addEventListener === 'function') {
+          this.ctx.addEventListener('statechange', () => {
+            if (this.ctx && this.ctx.state !== 'running') this._armUnlock();
+          });
+        }
       } catch (e) {
         this.ctx = null;
       }
@@ -4121,25 +4162,42 @@ if (document.readyState === 'loading') {
       return this._resuming;
     }
 
+    _armUnlock() {
+      if (this._unlockArmed || !this._unlockHandler || typeof document === 'undefined') return;
+      this._unlockArmed = true;
+      ['pointerdown', 'touchend', 'click', 'keydown'].forEach(ev => {
+        document.addEventListener(ev, this._unlockHandler, true);
+      });
+    }
+
+    _disarmUnlock() {
+      if (!this._unlockArmed || !this._unlockHandler || typeof document === 'undefined') return;
+      this._unlockArmed = false;
+      ['pointerdown', 'touchend', 'click', 'keydown'].forEach(ev => {
+        document.removeEventListener(ev, this._unlockHandler, true);
+      });
+    }
+
     /**
      * Destrava o áudio no primeiro gesto do usuário (toque, clique ou tecla), para que
-     * a primeira nota já saia sem esperar a criação do contexto.
+     * a primeira nota já saia sem esperar a criação do contexto, e re-arma caso seja suspenso.
      */
     installUnlock() {
       if (this._unlockInstalled || typeof document === 'undefined') return;
       this._unlockInstalled = true;
-      const unlock = () => {
+      this._unlockHandler = () => {
         this.resume().then(ok => {
-          if (ok) {
-            document.removeEventListener('pointerdown', unlock, true);
-            document.removeEventListener('keydown', unlock, true);
+          if (ok && this.ctx && this.ctx.state === 'running') {
+            this._disarmUnlock();
           }
         });
       };
-      document.addEventListener('pointerdown', unlock, true);
-      document.addEventListener('keydown', unlock, true);
+      this._armUnlock();
       document.addEventListener('visibilitychange', () => {
-        if (!document.hidden && this.ctx && this.ctx.state !== 'running') this.resume();
+        if (!document.hidden && this.ctx && this.ctx.state !== 'running') {
+          this._armUnlock();
+          this.resume();
+        }
       });
     }
 
@@ -4155,7 +4213,12 @@ if (document.readyState === 'loading') {
     setVolume(val) {
       this.volume = Math.max(0, Math.min(1, Number(val) || 0));
       if (this.masterGain && this.ctx) {
-        this.masterGain.gain.setValueAtTime(this.volume, this.ctx.currentTime);
+        const now = this.ctx.currentTime;
+        if (this.ctx.state === 'running' && typeof this.masterGain.gain.setTargetAtTime === 'function') {
+          this.masterGain.gain.setTargetAtTime(this.volume, now, 0.01);
+        } else {
+          this.masterGain.gain.setValueAtTime(this.volume, now);
+        }
       }
     }
 
@@ -4171,22 +4234,41 @@ if (document.readyState === 'loading') {
       return this._wave;
     }
 
-    playNote(freq, duration = 1.4) {
-      if (!this.enabled || !freq) return;
+    playNote(freq, duration = 1.4, startOffset = 0) {
+      if (!this.enabled || !freq) return null;
       this.init();
-      if (!this.ctx || !this.masterGain) return;
+      if (!this.ctx || !this.masterGain) return null;
       if (this.ctx.state === 'running') {
-        return this._voice(freq, duration);
+        return this._voice(freq, duration, startOffset);
       }
       // Contexto suspenso: tocar assim que retomar (agendar no currentTime congelado atrasaria a nota)
       const handle = { pending: true, cancelled: false, voice: null };
       this.resume().then(ok => {
-        if (ok && !handle.cancelled) handle.voice = this._voice(freq, duration);
+        handle.pending = false;
+        if (ok && !handle.cancelled) handle.voice = this._voice(freq, duration, startOffset);
       });
       return handle;
     }
 
-    /** Abafa uma nota que acabou de começar (ex.: o toque virou rolagem do teclado). */
+    _holdAndFadeVoice(voice, now, timeConstant, stopDelay) {
+      if (!voice || !voice.gain) return;
+      try {
+        const g = voice.gain.gain;
+        if (typeof g.cancelAndHoldAtTime === 'function') {
+          g.cancelAndHoldAtTime(now);
+        } else {
+          const cur = Math.max(0.0001, g.value);
+          g.cancelScheduledValues(now);
+          g.setValueAtTime(cur, now);
+        }
+        g.setTargetAtTime(0.0001, now, timeConstant);
+        voice.released = true;
+        const stopAt = now + stopDelay;
+        voice.oscs.forEach(o => { try { o.stop(stopAt); } catch (e) {} });
+      } catch (e) {}
+    }
+
+    /** Abafa uma nota que acabou de começar (ex.: ao soltar a tecla ou cancelar gesto). */
     releaseNote(handle) {
       if (!handle || !this.ctx) return;
       if (handle.pending) {
@@ -4194,60 +4276,60 @@ if (document.readyState === 'loading') {
         if (handle.voice) this.releaseNote(handle.voice);
         return;
       }
-      const now = this.ctx.currentTime;
-      try {
-        handle.gain.gain.cancelScheduledValues(now);
-        handle.gain.gain.setTargetAtTime(0.0001, now, 0.012);
-        handle.oscs.forEach(o => { try { o.stop(now + 0.08); } catch (e) {} });
-      } catch (e) {}
+      if (handle.voice) {
+        this.releaseNote(handle.voice);
+        return;
+      }
+      if (handle.released) return;
+      this._holdAndFadeVoice(handle, this.ctx.currentTime, 0.012, 0.08);
     }
 
-    _voice(freq, duration) {
+    _voice(freq, duration, startOffset = 0) {
       const ctx = this.ctx;
       const now = ctx.currentTime;
+      const t0 = now + Math.max(0, Number(startOffset) || 0);
       // Notas graves soam mais; agudas decaem mais rápido, como num piano
       const dur = Math.max(0.35, duration * (freq > 900 ? 0.7 : (freq < 150 ? 1.25 : 1)));
+      const stopTime = t0 + dur + 0.3;
 
-      // Polifonia limitada: corta a voz mais antiga com um fade curto
+      // Polifonia limitada: prioriza roubar vozes já soltas antes de cortar notas ativas
       while (this.voices.length >= this.maxVoices) {
-        const old = this.voices.shift();
-        try {
-          old.gain.gain.cancelScheduledValues(now);
-          old.gain.gain.setTargetAtTime(0.0001, now, 0.015);
-          old.oscs.forEach(o => { try { o.stop(now + 0.08); } catch (e) {} });
-        } catch (e) {}
+        const relIdx = this.voices.findIndex(v => v.released);
+        const old = this.voices.splice(relIdx >= 0 ? relIdx : 0, 1)[0];
+        this._holdAndFadeVoice(old, now, 0.015, 0.08);
       }
 
       const voiceGain = ctx.createGain();
       const peak = 0.5;
-      voiceGain.gain.setValueAtTime(0.0001, now);
-      voiceGain.gain.linearRampToValueAtTime(peak, now + 0.003);
+      voiceGain.gain.setValueAtTime(0.0001, t0);
+      voiceGain.gain.linearRampToValueAtTime(peak, t0 + 0.003);
       // Dois estágios: queda rápida logo após o martelo, depois sustentação que se apaga
-      voiceGain.gain.setTargetAtTime(peak * 0.38, now + 0.004, 0.09);
-      voiceGain.gain.setTargetAtTime(0.0001, now + 0.25, Math.max(0.12, dur / 4.2));
+      voiceGain.gain.setTargetAtTime(peak * 0.38, t0 + 0.004, 0.09);
+      voiceGain.gain.setTargetAtTime(0.0001, t0 + 0.25, Math.max(0.12, dur / 4.2));
+      voiceGain.gain.linearRampToValueAtTime(0.0001, stopTime - 0.015);
 
       const filter = ctx.createBiquadFilter();
       filter.type = 'lowpass';
-      filter.Q.setValueAtTime(0.4, now);
-      filter.frequency.setValueAtTime(Math.min(14000, freq * 9 + 800), now);
-      filter.frequency.setTargetAtTime(Math.min(4200, freq * 2.6 + 300), now + 0.01, 0.25);
+      filter.Q.setValueAtTime(0.4, t0);
+      filter.frequency.setValueAtTime(Math.min(14000, freq * 9 + 800), t0);
+      filter.frequency.setTargetAtTime(Math.min(4200, freq * 2.6 + 300), t0 + 0.01, 0.25);
 
       const wave = this.pianoWave();
       const oscs = [];
       [-3, 3].forEach(cents => {
         const osc = ctx.createOscillator();
         if (wave) osc.setPeriodicWave(wave); else osc.type = 'triangle';
-        osc.frequency.setValueAtTime(freq, now);
-        osc.detune.setValueAtTime(cents, now);
+        osc.frequency.setValueAtTime(freq, t0);
+        osc.detune.setValueAtTime(cents, t0);
         osc.connect(filter);
-        osc.start(now);
-        osc.stop(now + dur + 0.3);
+        osc.start(t0);
+        osc.stop(stopTime);
         oscs.push(osc);
       });
 
       filter.connect(voiceGain);
       voiceGain.connect(this.masterGain);
-      const voice = { gain: voiceGain, oscs };
+      const voice = { gain: voiceGain, oscs, released: false };
       this.voices.push(voice);
 
       oscs[0].onended = () => {
@@ -4261,16 +4343,43 @@ if (document.readyState === 'loading') {
       return voice;
     }
 
+    scheduleSequence(fn, delayMs) {
+      const id = setTimeout(() => {
+        const idx = this._seqTimers.indexOf(id);
+        if (idx >= 0) this._seqTimers.splice(idx, 1);
+        fn();
+      }, delayMs);
+      this._seqTimers.push(id);
+      return id;
+    }
+
+    cancelSequences() {
+      while (this._seqTimers.length) {
+        clearTimeout(this._seqTimers.pop());
+      }
+    }
+
     playChord(notes, duration = 2.0) {
       if (!this.enabled || !notes || !notes.length) return;
-      this.resume();
-      notes.forEach((note, idx) => {
-        setTimeout(() => this.playNote(note.freq, duration), idx * 4);
-      });
+      this.init();
+      if (!this.ctx || !this.masterGain) return;
+      const scheduleAll = () => {
+        notes.forEach((note, idx) => {
+          if (note && note.freq) this._voice(note.freq, duration, idx * 0.008);
+        });
+      };
+      if (this.ctx.state === 'running') {
+        scheduleAll();
+      } else {
+        this.resume().then(ok => {
+          if (ok) scheduleAll();
+        });
+      }
     }
 
     playArpeggio(notes, upDown = false, stepDelay = 210, duration = 0.95, scopeEl = null) {
       if (!this.enabled || !notes || !notes.length) return;
+      this.cancelSequences();
       this.resume();
       let sequence = [...notes];
       if (upDown && notes.length > 2) {
@@ -4278,13 +4387,16 @@ if (document.readyState === 'loading') {
         sequence = [...notes, ...middleDesc];
       }
       sequence.forEach((note, idx) => {
-        setTimeout(() => {
+        this.scheduleSequence(() => {
           this.playNote(note.freq, duration);
           const root = scopeEl || document;
+          if (root !== document && !root.isConnected) return;
           const keyEl = root.querySelector(`.piano-key[data-midi="${note.midi}"]`);
           if (keyEl) {
             keyEl.classList.add('active-press');
-            setTimeout(() => keyEl.classList.remove('active-press'), stepDelay * 0.85);
+            this.scheduleSequence(() => {
+              if (keyEl.isConnected) keyEl.classList.remove('active-press');
+            }, stepDelay * 0.85);
           }
         }, idx * stepDelay);
       });
@@ -4351,7 +4463,8 @@ if (document.readyState === 'loading') {
       currentKey: TONALITIES[0],
       circleMode: 'major',
       keyOverlayMode: 'anglo',
-      showKeyLabels: true,
+      showKeyLabels: false,
+      showMiddleCMarker: false,
       pianoRange: 'medium',
       highlightScaleNotes: false,
       showClefConnection: false,
@@ -4383,7 +4496,8 @@ if (document.readyState === 'loading') {
       flowMode: true, // true = fila contínua de leitura (5 notas) | false = nota única
       pianoRange: 'medium', // 'mobile' | 'medium' | 'full'
       labelFormat: 'anglo', // 'anglo' | 'solfege' | 'complete'
-      showKeyLabels: true,
+      showKeyLabels: false,
+      showMiddleCMarker: false,
 
       // Active session state
       respondidas: 0,
@@ -5041,7 +5155,7 @@ if (document.readyState === 'loading') {
 
   function centerKeyboardOnC4(scrollWrapper, instant = false) {
     if (!scrollWrapper) return;
-    const middleCKey = scrollWrapper.querySelector('.is-middle-c');
+    const middleCKey = scrollWrapper.querySelector('.piano-key[data-midi="60"], .is-middle-c');
     if (middleCKey) {
       const offset = middleCKey.offsetLeft - (scrollWrapper.clientWidth / 2) + (middleCKey.clientWidth / 2);
       try {
@@ -5052,13 +5166,61 @@ if (document.readyState === 'loading') {
     }
   }
 
+  function populateOctaveStrip(stripEl, trackEl, labelFormat, showMiddleC) {
+    if (!stripEl || !trackEl) return [];
+    const whites = Array.from(trackEl.querySelectorAll('.key-white'));
+    const whiteMidis = whites.map(el => parseInt(el.dataset.midi, 10));
+    let html = '';
+    whites.forEach((el, idx) => {
+      const midi = whiteMidis[idx];
+      if (midi % 12 === 0) {
+        const key = ALL_KEYS.find(k => k.midi === midi);
+        if (!key) return;
+        const label = labelFormat === 'solfege' ? `Dó${key.octave}` : `C${key.octave}`;
+        html += `<span class="tk-oct${showMiddleC && midi === 60 ? ' tk-oct-c4' : ''}" style="left: calc(var(--wk) * ${idx})">${label}</span>`;
+      } else if (midi % 12 === 5) {
+        html += `<span class="tk-oct tk-oct-tick" style="left: calc(var(--wk) * ${idx})" aria-hidden="true"></span>`;
+      }
+    });
+    stripEl.innerHTML = html;
+    return whiteMidis;
+  }
+
+  function wireOctaveStripScroll(stripEl, scrollWrap) {
+    if (!stripEl || !scrollWrap) return;
+    let drag = null;
+    stripEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      if (e.pointerType !== 'mouse' || e.button !== 0) return;
+      if (e.cancelable) e.preventDefault();
+      drag = { x: e.clientX, left: scrollWrap.scrollLeft, id: e.pointerId };
+      stripEl.classList.add('is-dragging');
+      try { stripEl.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    stripEl.addEventListener('pointermove', (e) => {
+      e.stopPropagation();
+      if (!drag || e.pointerId !== drag.id) return;
+      scrollWrap.scrollLeft = drag.left - (e.clientX - drag.x);
+    });
+    const endDrag = (e) => {
+      e.stopPropagation();
+      if (!drag || (e.pointerId !== undefined && e.pointerId !== drag.id)) return;
+      drag = null;
+      stripEl.classList.remove('is-dragging');
+    };
+    stripEl.addEventListener('pointerup', endDrag);
+    stripEl.addEventListener('pointercancel', endDrag);
+    stripEl.addEventListener('click', (e) => e.stopPropagation());
+  }
+
   function renderPianoTrackKeys(trackEl, opts) {
     if (!trackEl) return;
     trackEl._renderOpts = opts;
     trackEl.innerHTML = '';
     const range = opts.range || 'medium';
     const labelFormat = opts.labelFormat || 'anglo';
-    const showLabels = opts.showLabels !== false;
+    const showLabels = opts.showLabels === true;
+    const showMiddleC = opts.showMiddleC === true;
     const mode = opts.mode || 'plain'; // 'plain' | 'reflector' | 'chord' | 'training'
     const onKeyActivated = opts.onKeyActivated || null;
 
@@ -5090,7 +5252,7 @@ if (document.readyState === 'loading') {
       el.setAttribute('aria-label', `${key.fullNameSharp} (${key.fullSolfegeSharp})`);
       if (leftPos !== null) el.style.left = typeof leftPos === 'number' ? `${leftPos}px` : leftPos;
 
-      if (key.isMiddleC) {
+      if (key.isMiddleC && showMiddleC) {
         el.classList.add('is-middle-c');
         const marker = document.createElement('div');
         marker.className = 'middle-c-marker';
@@ -5182,6 +5344,7 @@ if (document.readyState === 'loading') {
       }
     });
     trackEl.classList.toggle('keys-fluid', !!opts.fluid);
+    if (typeof trackEl._afterRender === 'function') trackEl._afterRender();
   }
 
   function wireKeyboardScrollAndPointer(scrollWrapper, trackEl, onKeyActivated) {
@@ -5190,6 +5353,8 @@ if (document.readyState === 'loading') {
     let pointerState = null;
 
     scrollWrapper.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.tk-oct-strip')) return;
+      audio.resume();
       const keyEl = e.target.closest('.piano-key');
       pointerState = {
         id: e.pointerId,
@@ -5206,7 +5371,7 @@ if (document.readyState === 'loading') {
       if (!pointerState || e.pointerId !== pointerState.id) return;
       const dx = e.clientX - pointerState.startX;
       const dy = e.clientY - pointerState.startY;
-      if (Math.hypot(dx, dy) > 6) {
+      if (Math.hypot(dx, dy) > 14) {
         pointerState.moved = true;
       }
       if (pointerState.pointerType === 'mouse' && pointerState.moved) {
@@ -5304,10 +5469,10 @@ if (document.readyState === 'loading') {
       modState.tool.keyOverlayMode = cfg.labelFormat;
       modState.training.labelFormat = cfg.labelFormat;
     }
-    if (typeof cfg.showKeyLabels === 'boolean') {
-      modState.tool.showKeyLabels = cfg.showKeyLabels;
-      modState.training.showKeyLabels = cfg.showKeyLabels;
-    }
+    modState.tool.showKeyLabels = getCfgFlag('showKeyLabels', false);
+    modState.training.showKeyLabels = modState.tool.showKeyLabels;
+    modState.tool.showMiddleCMarker = getCfgFlag('showMiddleCMarker', false);
+    modState.training.showMiddleCMarker = modState.tool.showMiddleCMarker;
     const tp = cfg.treino;
     if (tp && typeof tp === 'object' && !Array.isArray(tp)) {
       TRAINING_PREF_KEYS.forEach(k => {
@@ -5329,30 +5494,11 @@ if (document.readyState === 'loading') {
     savePref('treino', out);
   }
 
-  function trainingSummaryText() {
-    const t = modState.training;
-    const lTxt = t.sessionLength === 'unlimited' ? '∞' : String(t.sessionLength);
-    if (t.mode === 'armaduras') return `Armaduras · ${lTxt}`;
-    const cTxt = t.clef === 'treble' ? 'Sol' : (t.clef === 'bass' ? 'Fá' : 'Sol + Fá');
-    let kTxt = 'Dó M';
-    if (t.keySigMode === 'random') kTxt = 'Tom aleatório';
-    else {
-      const k = TONALITIES.find(x => x.id === t.keySigMode);
-      if (k) kTxt = k.name;
-    }
-    return `${cTxt} · ${kTxt} · ${lTxt}`;
-  }
-
-  function refreshTrainingSummary() {
-    document.querySelectorAll('[data-role="cfg-summary"]').forEach(el => { el.textContent = trainingSummaryText(); });
-  }
-
   /** Aplica uma mudança de preferência à tela aberta (treino ou ferramenta). */
   function rerenderActiveView(restartTraining) {
     if (modState.activeViewType === 'training' && modState.activeTrainingRoot && modState.activeTrainingRoot.isConnected) {
       if (restartTraining) startTrainingSession({ focusErrors: modState.training.focusErrors });
       else renderTrainingActiveDOM();
-      refreshTrainingSummary();
     } else if (modState.activeViewType === 'tool' && modState.activeToolRoot && modState.activeToolId && modState.activeToolRoot.isConnected) {
       renderTool(modState.activeToolRoot, modState.activeToolId);
     }
@@ -5544,7 +5690,8 @@ if (document.readyState === 'loading') {
     const cMi = addSection('midi', 'Piano MIDI (USB)', 'midi', 'MIDI');
     const midiEl = buildMidiBarElement(true);
     const innerMidiBtn = midiEl.querySelector('#btnConnectMidi');
-    if (innerMidiBtn && document.getElementById('btnConnectMidi')) innerMidiBtn.removeAttribute('id');
+    const existingMidiBtn = document.getElementById('btnConnectMidi');
+    if (innerMidiBtn && existingMidiBtn && !dlg.contains(existingMidiBtn)) innerMidiBtn.removeAttribute('id');
     cMi.appendChild(midiEl);
 
     // 4. Teclado
@@ -5561,6 +5708,12 @@ if (document.readyState === 'loading') {
       setCfgFlag('showKeyLabels', v);
       rerenderActiveView(false);
     })));
+    cKb.appendChild(cfgRow('Marcar Dó central (C4) no teclado', null, cfgSwitch('cfgShowMiddleC', 'Marcar Dó central (C4) no teclado', modState.tool.showMiddleCMarker, (v) => {
+      modState.tool.showMiddleCMarker = v;
+      modState.training.showMiddleCMarker = v;
+      setCfgFlag('showMiddleCMarker', v);
+      rerenderActiveView(false);
+    })));
     cKb.appendChild(cfgRow('Formato dos nomes', null, cfgSelect('Rótulo sobre as teclas', LABEL_FORMATS, modState.tool.keyOverlayMode, (v) => {
       modState.tool.keyOverlayMode = v;
       modState.training.labelFormat = v;
@@ -5572,7 +5725,6 @@ if (document.readyState === 'loading') {
     const cTr = addSection('treino', 'Treino prático', 'checar', 'Treino');
     const trainingChanged = (restart) => {
       saveTrainingPrefs();
-      refreshTrainingSummary();
       if (modState.activeViewType === 'training') rerenderActiveView(restart);
     };
     cTr.appendChild(cfgRow('Itens por sessão', null, cfgSelect('Quantidade de itens na sessão', SESSION_LENGTHS, t.sessionLength, (v) => {
@@ -5685,13 +5837,6 @@ if (document.readyState === 'loading') {
     if (topDot) {
       topDot.classList.toggle('connected', isConn);
     }
-    document.querySelectorAll('.midi-pill-btn').forEach(btn => {
-      const dot = btn.querySelector('.midi-dot');
-      const lbl = btn.querySelector('.midi-pill-txt');
-      if (dot) dot.className = 'midi-dot' + (isConn ? ' connected' : (isUnavail ? ' unavailable' : ''));
-      if (lbl) lbl.textContent = isConn ? (modState.midi.inputs[0] ? modState.midi.inputs[0].name : 'MIDI Conectado') : 'MIDI USB';
-      btn.classList.toggle('connected', isConn);
-    });
     document.querySelectorAll('.midi-bar').forEach(bar => {
       const dot = bar.querySelector('.midi-dot');
       const txt = bar.querySelector('.midi-status-text');
@@ -5720,9 +5865,9 @@ if (document.readyState === 'loading') {
     });
   }
 
-  function buildMidiBarElement(expanded) {
+  function buildMidiBarElement() {
     const bar = document.createElement('div');
-    bar.className = 'midi-bar';
+    bar.className = 'midi-bar midi-bar-expanded';
 
     const statusWrap = document.createElement('div');
     statusWrap.className = 'midi-status';
@@ -5751,61 +5896,17 @@ if (document.readyState === 'loading') {
     });
 
     const devSelect = document.createElement('select');
-    devSelect.className = 'dock-select midi-device-select';
+    devSelect.className = 'campo cfg-select midi-device-select';
     devSelect.setAttribute('aria-label', 'Selecionar dispositivo MIDI');
     devSelect.addEventListener('change', (e) => {
       modState.midi.selectedDeviceId = e.target.value;
     });
 
-    const echoLabel = document.createElement('label');
-    echoLabel.className = 'marcador';
-    echoLabel.style.padding = '0 .4rem';
-    const echoCheck = document.createElement('input');
-    echoCheck.type = 'checkbox';
-    echoCheck.checked = getCfgFlag('midiEchoAudio', true);
-    echoCheck.addEventListener('change', (e) => {
-      setCfgFlag('midiEchoAudio', !!e.target.checked);
-    });
-    echoLabel.appendChild(echoCheck);
-    echoLabel.appendChild(document.createTextNode('Som no navegador ao tocar MIDI'));
-    echoLabel.style.whiteSpace = 'nowrap';
-
-    if (expanded) {
-      bar.classList.add('midi-bar-expanded');
-      controls.appendChild(connectBtn);
-      bar.appendChild(statusWrap);
-      bar.appendChild(controls);
-      const devRow = cfgRow('Dispositivo', null, devSelect);
-      devSelect.classList.add('campo', 'cfg-select');
-      bar.appendChild(devRow);
-      const echoRow = cfgRow('Som no app ao tocar o piano MIDI', 'Desligue se o seu piano já tem som próprio.', cfgSwitch(null, 'Som no navegador ao tocar MIDI', getCfgFlag('midiEchoAudio', true), (v) => setCfgFlag('midiEchoAudio', v)));
-      bar.appendChild(echoRow);
-      setTimeout(refreshAllMidiBars, 0);
-      return bar;
-    }
-
-    const more = document.createElement('details');
-    more.className = 'midi-more';
-    if (!modState._midiMoreCloser) {
-      modState._midiMoreCloser = true;
-      document.addEventListener('click', (ev) => {
-        document.querySelectorAll('.midi-more[open]').forEach(d => { if (!d.contains(ev.target)) d.open = false; });
-      });
-    }
-    const moreSum = document.createElement('summary');
-    moreSum.textContent = 'Opções MIDI';
-    more.appendChild(moreSum);
-    const moreBody = document.createElement('div');
-    moreBody.className = 'midi-more-body';
-    moreBody.appendChild(devSelect);
-    moreBody.appendChild(echoLabel);
-    more.appendChild(moreBody);
-
     controls.appendChild(connectBtn);
-    controls.appendChild(more);
     bar.appendChild(statusWrap);
     bar.appendChild(controls);
-
+    bar.appendChild(cfgRow('Dispositivo', null, devSelect));
+    bar.appendChild(cfgRow('Som no app ao tocar o piano MIDI', 'Desligue se o seu piano já tem som próprio.', cfgSwitch(null, 'Som no navegador ao tocar MIDI', getCfgFlag('midiEchoAudio', true), (v) => setCfgFlag('midiEchoAudio', v))));
     setTimeout(refreshAllMidiBars, 0);
     return bar;
   }
@@ -5884,9 +5985,7 @@ if (document.readyState === 'loading') {
       rerendered = true;
       const o = Object.assign({}, track._renderOpts, { range: 'full' });
       if (modState.activeViewType === 'tool') modState.tool.pianoRange = 'full';
-      root.querySelectorAll('.btn-dock[data-range]').forEach(b => b.classList.toggle('active', b.dataset.range === 'full'));
       renderPianoTrackKeys(track, o);
-      if (typeof track._afterRender === 'function') track._afterRender();
       keyEl = root.querySelector(`.piano-key[data-midi="${midi}"]`);
     }
     if (keyEl) {
@@ -5924,30 +6023,33 @@ if (document.readyState === 'loading') {
     const isNoteOn = (status === 0x90 && velocity > 0);
     const isNoteOff = (status === 0x80 || (status === 0x90 && velocity === 0));
 
-    // Find visual key element in active view (null-safe if out of visible range)
     const activeRoot = modState.activeViewType === 'training' ? modState.activeTrainingRoot : modState.activeToolRoot;
-    let keyEl = (activeRoot && document.contains(activeRoot))
-      ? activeRoot.querySelector(`.piano-key[data-midi="${midi}"]`)
-      : document.querySelector(`.piano-key[data-midi="${midi}"]`);
-    if (isNoteOn && activeRoot && document.contains(activeRoot)) {
-      keyEl = revealMidiKey(activeRoot, midi) || keyEl;
-    }
 
     if (isNoteOff) {
-      if (keyEl) keyEl.classList.remove('active-press');
+      const offKeyEl = (activeRoot && document.contains(activeRoot))
+        ? activeRoot.querySelector(`.piano-key[data-midi="${midi}"]`)
+        : document.querySelector(`.piano-key[data-midi="${midi}"]`);
+      if (offKeyEl) offKeyEl.classList.remove('active-press');
       return;
     }
 
     if (isNoteOn) {
-      modState.midi.lastNote = { midi, velocity, timestamp: Date.now() };
-      if (keyEl) {
-        keyEl.classList.add('active-press');
-        setTimeout(() => keyEl.classList.remove('active-press'), 260);
-      }
-
+      // A8: disparar o áudio antes de qualquer reconstrução/reflow do teclado
       const keyObj = ALL_KEYS.find(k => k.midi === midi);
       if (keyObj && getCfgFlag('midiEchoAudio', true)) {
         audio.playNote(keyObj.freq);
+      }
+
+      modState.midi.lastNote = { midi, velocity, timestamp: Date.now() };
+      let keyEl = (activeRoot && document.contains(activeRoot))
+        ? activeRoot.querySelector(`.piano-key[data-midi="${midi}"]`)
+        : document.querySelector(`.piano-key[data-midi="${midi}"]`);
+      if (activeRoot && document.contains(activeRoot)) {
+        keyEl = revealMidiKey(activeRoot, midi) || keyEl;
+      }
+      if (keyEl) {
+        keyEl.classList.add('active-press');
+        setTimeout(() => keyEl.classList.remove('active-press'), 260);
       }
 
       // Route to Practical Training in keyboard mode
@@ -6033,9 +6135,8 @@ if (document.readyState === 'loading') {
   function buildToolPianoDock(options) {
     const {
       mode = 'reflector',
-      range = modState.tool.pianoRange,
       labelFormat = modState.tool.keyOverlayMode,
-      showLabels = modState.tool.showKeyLabels,
+      showMiddleC = modState.tool.showMiddleCMarker,
       onKeyActivated,
       onSkip = null,
       legendType = 'reflector'
@@ -6069,44 +6170,89 @@ if (document.readyState === 'loading') {
       right.appendChild(skipBtn);
     }
 
-
     toolbar.appendChild(left);
     toolbar.appendChild(right);
 
     const scrollWrap = document.createElement('div');
     scrollWrap.className = 'piano-scroll-container';
+    const board = document.createElement('div');
+    board.className = 'piano-board';
+    const strip = document.createElement('div');
+    strip.className = 'tk-oct-strip';
+    strip.setAttribute('aria-label', 'Régua de oitavas — arraste para rolar o teclado');
     const track = document.createElement('div');
     track.className = 'piano-keys-track';
-    scrollWrap.appendChild(track);
+    board.appendChild(strip);
+    board.appendChild(track);
+    scrollWrap.appendChild(board);
 
-    centerBtn.addEventListener('click', () => centerKeyboardOnC4(scrollWrap, false));
-    wireKeyboardScrollAndPointer(scrollWrap, track, onKeyActivated);
+    let lastIsMobile = typeof window !== 'undefined' && window.innerWidth <= 600;
+    const syncBoardMetrics = () => {
+      const isMob = typeof window !== 'undefined' && window.innerWidth <= 600;
+      const wk = isMob ? 34 : 42;
+      board.style.setProperty('--wk', `${wk}px`);
+      board.style.setProperty('--bk', `${isMob ? 22 : 26}px`);
+      return isMob;
+    };
+    syncBoardMetrics();
 
-    panel.appendChild(toolbar);
-    panel.appendChild(scrollWrap);
-
-    if (mode !== 'training') {
-      const legend = document.createElement('div');
+    const legend = mode !== 'training' ? document.createElement('div') : null;
+    const renderLegend = (showC4) => {
+      if (!legend) return;
       legend.className = 'dock-legend';
+      const c4Item = showC4
+        ? (legendType === 'chord'
+            ? '<span class="legend-item"><span class="legend-dot" style="background:var(--warn);border-radius:50%;"></span><strong>Dó central (C4)</strong></span>'
+            : '<span class="legend-item"><span class="legend-dot" style="background:var(--warn);border-radius:50%;"></span><strong>Dó central (C4 · MIDI 60)</strong></span>')
+        : '';
       if (legendType === 'chord') {
         legend.innerHTML = `
           <span class="legend-item"><span class="legend-dot" style="background:var(--ac);"></span><strong>Tônica</strong></span>
           <span class="legend-item"><span class="legend-dot" style="background:var(--ok);"></span><strong>Terça (3ª)</strong></span>
           <span class="legend-item"><span class="legend-dot" style="background:var(--warn);"></span><strong>Quinta (5ª)</strong></span>
           <span class="legend-item"><span class="legend-dot" style="background:var(--h-teal);"></span><strong>Sétima (7ª)</strong></span>
-          <span class="legend-item"><span class="legend-dot" style="background:var(--warn);border-radius:50%;"></span><strong>Dó central (C4)</strong></span>
+          ${c4Item}
         `;
       } else {
         legend.innerHTML = `
           <span class="legend-item"><span class="legend-dot" style="background:var(--ac);"></span><strong>Escrita na pauta</strong></span>
           <span class="legend-item"><span class="legend-dot" style="background:var(--warn);"></span><strong>Tecla real a tocar</strong></span>
-          <span class="legend-item"><span class="legend-dot" style="background:var(--warn);border-radius:50%;"></span><strong>Dó central (C4 · MIDI 60)</strong></span>
+          ${c4Item}
         `;
       }
-      panel.appendChild(legend);
+    };
+    if (legend) renderLegend(showMiddleC === true);
+
+    track._afterRender = () => {
+      lastIsMobile = syncBoardMetrics();
+      const opts = track._renderOpts || {};
+      const fmt = opts.labelFormat || labelFormat;
+      const showC4 = opts.showMiddleC === true;
+      populateOctaveStrip(strip, track, fmt, showC4);
+      renderLegend(showC4);
+    };
+
+    if (typeof ResizeObserver === 'function') {
+      const ro = new ResizeObserver(() => {
+        if (!panel.isConnected) { ro.disconnect(); return; }
+        const nowMob = syncBoardMetrics();
+        if (nowMob !== lastIsMobile && track._renderOpts) {
+          lastIsMobile = nowMob;
+          renderPianoTrackKeys(track, track._renderOpts);
+        }
+      });
+      ro.observe(scrollWrap);
     }
 
-    return { panel, scrollWrap, track };
+    centerBtn.addEventListener('click', () => centerKeyboardOnC4(scrollWrap, false));
+    wireOctaveStripScroll(strip, scrollWrap);
+    wireKeyboardScrollAndPointer(scrollWrap, track, onKeyActivated);
+
+    panel.appendChild(toolbar);
+    panel.appendChild(scrollWrap);
+    if (legend) panel.appendChild(legend);
+
+    return { panel, scrollWrap, track, board, strip };
   }
 
   /* --- 10.1 PARTITURA & TECLADO REFLECTOR + COMPASSO EXPLORER --- */
@@ -6184,17 +6330,8 @@ if (document.readyState === 'loading') {
     // Piano Keyboard Dock
     const dock = buildToolPianoDock({
       mode: 'reflector',
-      range: modState.tool.pianoRange,
       labelFormat: modState.tool.keyOverlayMode,
-      showLabels: modState.tool.showKeyLabels,
-      onRangeChange: (newRange) => {
-        modState.tool.pianoRange = newRange;
-        renderPartituraTool(container);
-      },
-      onFormatChange: (fmt) => {
-        modState.tool.keyOverlayMode = fmt;
-        syncReflector();
-      },
+      showMiddleC: modState.tool.showMiddleCMarker,
       onKeyActivated: (key) => {
         audio.playNote(key.freq);
         const resolved = resolveMidiForReflector(key.midi, modState.tool.writtenNote.accidental);
@@ -6439,6 +6576,7 @@ if (document.readyState === 'loading') {
         range: modState.tool.pianoRange,
         labelFormat: modState.tool.keyOverlayMode,
         showLabels: modState.tool.showKeyLabels,
+        showMiddleC: modState.tool.showMiddleCMarker,
         writtenMidi: w.midi,
         soundingMidi,
         onKeyActivated: (key) => {
@@ -6687,11 +6825,8 @@ if (document.readyState === 'loading') {
     const dock = buildToolPianoDock({
       mode: 'chord',
       legendType: 'chord',
-      range: modState.tool.pianoRange,
       labelFormat: modState.tool.keyOverlayMode,
-      showLabels: modState.tool.showKeyLabels,
-      onRangeChange: (nr) => { modState.tool.pianoRange = nr; renderAcordesTool(container); },
-      onFormatChange: (fmt) => { modState.tool.keyOverlayMode = fmt; syncChordUI(); },
+      showMiddleC: modState.tool.showMiddleCMarker,
       onKeyActivated: (key) => audio.playNote(key.freq)
     });
     shell.appendChild(dock.panel);
@@ -6823,6 +6958,7 @@ if (document.readyState === 'loading') {
         range: modState.tool.pianoRange,
         labelFormat: modState.tool.keyOverlayMode,
         showLabels: modState.tool.showKeyLabels,
+        showMiddleC: modState.tool.showMiddleCMarker,
         chordNotes: data.notes,
         onKeyActivated: (key) => audio.playNote(key.freq)
       });
@@ -6979,11 +7115,8 @@ if (document.readyState === 'loading') {
 
     const dock = buildToolPianoDock({
       mode: 'reflector',
-      range: modState.tool.pianoRange,
       labelFormat: modState.tool.keyOverlayMode,
-      showLabels: modState.tool.showKeyLabels,
-      onRangeChange: (nr) => { modState.tool.pianoRange = nr; renderTonalidadesTool(container); },
-      onFormatChange: (fmt) => { modState.tool.keyOverlayMode = fmt; syncKeyUI(); },
+      showMiddleC: modState.tool.showMiddleCMarker,
       onKeyActivated: (key) => audio.playNote(key.freq)
     });
     shell.appendChild(dock.panel);
@@ -7024,17 +7157,21 @@ if (document.readyState === 'loading') {
 
     // FIXED: Enharmonic + monotonic ascending octave scale audio playback
     grid.querySelector('[data-role="play-scale"]').addEventListener('click', () => {
+      audio.cancelSequences();
+      audio.resume();
       const seq = buildScaleMidiSequence(modState.tool.currentKey, 4);
       seq.forEach((item, idx) => {
-        setTimeout(() => audio.playNote(item.freq, 0.55), idx * 280);
+        audio.scheduleSequence(() => audio.playNote(item.freq, 0.55), idx * 280);
       });
     });
 
     // FIXED: Full chord parsing via parseChordSymbol + buildChordData for I-IV-V-I cadences
     grid.querySelector('[data-role="play-cadence"]').addEventListener('click', () => {
+      audio.cancelSequences();
+      audio.resume();
       const k = modState.tool.currentKey;
       (k.cadenceChords || []).forEach((chordStr, idx) => {
-        setTimeout(() => {
+        audio.scheduleSequence(() => {
           const parsed = parseChordSymbol(chordStr);
           const chordData = buildChordData(parsed.rootId, parsed.typeId, 0, 4);
           if (chordData && chordData.notes) {
@@ -7102,6 +7239,7 @@ if (document.readyState === 'loading') {
         range: modState.tool.pianoRange,
         labelFormat: modState.tool.keyOverlayMode,
         showLabels: modState.tool.showKeyLabels,
+        showMiddleC: modState.tool.showMiddleCMarker,
         scalePitchClasses,
         onKeyActivated: (key) => audio.playNote(key.freq)
       });
@@ -7174,11 +7312,8 @@ if (document.readyState === 'loading') {
 
     const dock = buildToolPianoDock({
       mode: 'reflector',
-      range: modState.tool.pianoRange,
       labelFormat: modState.tool.keyOverlayMode,
-      showLabels: modState.tool.showKeyLabels,
-      onRangeChange: (nr) => { modState.tool.pianoRange = nr; renderTransposicaoTool(container); },
-      onFormatChange: (fmt) => { modState.tool.keyOverlayMode = fmt; syncTransUI(); },
+      showMiddleC: modState.tool.showMiddleCMarker,
       onKeyActivated: (key) => {
         audio.playNote(key.freq);
         modState.tool.writtenNote = resolveMidiForReflector(key.midi, 'natural');
@@ -7200,6 +7335,7 @@ if (document.readyState === 'loading') {
         range: modState.tool.pianoRange,
         labelFormat: modState.tool.keyOverlayMode,
         showLabels: modState.tool.showKeyLabels,
+        showMiddleC: modState.tool.showMiddleCMarker,
         writtenMidi,
         soundingMidi,
         onKeyActivated: (key) => {
@@ -7660,7 +7796,7 @@ if (document.readyState === 'loading') {
   };
 
   function trainerStageSig(t) {
-    return [t.mode, t.clef, t.pianoRange, t.labelFormat, t.showKeyLabels ? 1 : 0, t.flowMode ? 1 : 0, t.keySigMode].join('|');
+    return [t.mode, t.clef, t.pianoRange, t.labelFormat, t.showKeyLabels ? 1 : 0, t.showMiddleCMarker ? 1 : 0, t.flowMode ? 1 : 0, t.keySigMode].join('|');
   }
 
   function trainerFlowOn(t) {
@@ -7672,14 +7808,12 @@ if (document.readyState === 'loading') {
     return t.flowQueue.slice(0, FLOW_SLOTS - 1).filter(u => u && u.clef === p.clef && u.keySigId === p.keySigId);
   }
 
-  /** Geometria da pauta do treino: calculada a partir da clave e da extensão da sessão, não da nota da vez. */
-  function computeTrainerGeometry(t, p, extraSteps, prevWin) {
+  /** Geometria da pauta do treino: travada pela clave e extensão da sessão, nunca expande em erros de oitava. */
+  function computeTrainerGeometry(t, p) {
     const clef = p.clef || t.clef;
     const sp = 15;
-    const bounds = getClefStepBounds(t.clef, t.pianoRange);
-    const steps = [bounds.minStep, bounds.maxStep].concat(extraSteps || []);
-    const win = staffWindow(clef, steps);
-    if (prevWin) { win.lo = Math.min(win.lo, prevWin.lo); win.hi = Math.max(win.hi, prevWin.hi); }
+    const bounds = getClefStepBounds(clef, t.pianoRange);
+    const win = staffWindow(clef, [bounds.minStep, bounds.maxStep]);
     const xStart = clef === 'grand' ? 36 : 20;
     const clefEnd = xStart + sp * 0.72 + Math.max(glyphWidthPx('gClef', sp), glyphWidthPx('fClef', sp));
     const keyStart = clefEnd + sp * 0.55;
@@ -7708,12 +7842,9 @@ if (document.readyState === 'loading') {
   function paintTrainerStaff(tk, t, p, state = {}) {
     if (!tk || !p) return;
     const upcoming = trainerUpcoming(t, p);
-    const steps = [p.step].concat(upcoming.map(u => u.step));
-    if (state.played) steps.push(state.played.step);
     let geo = tk.geo;
-    const outOfWindow = geo && steps.some(s => s - 3 < geo.win.lo || s + 3 > geo.win.hi);
-    if (!geo || geo.clef !== (p.clef || t.clef) || geo.sig !== trainerStageSig(t) || outOfWindow) {
-      geo = tk.geo = computeTrainerGeometry(t, p, steps, outOfWindow ? geo.win : null);
+    if (!geo || geo.clef !== (p.clef || t.clef) || geo.sig !== trainerStageSig(t)) {
+      geo = tk.geo = computeTrainerGeometry(t, p);
       tk.svg.setAttribute('viewBox', `0 0 ${geo.width.toFixed(1)} ${geo.height.toFixed(1)}`);
     }
     const { sp, noteX, flowGap, middleCY, clef } = geo;
@@ -7740,7 +7871,24 @@ if (document.readyState === 'loading') {
       html += note('tk-leaving', { x: noteX - flowGap, step: state.leaving.step, accidental: state.leaving.drawAccidental, fill: 'var(--ok)', stroke: 'var(--ok)' });
     }
     if (state.played) {
-      html += note('tk-played', { x: noteX - sp * 1.9, step: state.played.step, accidental: state.played.drawAccidental, fill: 'var(--no)', stroke: 'var(--no)' });
+      const minClamped = Math.ceil(geo.win.lo + 2);
+      const maxClamped = Math.floor(geo.win.hi - 2);
+      const rawStep = Math.round(state.played.step);
+      const clampedStep = Math.max(minClamped, Math.min(maxClamped, rawStep));
+      const octDir = rawStep > maxClamped ? '↑' : (rawStep < minClamped ? '↓' : '');
+      const playedX = noteX - sp * 1.9;
+      html += note('tk-played', {
+        x: playedX,
+        step: clampedStep,
+        accidental: state.played.drawAccidental,
+        fill: 'var(--no)',
+        stroke: 'var(--no)'
+      });
+      if (octDir) {
+        const py = stepToY(clampedStep, middleCY, sp);
+        const dirX = playedX - sp * (state.played.drawAccidental ? 1.85 : 0.95);
+        html += `<text class="tk-played-dir" x="${dirX.toFixed(1)}" y="${(py + sp * 0.3).toFixed(1)}" font-size="${Math.round(sp * 0.85)}" font-weight="800" fill="var(--no)" text-anchor="end" font-family="var(--sans)">${octDir}</text>`;
+      }
     }
     const answered = !!(state.ok || state.played);
     html += note('tk-current', {
@@ -7812,33 +7960,8 @@ if (document.readyState === 'loading') {
     tk.hint.className = `tk-hint treino-feedback-line ${kind || ''}`;
   }
 
-  /** Rola o teclado (só na horizontal) para mostrar a tecla, se ela estiver fora da área visível. */
-  function revealKeyHorizontally(tk, midi, smooth) {
-    if (!tk) return;
-    const keyEl = tk.track.querySelector(`.piano-key[data-midi="${midi}"]`);
-    if (!keyEl) return;
-    const wrap = tk.scrollWrap;
-    const left = keyEl.offsetLeft;
-    const right = left + keyEl.offsetWidth;
-    const margin = tk.fits ? 2 : Math.min(48, wrap.clientWidth * 0.08);
-    if (left >= wrap.scrollLeft + margin && right <= wrap.scrollLeft + wrap.clientWidth - margin) return;
-    const target = Math.max(0, left - wrap.clientWidth / 2 + keyEl.offsetWidth / 2);
-    try { wrap.scrollTo({ left: target, behavior: smooth ? 'smooth' : 'auto' }); } catch (e) { wrap.scrollLeft = target; }
-  }
-
   function buildOctaveStrip(tk, t) {
-    const whites = Array.from(tk.track.querySelectorAll('.key-white'));
-    tk.whiteMidis = whites.map(el => parseInt(el.dataset.midi, 10));
-    let html = '';
-    whites.forEach((el, idx) => {
-      const midi = tk.whiteMidis[idx];
-      if (midi % 12 !== 0) return;
-      const key = ALL_KEYS.find(k => k.midi === midi);
-      if (!key) return;
-      const label = t.labelFormat === 'solfege' ? `Dó${key.octave}` : `C${key.octave}`;
-      html += `<span class="tk-oct${midi === 60 ? ' tk-oct-c4' : ''}" style="left: calc(var(--wk) * ${idx})">${label}</span>`;
-    });
-    tk.strip.innerHTML = html;
+    tk.whiteMidis = populateOctaveStrip(tk.strip, tk.track, t.labelFormat, t.showMiddleCMarker === true);
   }
 
   /** Ajusta a largura das teclas para caber a extensão da clave na tela e centraliza essa região. */
@@ -7873,51 +7996,33 @@ if (document.readyState === 'loading') {
     }
   }
 
-  /** Teclas que tocam no instante do toque (pointerdown), com vários dedos ao mesmo tempo. */
   /**
-   * Toque nas teclas do treino que distingue tocar de rolar:
-   * - o som sai ~40 ms após o toque se o dedo não começou a deslizar (rápido o bastante
-   *   para soar instantâneo e tempo suficiente para reconhecer um deslize);
-   * - se o dedo/mouse desliza na horizontal, o teclado rola, a nota é abafada e nada é avaliado;
-   * - a resposta é avaliada ao soltar ou depois de segurar a tecla parada por um instante.
+   * Disparo síncrono no pointerdown para resposta imediata de áudio e avaliação,
+   * com régua de oitavas dedicada à rolagem horizontal segura.
    */
-  const KEY_SOUND_DELAY_MS = 40;
-  const KEY_HOLD_COMMIT_MS = 160;
-  const KEY_DRAG_PX = 9;
-
   function wireGestureKeys(tk, onSound, onCommit) {
     const gestures = new Map();
 
-    const startSound = (g) => {
-      if (g.sounded || g.cancelled) return;
-      g.sounded = true;
-      g.keyEl.classList.add('active-press');
-      g.voice = onSound(g.keyObj);
-    };
-    const commit = (g) => {
-      if (g.committed || g.cancelled) return;
-      startSound(g);
-      g.committed = true;
-      onCommit(g.keyObj, g.keyEl);
-    };
-    const cancel = (g) => {
-      if (g.cancelled || g.committed) return;
-      g.cancelled = true;
-      clearTimeout(g.soundTimer);
-      clearTimeout(g.holdTimer);
+    const releaseHeld = (g, force) => {
+      if (!g || g.released) return;
+      if (!force) {
+        if (!g.voice || g.voice.pending) return;
+        if (performance.now() - g.startedAt < 180) return;
+      }
+      g.released = true;
       if (g.voice) audio.releaseNote(g.voice);
-      g.keyEl.classList.remove('active-press');
     };
-    const finish = (id) => {
+
+    const finish = (id, releaseForce) => {
       const g = gestures.get(id);
       if (!g) return;
-      clearTimeout(g.soundTimer);
-      clearTimeout(g.holdTimer);
+      releaseHeld(g, releaseForce);
       g.keyEl.classList.remove('active-press');
       gestures.delete(id);
     };
 
     tk.board.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.tk-oct-strip')) return;
       const keyEl = e.target.closest('.piano-key');
       if (!keyEl) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -7925,63 +8030,27 @@ if (document.readyState === 'loading') {
       const midi = parseInt(keyEl.dataset.midi, 10);
       const keyObj = ALL_KEYS.find(k => k.midi === midi);
       if (!keyObj) return;
-      const g = {
-        keyEl, keyObj, x: e.clientX, y: e.clientY, pointerType: e.pointerType,
-        startScroll: tk.scrollWrap.scrollLeft, sounded: false, committed: false, cancelled: false, dragging: false
-      };
+
+      audio.resume();
+      const g = { keyEl, keyObj, startedAt: performance.now(), voice: null, released: false };
       gestures.set(e.pointerId, g);
-      g.soundTimer = setTimeout(() => startSound(g), KEY_SOUND_DELAY_MS);
-      g.holdTimer = setTimeout(() => commit(g), KEY_HOLD_COMMIT_MS);
+      keyEl.classList.add('active-press');
+      g.voice = onSound(keyObj);
+      onCommit(keyObj, keyEl);
     });
 
-    tk.board.addEventListener('pointermove', (e) => {
-      const g = gestures.get(e.pointerId);
-      if (!g) return;
-      const dx = e.clientX - g.x;
-      const dy = e.clientY - g.y;
-      if (!g.dragging && !g.committed && Math.abs(dx) > KEY_DRAG_PX && Math.abs(dx) > Math.abs(dy)) {
-        g.dragging = true;
-        cancel(g);
-      }
-      // No toque o navegador rola sozinho; com mouse, rolamos à mão
-      if (g.dragging && g.pointerType === 'mouse') {
-        tk.scrollWrap.scrollLeft = g.startScroll - dx;
-      }
-    });
-
-    tk.board.addEventListener('pointerup', (e) => {
-      const g = gestures.get(e.pointerId);
-      if (!g) return;
-      if (!g.cancelled) commit(g);
-      finish(e.pointerId);
-    });
-    // O navegador assumiu o gesto (rolagem nativa no toque): não é uma nota
-    tk.board.addEventListener('pointercancel', (e) => {
-      const g = gestures.get(e.pointerId);
-      if (g) cancel(g);
-      finish(e.pointerId);
+    tk.board.addEventListener('pointerup', (e) => finish(e.pointerId, false));
+    tk.board.addEventListener('pointercancel', (e) => finish(e.pointerId, true));
+    tk.board.addEventListener('pointerleave', (e) => {
+      if (e.target === tk.board) finish(e.pointerId, false);
     });
     tk.board.addEventListener('contextmenu', (e) => { if (e.target.closest('.piano-key')) e.preventDefault(); });
 
-    // Faixa de oitavas: com mouse, arrastar rola (no toque a rolagem é nativa)
-    let drag = null;
-    tk.strip.addEventListener('pointerdown', (e) => {
-      if (e.pointerType !== 'mouse') return;
-      drag = { x: e.clientX, left: tk.scrollWrap.scrollLeft, id: e.pointerId };
-      try { tk.strip.setPointerCapture(e.pointerId); } catch (err) {}
-    });
-    tk.strip.addEventListener('pointermove', (e) => {
-      if (!drag || e.pointerId !== drag.id) return;
-      tk.scrollWrap.scrollLeft = drag.left - (e.clientX - drag.x);
-    });
-    const endDrag = () => { drag = null; };
-    tk.strip.addEventListener('pointerup', endDrag);
-    tk.strip.addEventListener('pointercancel', endDrag);
+    wireOctaveStripScroll(tk.strip, tk.scrollWrap);
   }
 
   function mountTecladoStage(stage) {
     const t = modState.training;
-    const p = t.currentPrompt;
     const el = document.createElement('div');
     el.className = 'tk-stage';
     el.innerHTML = `
@@ -7996,6 +8065,7 @@ if (document.readyState === 'loading') {
           ${t.focusErrors ? '<span class="chip chip-erro">Foco nos mais errados</span>' : ''}
         </div>
         <button id="btnEndTrainingSession" type="button" class="btn-mini btn-mini-danger tk-end">Encerrar</button>
+        <button id="btnFocusCfg" type="button" class="tk-cfg" aria-label="Configurações" title="Configurações"><svg class="ic" aria-hidden="true"><use href="#i-config"/></svg></button>
       </div>
       <div class="tk-staff">
         <svg data-role="trainer-staff-svg" role="img" aria-label="Nota para identificar e tocar no teclado" preserveAspectRatio="xMidYMid meet"><g data-role="tk-static"></g><g data-role="tk-notes" class="tk-notes"></g></svg>
@@ -8004,7 +8074,7 @@ if (document.readyState === 'loading') {
       <div class="tk-keyboard piano-panel piano-panel-stage">
         <div class="piano-scroll-container tk-scroll">
           <div class="tk-board">
-            <div class="tk-oct-strip" aria-hidden="true"></div>
+            <div class="tk-oct-strip" aria-label="Régua de oitavas — arraste para rolar o teclado"></div>
             <div class="tk-flags" aria-hidden="true"></div>
             <div class="piano-keys-track"></div>
           </div>
@@ -8032,6 +8102,7 @@ if (document.readyState === 'loading') {
     stage._tk = tk;
 
     el.querySelector('#btnEndTrainingSession').addEventListener('click', finishTrainingSession);
+    el.querySelector('#btnFocusCfg').addEventListener('click', () => openSettingsDialog('teclado'));
     el.querySelector('[data-role="tk-exit"]').addEventListener('click', () => setFocusMode(false));
     el.querySelector('[data-role="tk-skip"]').addEventListener('click', () => {
       if (t.isAdvancing || t.ended) return;
@@ -8043,16 +8114,16 @@ if (document.readyState === 'loading') {
       audio.playNote(key.freq);
       evaluateKeyboardAnswer(key.midi, keyEl, src);
     };
+    tk.track._afterRender = () => { buildOctaveStrip(tk, t); fitTrainerKeyboard(tk, t, false); };
     renderPianoTrackKeys(tk.track, {
       mode: 'training',
       range: t.pianoRange,
       labelFormat: t.labelFormat,
       showLabels: t.showKeyLabels,
+      showMiddleC: t.showMiddleCMarker,
       fluid: true,
       onKeyActivated: onKey
     });
-    tk.track._afterRender = () => { buildOctaveStrip(tk, t); fitTrainerKeyboard(tk, t, false); };
-    buildOctaveStrip(tk, t);
     wireGestureKeys(tk, (key) => audio.playNote(key.freq), (key, keyEl) => evaluateKeyboardAnswer(key.midi, keyEl, 'pointer'));
     fitTrainerKeyboard(tk, t, true);
 
@@ -8077,7 +8148,6 @@ if (document.readyState === 'loading') {
     if (t.respondidas === 0 && !opts.leaving) {
       setTrainerHint(tk, 'Toque no teclado a nota destacada na pauta.', 'neutro');
     }
-    if (!tk.fits) revealKeyHorizontally(tk, p.midi, true);
   }
 
   function getTecladoStage() {
@@ -8165,7 +8235,6 @@ if (document.readyState === 'loading') {
       if (correctEl) {
         correctEl.classList.add('highlight-sounding');
         setTimeout(() => correctEl.classList.remove('highlight-sounding'), 1300);
-        revealKeyHorizontally(tk, target.midi, true);
         showKeyFlag(tk, target.midi, targetName, 'certa');
       }
       tk.staffBox.classList.remove('staff-hit-err');
@@ -8742,7 +8811,8 @@ if (document.readyState === 'loading') {
 
     applyStoredPrefs();
     const t = modState.training;
-    t.showKeyLabels = getCfgFlag('showKeyLabels', true);
+    t.showKeyLabels = getCfgFlag('showKeyLabels', false);
+    t.showMiddleCMarker = getCfgFlag('showMiddleCMarker', false);
     if (options.initialMode) t.mode = options.initialMode;
     if (options.initialClef) t.clef = options.initialClef;
     if (typeof options.focusErrors === 'boolean') t.focusErrors = options.focusErrors;
@@ -8780,17 +8850,6 @@ if (document.readyState === 'loading') {
 
     const rightTools = document.createElement('div');
     rightTools.className = 'treino-top-actions';
-
-    // Resumo da sessão: abre a central de configurações já na seção Treino
-    const cfgBtn = document.createElement('button');
-    cfgBtn.type = 'button';
-    cfgBtn.className = 'btn-mini treino-cfg-toggle';
-    cfgBtn.id = 'btnSessionCfg';
-    cfgBtn.title = 'Ajustar clave, armadura e tamanho da sessão';
-    cfgBtn.setAttribute('aria-label', 'Configurações do treino');
-    cfgBtn.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-config"/></svg><span data-role="cfg-summary"></span>';
-    cfgBtn.addEventListener('click', () => openSettingsDialog('treino'));
-    rightTools.appendChild(cfgBtn);
 
     const restartBtn = document.createElement('button');
     restartBtn.type = 'button';
@@ -8831,7 +8890,6 @@ if (document.readyState === 'loading') {
         b.classList.toggle('active', on);
         b.setAttribute('aria-pressed', on ? 'true' : 'false');
       });
-      refreshTrainingSummary();
     }
 
     syncConfigVisibility();
@@ -8852,7 +8910,8 @@ if (document.readyState === 'loading') {
         semitoneShift: modState.tool.semitoneShift,
         currentKeyId: modState.tool.currentKey ? modState.tool.currentKey.id : null,
         pianoRange: modState.tool.pianoRange,
-        showKeyLabels: modState.tool.showKeyLabels
+        showKeyLabels: modState.tool.showKeyLabels,
+        showMiddleCMarker: modState.tool.showMiddleCMarker
       },
       training: {
         mode: t.mode,
@@ -8870,6 +8929,7 @@ if (document.readyState === 'loading') {
         ended: t.ended,
         isAdvancing: t.isAdvancing,
         showKeyLabels: t.showKeyLabels,
+        showMiddleCMarker: t.showMiddleCMarker,
         placedStep: t.placedStep,
         placedAcc: t.placedAcc,
         builderType: t.builderType,
@@ -8890,6 +8950,7 @@ if (document.readyState === 'loading') {
   }
 
   function cleanup() {
+    audio.cancelSequences();
     if (modState.training.advanceTimer) {
       clearTimeout(modState.training.advanceTimer);
       modState.training.advanceTimer = null;

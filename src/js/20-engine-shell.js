@@ -175,7 +175,8 @@ function estadoVazio() {
     },
     cfg: {
       ultimoTopico: TOP[0] ? TOP[0].id : 'leitura-claves',
-      showKeyLabels: true,
+      showKeyLabels: false,
+      showMiddleCMarker: false,
       midiEchoAudio: true
     }
   };
@@ -246,7 +247,11 @@ function limparEstado(o) {
   if (o.cfg && typeof o.cfg === 'object' && !Array.isArray(o.cfg)) {
     Object.keys(o.cfg).forEach(function (ck) {
       if (chaveProibida(ck)) return;
-      s.cfg[ck] = o.cfg[ck];
+      if (ck === 'showKeyLabels' || ck === 'showMiddleCMarker') {
+        s.cfg[ck] = o.cfg[ck] === true;
+        return;
+      }
+      if (o.cfg[ck] !== undefined) s.cfg[ck] = o.cfg[ck];
     });
   }
   return s;
@@ -300,6 +305,38 @@ function cardsErrados(lista) { return (lista || CARDS).filter(function (c) { ret
 function cardDominado(id) { return !!(S.cards[id] && S.cards[id].b >= 3); }
 
 /* ---------- Estatísticas de Treino Prático (Contrato Seção 11) ---------- */
+var _treinoPersistTimer = null;
+var _treinoPersistDirty = false;
+
+function cancelTreinoPersist() {
+  if (_treinoPersistTimer !== null) {
+    clearTimeout(_treinoPersistTimer);
+    _treinoPersistTimer = null;
+  }
+  _treinoPersistDirty = false;
+}
+
+function flushTreinoPersist() {
+  if (_treinoPersistTimer !== null) {
+    clearTimeout(_treinoPersistTimer);
+    _treinoPersistTimer = null;
+  }
+  if (!_treinoPersistDirty) return;
+  _treinoPersistDirty = false;
+  salvar();
+  atualizarNav();
+  atualizarPaineis();
+}
+
+function scheduleTreinoPersist() {
+  _treinoPersistDirty = true;
+  if (_treinoPersistTimer !== null) return;
+  _treinoPersistTimer = setTimeout(function () {
+    _treinoPersistTimer = null;
+    flushTreinoPersist();
+  }, 32);
+}
+
 function registrarTreinoResultado(ev) {
   if (!ev || !ev.itemKey) return;
   var key = String(ev.itemKey);
@@ -325,9 +362,7 @@ function registrarTreinoResultado(ev) {
     reg.lastMiss = new Date().toISOString();
   }
   S.treino.erros[key] = reg;
-  salvar();
-  atualizarNav();
-  atualizarPaineis();
+  scheduleTreinoPersist();
 }
 
 function registrarSessaoTreino(ev) {
@@ -346,9 +381,8 @@ function registrarSessaoTreino(ev) {
     pct: pct
   });
   if (S.treino.historico.length > 100) S.treino.historico = S.treino.historico.slice(-100);
-  salvar();
-  atualizarNav();
-  atualizarPaineis();
+  _treinoPersistDirty = true;
+  flushTreinoPersist();
 }
 
 function treinoErrosOrdenados() {
@@ -1414,6 +1448,7 @@ function confirmarDialogo(titulo, texto, rotulo, aoConfirmar) {
 }
 
 function exportarProgresso() {
+  flushTreinoPersist();
   var blob = new Blob([JSON.stringify({ plataforma: KEY, exportadoEm: new Date().toISOString(), estado: S }, null, 2)], { type: 'application/json' });
   var url = URL.createObjectURL(blob);
   var a = h('a', { href: url, download: 'progresso-' + KEY + '-' + hoje() + '.json' });
@@ -1429,6 +1464,7 @@ function importarProgresso(arquivo, msg) {
       var o = JSON.parse(rd.result);
       if (!o || typeof o !== 'object' || !o.estado || typeof o.estado !== 'object') throw new Error('formato');
       if (o.plataforma && o.plataforma !== KEY) { msg.textContent = 'Este arquivo pertence a outra plataforma e não foi importado.'; return; }
+      cancelTreinoPersist();
       S = limparEstado(o.estado); salvar();
       aplicarTema(temaEfetivo()); aplicarAcento();
       SESS = {}; fecharDialogo(); rota(); aviso('Progresso importado com sucesso.');
@@ -1445,6 +1481,7 @@ function limparTodosDados() {
     'Isso apaga os blocos estudados, avaliações dos flashcards, histórico do treino prático e caderno de erros. Não é possível desfazer.',
     'Sim, limpar dados',
     function () {
+      cancelTreinoPersist();
       S = estadoVazio();
       try { localStorage.removeItem(KEY); } catch (e) { SEM_ARMAZENAMENTO = true; }
       SESS = {};
@@ -1621,6 +1658,7 @@ var TITULOS = {
 };
 
 function rota() {
+  flushTreinoPersist();
   TIMERS.forEach(function (t) { clearInterval(t); }); TIMERS = []; TECLAS = null;
   if (window.PianoModules && typeof window.PianoModules.cleanup === 'function') window.PianoModules.cleanup();
   ROTA = lerRota();
@@ -1712,6 +1750,10 @@ function iniciar() {
     if (TECLAS) TECLAS(e);
   });
   window.addEventListener('hashchange', rota);
+  window.addEventListener('pagehide', flushTreinoPersist);
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) flushTreinoPersist();
+  });
   if (SEM_ARMAZENAMENTO) aviso('Este navegador não salva o progresso automaticamente. Use “Progresso e backup” para exportar.');
   rota();
 }
@@ -1734,6 +1776,8 @@ window.atualizarNav = atualizarNav;
 window.atualizarPaineis = atualizarPaineis;
 window.registrarTreinoResultado = registrarTreinoResultado;
 window.registrarSessaoTreino = registrarSessaoTreino;
+window.flushTreinoPersist = flushTreinoPersist;
+window.cancelTreinoPersist = cancelTreinoPersist;
 window.registrarModulo = registrarModulo;
 window.ir = ir;
 window.limpo = limpo;

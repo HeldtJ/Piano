@@ -30,10 +30,14 @@ from playwright.sync_api import sync_playwright
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HTML_PATH = os.path.join(REPO_ROOT, "index.html")
 BACKUP_PATH = os.path.join(REPO_ROOT, "Guia_Piano_Partituras_v1_backup.html")
-SKILL_PATH = os.path.join(os.path.dirname(REPO_ROOT), "plataforma-estudos-medicina_Reference.skill")
+BACKUP_CLONE_PATH = r"C:\Users\recjv\Documents\Projects\PianoPractice\BackupClone_1"
+README_PATH = os.path.join(REPO_ROOT, "README.md")
+SW_PATH = os.path.join(REPO_ROOT, "sw.js")
+SKILL_PATH = r"C:\Users\recjv\Documents\1-Medicina\Recursos_Aprendizado\plataforma-estudos-medicina_Reference.skill"
 
-EXPECTED_SKILL_SHA256 = "474758d0481fed40f1932e7ffa2d4d4ece7532df94d98154baab495bcf6fbcb6"
+EXPECTED_SKILL_SHA256 = "222ffc2d56b382593e45eeb213bdbb4ead6f11927eba6dcb656fb3fda3e987c3"
 EXPECTED_BACKUP_BYTES = 218100
+EXPECTED_BACKUP_CLONE_FILES = 225
 STORAGE_KEY = "guia_piano_partituras_v2"
 
 
@@ -107,7 +111,7 @@ def assert_no_horizontal_overflow(page, label: str, runner: TestRunner):
 
 
 def test_1_integrity_and_backup(runner: TestRunner):
-    print("\n[1] Integrity, PWA Assets & Skill SHA-256")
+    print("\n[1] Integrity, Backup, PWA Assets, Skill SHA-256 & README")
     if os.path.isfile(BACKUP_PATH):
         backup_size = os.path.getsize(BACKUP_PATH)
         runner.check(
@@ -116,18 +120,33 @@ def test_1_integrity_and_backup(runner: TestRunner):
             f"got {backup_size} bytes",
         )
 
-    if os.path.isfile(SKILL_PATH):
-        actual_sha = sha256_file(SKILL_PATH)
-        runner.check(
-            "Reference skill SHA-256 unchanged",
-            actual_sha == EXPECTED_SKILL_SHA256,
-            f"got {actual_sha}",
-        )
+    runner.check("BackupClone_1 directory exists", os.path.isdir(BACKUP_CLONE_PATH), BACKUP_CLONE_PATH)
+    clone_file_count = sum(len(files) for _, _, files in os.walk(BACKUP_CLONE_PATH))
+    runner.check(
+        f"BackupClone_1 non-empty and matches baseline ({EXPECTED_BACKUP_CLONE_FILES} files)",
+        clone_file_count >= EXPECTED_BACKUP_CLONE_FILES,
+        f"got {clone_file_count} files",
+    )
+
+    runner.check("Reference skill file exists", os.path.isfile(SKILL_PATH), SKILL_PATH)
+    actual_sha = sha256_file(SKILL_PATH)
+    runner.check(
+        "Reference skill SHA-256 unchanged",
+        actual_sha == EXPECTED_SKILL_SHA256,
+        f"got {actual_sha}",
+    )
 
     runner.check("Built index.html exists", os.path.isfile(HTML_PATH), HTML_PATH)
     for pwa_rel in ("manifest.webmanifest", "sw.js", "favicon.ico", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-512-maskable.png", "icons/apple-touch-icon.png"):
         p = os.path.join(REPO_ROOT, *pwa_rel.split("/"))
         runner.check(f"PWA asset exists ({pwa_rel})", os.path.isfile(p), p)
+    with open(SW_PATH, "r", encoding="utf-8") as f:
+        sw_src = f.read()
+    runner.check(
+        "sw.js bumped to CACHE_VERSION v10+",
+        re.search(r"CACHE_VERSION\s*=\s*['\"]v1\d+['\"]", sw_src) is not None,
+        sw_src[:200],
+    )
     with open(HTML_PATH, "r", encoding="utf-8") as f:
         html_src = f.read()
     runner.check(
@@ -141,9 +160,38 @@ def test_1_integrity_and_backup(runner: TestRunner):
         "Found 'bemolis' typo or missing 'bemóis'",
     )
     runner.check(
+        "Built HTML contains @media print rules",
+        "@media print" in html_src,
+        "Missing @media print in built index.html",
+    )
+    runner.check(
+        "Built HTML contains no dead .midi-pill-btn class",
+        ".midi-pill-btn" not in html_src,
+        "Found dead .midi-pill-btn in built index.html",
+    )
+    runner.check(
+        "Built HTML contains no redundant #btnSessionCfg",
+        "btnSessionCfg" not in html_src,
+        "Found redundant btnSessionCfg in built index.html",
+    )
+    runner.check(
         "No .apk artifacts generated in working directory",
         not any(fn.lower().endswith(".apk") for fn in os.listdir(REPO_ROOT)),
-        "Found .apk file in Guia_Piano_Partituras/",
+        "Found .apk file in PianoPractice/",
+    )
+
+    runner.check("README.md exists", os.path.isfile(README_PATH), README_PATH)
+    with open(README_PATH, "r", encoding="utf-8") as f:
+        readme_src = f.read()
+    runner.check(
+        "README.md documents exact BackupClone_1 path",
+        BACKUP_CLONE_PATH in readme_src,
+        f"Missing {BACKUP_CLONE_PATH}",
+    )
+    runner.check(
+        "README.md includes error-to-solution documentation section",
+        ("erros" in readme_src.lower() and ("soluções" in readme_src.lower() or "solucoes" in readme_src.lower())),
+        "Missing error-to-solution documentation in README.md",
     )
 
 
@@ -158,17 +206,19 @@ def test_2_responsive_and_theme_parity(browser, runner: TestRunner):
     page.goto(url)
     page.wait_for_timeout(450)
 
-    # Check light theme tokens
+    # Check light theme tokens + Sans typography on headings
     light_tokens = page.evaluate("""() => {
       const s = getComputedStyle(document.documentElement);
       const m = document.querySelector('meta[name="theme-color"]');
+      const h1 = document.querySelector('h1');
       return {
         theme: document.documentElement.getAttribute('data-theme'),
         bg: s.getPropertyValue('--bg').trim().toLowerCase(),
         surf: s.getPropertyValue('--surf').trim().toLowerCase(),
         tx: s.getPropertyValue('--tx').trim().toLowerCase(),
         bodyBg: getComputedStyle(document.body).backgroundColor,
-        meta: m ? m.getAttribute('content').toLowerCase() : ''
+        meta: m ? m.getAttribute('content').toLowerCase() : '',
+        h1Font: h1 ? getComputedStyle(h1).fontFamily.toLowerCase() : ''
       };
     }""")
     runner.check("Light theme active initially", light_tokens["theme"] == "light", str(light_tokens))
@@ -176,6 +226,11 @@ def test_2_responsive_and_theme_parity(browser, runner: TestRunner):
     runner.check("Light --surf is #ffffff", light_tokens["surf"] in ("#ffffff", "#fff"), str(light_tokens))
     runner.check("Light --tx is #1b1f27", light_tokens["tx"] == "#1b1f27", str(light_tokens))
     runner.check("Light meta theme-color is #f7f6f2", light_tokens["meta"] == "#f7f6f2", str(light_tokens))
+    runner.check(
+        "Heading h1 preserves Sans font family",
+        any(tok in light_tokens["h1Font"] for tok in ("system-ui", "segoe ui", "roboto", "sans-serif")),
+        str(light_tokens["h1Font"]),
+    )
 
     # Toggle to dark theme
     set_theme(page, "dark")
@@ -508,9 +563,12 @@ def wait_not_advancing(page):
 
 
 def open_settings(page, section=None):
-    """Abre a central de configurações (engrenagem do topo), se ainda não estiver aberta."""
+    """Abre a central de configurações (engrenagem do topo ou do modo foco), se ainda não estiver aberta."""
     if page.locator("dialog#dialogo.cfg-sheet[open]").count() == 0:
-        page.click("#btn-config")
+        if page.locator("#btnFocusCfg").count() > 0 and page.locator("#btnFocusCfg").first.is_visible():
+            page.locator("#btnFocusCfg").first.click()
+        else:
+            page.click("#btn-config")
         page.wait_for_timeout(150)
     if section:
         chip = page.locator(f"#dialogo .cfg-nav-chip[data-sec='{section}']").first
@@ -596,26 +654,54 @@ def test_6_practical_training_and_c4_fix(browser, runner: TestRunner):
     page.goto(file_url(HTML_PATH))
     page.wait_for_timeout(350)
 
+    # R3 clean-state defaults: key labels & Middle C marker start OFF in both #/x-partitura and #/treino
+    goto_hash(page, "#/x-partitura", 300)
+    runner.check(
+        "Tool clean state hides key labels by default (.piano-keys-track.labels-hidden)",
+        page.locator(".piano-keys-track.labels-hidden").count() >= 1,
+    )
+    runner.check(
+        "Tool clean state has Middle C markers OFF by default",
+        page.locator(".piano-key.is-middle-c, .middle-c-marker, .middle-c-tag, .tk-oct-c4").count() == 0,
+    )
+
     goto_hash(page, "#/treino", 350)
 
     # Ensure keyboard mode is active
     page.locator("button[data-tmode='teclado']").first.click()
     page.wait_for_timeout(250)
 
-    # Verify C4 marker
-    c4_key = page.locator(".piano-key.is-middle-c[data-midi='60']")
-    runner.check("Keyboard has Middle C marker (.is-middle-c[data-midi='60'])", c4_key.count() == 1)
-
-    # Verify key label toggle (now in the settings panel only)
-    runner.check("No settings buttons inside the keyboard dock", page.locator(".piano-panel button:has-text('nomes das teclas'), .piano-panel .btn-mini-icon").count() == 0)
-    before_lbl = page.locator(".piano-keys-track.labels-hidden").count()
-    cfg_check(page, "cfgShowKeyLabels", False, 150)
-    after_lbl = page.locator(".piano-keys-track.labels-hidden").count()
-    runner.check("Key label switch in settings hides key names", before_lbl == 0 and after_lbl == 1, f"{before_lbl} -> {after_lbl}")
+    # Verify R3 clean-state defaults in #/treino and Settings-only toggles
+    runner.check(
+        "No quick-toggle buttons inside the keyboard dock or training bar",
+        page.locator(".piano-panel button:has-text('nomes das teclas'), .piano-panel button:has-text('Dó central'), .piano-panel .btn-mini-icon, .treino-top-bar button:has-text('nomes das teclas')").count() == 0,
+    )
+    runner.check(
+        "Clean initial state hides key labels by default (.piano-keys-track.labels-hidden)",
+        page.locator(".piano-keys-track.labels-hidden").count() == 1,
+    )
+    runner.check(
+        "Clean initial state has Middle C markers OFF by default",
+        page.locator(".piano-key.is-middle-c, .middle-c-marker, .middle-c-tag, .tk-oct-c4").count() == 0,
+    )
     cfg_check(page, "cfgShowKeyLabels", True, 150)
+    runner.check(
+        "Enabling cfgShowKeyLabels in Settings shows key names",
+        page.locator(".piano-keys-track.labels-hidden").count() == 0,
+    )
+    cfg_check(page, "cfgShowMiddleC", True, 150)
+    runner.check(
+        "Enabling cfgShowMiddleC in Settings displays Middle C markers (.is-middle-c, .middle-c-marker, .tk-oct-c4)",
+        page.locator(".piano-key.is-middle-c[data-midi='60']").count() == 1
+        and page.locator(".middle-c-marker").count() == 1
+        and page.locator(".tk-oct-c4").count() == 1,
+    )
+    cfg_check(page, "cfgShowMiddleC", False, 150)
+    cfg_check(page, "cfgShowKeyLabels", False, 150)
+    c4_key = page.locator(".piano-key[data-midi='60']").first
 
-    # Verify unlimited session; scrolling the keyboard (drag on the octave strip) does NOT score.
-    # Keys themselves answer on press (pointerdown), like a real piano.
+    # Verify unlimited session; scrolling the keyboard (drag/tap on the octave strip) does NOT score.
+    # Keys themselves answer synchronously on press (pointerdown), like a real piano.
     cfg_select(page, "Quantidade de itens na sessão", "unlimited")
 
     resp_before = get_train_state(page).get("respondidas", 0)
@@ -639,21 +725,20 @@ def test_6_practical_training_and_c4_fix(browser, runner: TestRunner):
         f"respondidas {resp_before}->{resp_after}, scrollLeft {scroll_before}->{scroll_after}",
     )
 
-    # Dragging horizontally across the keys scrolls the keyboard and does NOT play/score
+    # Dragging the octave strip back also scrolls cleanly without scoring; tapping it does not score
     resp_b = get_train_state(page).get("respondidas", 0)
     sc_b = page.evaluate("() => document.querySelector('.tk-scroll').scrollLeft")
-    sbox = page.locator(".tk-scroll").first.bounding_box()
-    kx = sbox["x"] + sbox["width"] / 2
-    ky = sbox["y"] + sbox["height"] * 0.85
-    page.mouse.move(kx, ky)
+    page.mouse.move(cx, cy)
     page.mouse.down()
-    page.mouse.move(kx + 80, ky, steps=4)
+    page.mouse.move(cx + 80, cy, steps=4)
     page.mouse.up()
-    page.wait_for_timeout(250)
+    page.wait_for_timeout(150)
+    page.mouse.click(cx, cy)
+    page.wait_for_timeout(150)
     resp_a = get_train_state(page).get("respondidas", 0)
     sc_a = page.evaluate("() => document.querySelector('.tk-scroll').scrollLeft")
     runner.check(
-        "Dragging across the keys scrolls without registering an answer",
+        "Octave ruler drag & tap scroll without registering an answer",
         resp_a == resp_b and sc_a != sc_b,
         f"respondidas {resp_b}->{resp_a}, scrollLeft {sc_b}->{sc_a}",
     )
@@ -680,7 +765,7 @@ def test_6_practical_training_and_c4_fix(browser, runner: TestRunner):
     st_c4 = find_target_prompt(
         page,
         lambda s: (s.get("currentPrompt") or {}).get("midi") == 60,
-        max_steps=45,
+        max_steps=160,
         clef="treble",
         key_sig="c-major",
         key_affects=False,
@@ -1416,6 +1501,576 @@ def test_9_stable_training_stage(browser, runner: TestRunner):
         ctx.close()
 
 
+AUDIO_SPY_INIT_JS = """
+(() => {
+  window.__audioSpy = {
+    instances: [],
+    events: [],
+    initialState: window.__spyInitialAudioState || 'running',
+    setInitialState(s) { this.initialState = s; },
+    resetEvents() { this.events.length = 0; }
+  };
+  window.__pdStart = 0;
+  Object.defineProperty(window, '__inPointerDown', {
+    get() { return !!(window.event && window.event.type === 'pointerdown'); },
+    configurable: true
+  });
+  window.addEventListener('pointerdown', () => {
+    window.__pdStart = performance.now();
+  }, true);
+
+  function mkParam(val) {
+    return {
+      value: val,
+      setValueAtTime() {},
+      linearRampToValueAtTime() {},
+      setTargetAtTime() {},
+      cancelScheduledValues() {},
+      cancelAndHoldAtTime() {}
+    };
+  }
+  class FakeAudioContext {
+    constructor(opts) {
+      this.opts = opts || {};
+      this.state = window.__spyInitialAudioState || 'running';
+      this.currentTime = 0.25;
+      this.baseLatency = 0.01;
+      this.outputLatency = 0.02;
+      this.destination = {};
+      this._listeners = {};
+      window.__audioSpy.instances.push(this);
+      window.__audioSpy.events.push({ type: 'ctor', state: this.state, syncInPointerDown: !!window.__inPointerDown });
+    }
+    addEventListener(ev, fn) {
+      (this._listeners[ev] = this._listeners[ev] || []).push(fn);
+    }
+    resume() {
+      const sync = !!window.__inPointerDown;
+      window.__audioSpy.events.push({ type: 'resume', prevState: this.state, syncInPointerDown: sync, dt: sync ? (performance.now() - window.__pdStart) : null });
+      return Promise.resolve().then(() => {
+        this.state = 'running';
+        (this._listeners.statechange || []).forEach(fn => fn());
+      });
+    }
+    createGain() { return { gain: mkParam(1), connect() {}, disconnect() {} }; }
+    createDynamicsCompressor() {
+      return { threshold: mkParam(-14), knee: mkParam(12), ratio: mkParam(3), attack: mkParam(0.002), release: mkParam(0.18), connect() {} };
+    }
+    createBiquadFilter() { return { type: 'lowpass', Q: mkParam(0.4), frequency: mkParam(1000), connect() {}, disconnect() {} }; }
+    createPeriodicWave() { return {}; }
+    createOscillator() {
+      const sync = !!window.__inPointerDown;
+      const keysCount = document.querySelectorAll('.piano-key').length;
+      window.__audioSpy.events.push({
+        type: 'osc',
+        state: this.state,
+        syncInPointerDown: sync,
+        dt: sync ? (performance.now() - window.__pdStart) : null,
+        keysCount
+      });
+      return {
+        type: 'triangle',
+        frequency: mkParam(440),
+        detune: mkParam(0),
+        setPeriodicWave() {},
+        connect() {},
+        start() {},
+        stop() {},
+        onended: null
+      };
+    }
+  }
+  window.AudioContext = FakeAudioContext;
+  window.webkitAudioContext = FakeAudioContext;
+})();
+"""
+
+
+def test_10_r2_no_autoscroll_and_octave_ruler(browser, runner: TestRunner):
+    print("\n[10] R2 No Keyboard Auto-Scroll & Octave Ruler (390x844 + Partitura)")
+    ctx = browser.new_context(viewport={"width": 390, "height": 844})
+    ctx.add_init_script("window.__spyInitialAudioState = 'running';")
+    ctx.add_init_script(AUDIO_SPY_INIT_JS)
+    page = ctx.new_page()
+    errors, ext_reqs = attach_monitors(page)
+    page.goto(file_url(HTML_PATH))
+    page.wait_for_timeout(350)
+
+    # 1) Check Octave Ruler in #/treino
+    goto_hash(page, "#/treino", 350)
+    page.locator("button[data-tmode='teclado']").first.click()
+    page.wait_for_timeout(250)
+    cfg_select(page, "Quantidade de itens na sessão", "unlimited", 200)
+    wait_not_advancing(page)
+
+    strip = page.locator(".tk-oct-strip").first
+    runner.check("[treino 390x844] octave ruler visible", strip.is_visible())
+    sbox = strip.bounding_box()
+    runner.check("[treino 390x844] octave ruler height >= 44px", sbox is not None and sbox["height"] >= 44, str(sbox))
+    runner.check(
+        "[treino 390x844] octave ruler renders octave & half-octave ticks",
+        page.locator(".tk-oct-strip .tk-oct").count() >= 5 and page.locator(".tk-oct-strip .tk-oct-tick").count() >= 2,
+    )
+
+    # Drag + tap octave ruler -> scrolls horizontally, zero audio, zero answers
+    page.evaluate("() => window.__audioSpy.resetEvents()")
+    resp_0 = get_train_state(page).get("respondidas", 0)
+    sc_0 = page.evaluate("() => { const w = document.querySelector('.tk-scroll'); w.scrollLeft = 220; return w.scrollLeft; }")
+    cx = sbox["x"] + sbox["width"] / 2
+    cy = sbox["y"] + sbox["height"] / 2
+    page.mouse.move(cx, cy)
+    page.mouse.down()
+    page.mouse.move(cx - 80, cy, steps=5)
+    page.mouse.up()
+    page.wait_for_timeout(120)
+    page.mouse.click(cx, cy)
+    page.wait_for_timeout(150)
+    sc_1 = page.evaluate("() => document.querySelector('.tk-scroll').scrollLeft")
+    resp_1 = get_train_state(page).get("respondidas", 0)
+    osc_ruler = page.evaluate("() => window.__audioSpy.events.filter(e => e.type === 'osc').length")
+    runner.check(
+        "[treino 390x844] octave ruler drag scrolls without scoring or playing audio",
+        sc_1 != sc_0 and resp_1 == resp_0 and osc_ruler == 0,
+        f"scrollLeft {sc_0}->{sc_1}, resp {resp_0}->{resp_1}, osc={osc_ruler}",
+    )
+
+    # 2) Zero auto-scroll on prompt changes (!tk.fits at 390x844): Pular, wrong-octave miss, correct hit
+    fits = page.evaluate("() => { const w = document.querySelector('.tk-scroll'); return w.scrollWidth <= w.clientWidth + 1; }")
+    runner.check("[treino 390x844] keyboard overflows horizontally (!tk.fits)", not fits)
+
+    locked_scroll = page.evaluate("() => { const w = document.querySelector('.tk-scroll'); w.scrollLeft = 18; return w.scrollLeft; }")
+    # Pular
+    page.locator("[data-role='tk-skip']").first.click()
+    page.wait_for_timeout(180)
+    sc_after_skip = page.evaluate("() => document.querySelector('.tk-scroll').scrollLeft")
+    runner.check(
+        "[treino 390x844] 'Pular' keeps scrollLeft unchanged (Delta=0px)",
+        sc_after_skip == locked_scroll,
+        f"{locked_scroll} -> {sc_after_skip}",
+    )
+
+    # Wrong-octave miss (use C2=36 or C6=84 away from current prompt, via dispatch pointerdown so Playwright does not scroll)
+    st_cur = get_train_state(page)
+    t_midi = st_cur["currentPrompt"]["midi"]
+    wrong_midi = 36 if t_midi != 36 else 84
+    wkey = page.locator(f".piano-key[data-midi='{wrong_midi}']").first
+    wkey.dispatch_event("pointerdown", {"pointerId": 1, "pointerType": "mouse", "button": 0, "bubbles": True})
+    wkey.dispatch_event("pointerup", {"pointerId": 1, "pointerType": "mouse", "button": 0, "bubbles": True})
+    wait_not_advancing(page)
+    page.wait_for_timeout(150)
+    sc_after_miss = page.evaluate("() => document.querySelector('.tk-scroll').scrollLeft")
+    runner.check(
+        "[treino 390x844] wrong-octave miss keeps scrollLeft unchanged (Delta=0px)",
+        sc_after_miss == locked_scroll,
+        f"{locked_scroll} -> {sc_after_miss}",
+    )
+
+    # Correct hit
+    t_midi2 = get_train_state(page)["currentPrompt"]["midi"]
+    ckey = page.locator(f".piano-key[data-midi='{t_midi2}']").first
+    ckey.dispatch_event("pointerdown", {"pointerId": 1, "pointerType": "mouse", "button": 0, "bubbles": True})
+    ckey.dispatch_event("pointerup", {"pointerId": 1, "pointerType": "mouse", "button": 0, "bubbles": True})
+    wait_not_advancing(page)
+    page.wait_for_timeout(150)
+    sc_after_hit = page.evaluate("() => document.querySelector('.tk-scroll').scrollLeft")
+    runner.check(
+        "[treino 390x844] correct hit keeps scrollLeft unchanged (Delta=0px)",
+        sc_after_hit == locked_scroll,
+        f"{locked_scroll} -> {sc_after_hit}",
+    )
+
+    # 3) Check Octave Ruler in #/x-partitura
+    goto_hash(page, "#/x-partitura", 350)
+    p_strip = page.locator(".piano-board .tk-oct-strip").first
+    page.evaluate("() => { const el = document.querySelector('.piano-board .tk-oct-strip'); if (el) el.scrollIntoView({ block: 'center', inline: 'nearest' }); }")
+    page.wait_for_timeout(150)
+    runner.check("[partitura 390x844] octave ruler visible", p_strip.is_visible())
+    p_box = p_strip.bounding_box()
+    p_sc_box = page.locator(".piano-scroll-container").first.bounding_box()
+    runner.check("[partitura 390x844] octave ruler height >= 44px", p_box is not None and p_box["height"] >= 44, str(p_box))
+    page.evaluate("() => window.__audioSpy.resetEvents()")
+    p_sc0 = page.evaluate("() => document.querySelector('.piano-scroll-container').scrollLeft")
+    pcx = p_sc_box["x"] + p_sc_box["width"] / 2
+    pcy = p_box["y"] + p_box["height"] / 2
+    page.mouse.move(pcx, pcy)
+    page.mouse.down()
+    page.mouse.move(pcx - 70, pcy, steps=5)
+    page.mouse.up()
+    page.wait_for_timeout(150)
+    p_sc1 = page.evaluate("() => document.querySelector('.piano-scroll-container').scrollLeft")
+    p_osc = page.evaluate("() => window.__audioSpy.events.filter(e => e.type === 'osc').length")
+    runner.check(
+        "[partitura 390x844] octave ruler drag scrolls without triggering audio",
+        p_sc1 != p_sc0 and p_osc == 0,
+        f"scrollLeft {p_sc0}->{p_sc1}, osc={p_osc}",
+    )
+
+    runner.check("Section 10: zero console/page errors", not errors, "; ".join(errors[:5]))
+    runner.check("Section 10: zero external requests", not ext_reqs, "; ".join(ext_reqs[:5]))
+    ctx.close()
+
+
+def test_11_audio_latency_and_async_persist(browser, runner: TestRunner):
+    print("\n[11] Audio Engine, Cold-Start Resume, MIDI Ordering & Async Persist")
+    ctx = browser.new_context(viewport={"width": 1280, "height": 850})
+    ctx.add_init_script("window.__spyInitialAudioState = 'suspended';")
+    ctx.add_init_script(AUDIO_SPY_INIT_JS)
+    ctx.add_init_script("""
+      (() => {
+        window.__lsSetCalls = [];
+        const origSet = Storage.prototype.setItem;
+        Storage.prototype.setItem = function(k, v) {
+          window.__lsSetCalls.push({ key: k, syncInPointerDown: !!window.__inPointerDown, ts: performance.now() });
+          return origSet.call(this, k, v);
+        };
+        const listeners = [];
+        const fakeInput = {
+          id: 'casio-spy', name: 'CASIO USB-MIDI', manufacturer: 'CASIO', type: 'input',
+          state: 'connected', connection: 'open', onmidimessage: null,
+          addEventListener(t, fn) { if (t === 'midimessage') listeners.push(fn); },
+          removeEventListener() {}
+        };
+        navigator.requestMIDIAccess = async () => ({ inputs: new Map([[fakeInput.id, fakeInput]]), outputs: new Map(), onstatechange: null });
+        window.__fireMidi = (bytes) => {
+          const ev = { data: new Uint8Array(bytes), timeStamp: performance.now(), target: fakeInput };
+          if (typeof fakeInput.onmidimessage === 'function') fakeInput.onmidimessage(ev);
+          listeners.forEach(fn => fn(ev));
+        };
+      })();
+    """)
+    page = ctx.new_page()
+    errors, ext_reqs = attach_monitors(page)
+    page.goto(file_url(HTML_PATH))
+    page.wait_for_timeout(350)
+
+    goto_hash(page, "#/treino", 350)
+    wait_not_advancing(page)
+
+    # 1) Cold-start suspended AudioContext: very first user gesture on the page is key pointerdown
+    #    (no prior button clicks that would pre-unlock installUnlock)
+    page.evaluate("() => { window.__audioSpy.resetEvents(); window.__lsSetCalls.length = 0; }")
+    t1_midi = get_train_state(page)["currentPrompt"]["midi"]
+    k1 = page.locator(f".piano-key[data-midi='{t1_midi}']").first
+    k1.scroll_into_view_if_needed()
+    b1 = k1.bounding_box()
+    page.mouse.move(b1["x"] + b1["width"] / 2, b1["y"] + b1["height"] * 0.85)
+    page.mouse.down()
+    page.mouse.up()
+
+    # Check synchronous localStorage absence immediately after pointerdown (before 32ms timer)
+    sync_ls_writes = page.evaluate(
+        "(k) => window.__lsSetCalls.filter(c => c.key === k && c.syncInPointerDown).length",
+        STORAGE_KEY,
+    )
+    runner.check("registrarTreinoResultado performs 0 synchronous localStorage.setItem calls during pointerdown", sync_ls_writes == 0, f"sync={sync_ls_writes}")
+
+    page.wait_for_timeout(220)
+    ev1 = page.evaluate("() => window.__audioSpy.events.slice()")
+    has_sync_resume = any(e.get("type") == "resume" and e.get("syncInPointerDown") for e in ev1)
+    has_osc_after_unlock = any(e.get("type") == "osc" and e.get("state") == "running" for e in ev1)
+    runner.check("Cold-start pointerdown synchronously calls AudioContext.resume()", has_sync_resume, str(ev1))
+    runner.check("Cold-start first tap unlocks AudioContext and synthesizes note", has_osc_after_unlock, str(ev1))
+
+    # Async persistence completed within ~220ms
+    ls_after = get_storage(page)
+    runner.check(
+        "Async registrarTreinoResultado persists to localStorage within 220ms",
+        ls_after.get("treino", {}).get("totalRespondidas", 0) >= 1,
+        str(ls_after.get("treino")),
+    )
+    wait_not_advancing(page)
+
+    # 2) Running AudioContext: second tap calls createOscillator() synchronously at 0 ms inside pointerdown
+    page.evaluate("() => window.__audioSpy.resetEvents()")
+    t2_midi = get_train_state(page)["currentPrompt"]["midi"]
+    k2 = page.locator(f".piano-key[data-midi='{t2_midi}']").first
+    k2.scroll_into_view_if_needed()
+    b2 = k2.bounding_box()
+    page.mouse.move(b2["x"] + b2["width"] / 2, b2["y"] + b2["height"] * 0.85)
+    page.mouse.down()
+    page.mouse.up()
+    ev2 = page.evaluate("() => window.__audioSpy.events.slice()")
+    sync_osc = [e for e in ev2 if e.get("type") == "osc" and e.get("syncInPointerDown")]
+    runner.check(
+        "Running AudioContext creates oscillators synchronously at 0ms inside pointerdown",
+        len(sync_osc) >= 2 and all((e.get("dt") or 0) < 15 for e in sync_osc),
+        str(ev2),
+    )
+    wait_not_advancing(page)
+
+    # 3) Chord & Arpeggio playback (#/x-acordes) + Scale/Cadence + cleanup() sequence cancellation (#/x-tonalidades)
+    goto_hash(page, "#/x-acordes", 300)
+    page.evaluate("() => window.__audioSpy.resetEvents()")
+    page.locator("button[data-role='play-block']").first.click()
+    page.wait_for_timeout(120)
+    osc_chord = page.evaluate("() => window.__audioSpy.events.filter(e => e.type === 'osc').length")
+    runner.check("Chord block playback schedules oscillators", osc_chord >= 3, f"osc={osc_chord}")
+
+    page.evaluate("() => window.__audioSpy.resetEvents()")
+    page.locator("button[data-role='play-arp']").first.click()
+    page.wait_for_timeout(120)
+    osc_arp = page.evaluate("() => window.__audioSpy.events.filter(e => e.type === 'osc').length")
+    runner.check("Arpeggio playback starts oscillators", osc_arp >= 1, f"osc={osc_arp}")
+
+    goto_hash(page, "#/x-tonalidades", 300)
+    page.evaluate("() => window.__audioSpy.resetEvents()")
+    page.locator("button[data-role='play-scale']").first.click()
+    page.wait_for_timeout(60)
+    goto_hash(page, "#/", 100)  # triggers PianoModules.cleanup() -> audio.cancelSequences()
+    osc_at_cleanup = page.evaluate("() => window.__audioSpy.events.filter(e => e.type === 'osc').length")
+    page.wait_for_timeout(900)
+    osc_after_cleanup = page.evaluate("() => window.__audioSpy.events.filter(e => e.type === 'osc').length")
+    runner.check(
+        "cleanup() on route change cancels pending scale/arpeggio sequence timers",
+        osc_after_cleanup == osc_at_cleanup,
+        f"at_cleanup={osc_at_cleanup}, after_900ms={osc_after_cleanup}",
+    )
+
+    # 4) Mocked MIDI handleMidiMessage calls audio.playNote BEFORE revealMidiKey (track rebuild to 88 keys)
+    goto_hash(page, "#/treino", 300)
+    page.locator("button[data-tmode='teclado']").first.click()
+    page.wait_for_timeout(200)
+    cfg_select(page, "Extensão do teclado", "mobile", 200)  # C3-B5 (fewer than 88 keys)
+    open_settings(page, "midi")
+    page.locator("#btnConnectMidi").first.click()
+    page.wait_for_timeout(250)
+    close_settings(page)
+    keys_before_midi = page.locator(".piano-key").count()
+    page.evaluate("() => window.__audioSpy.resetEvents()")
+    # Send C2 (MIDI 36), which forces revealMidiKey to expand range to full (88 keys)
+    page.evaluate("() => window.__fireMidi([0x90, 36, 90])")
+    page.wait_for_timeout(100)
+    keys_after_midi = page.locator(".piano-key").count()
+    osc_midi = page.evaluate("() => window.__audioSpy.events.filter(e => e.type === 'osc')")
+    runner.check(
+        "handleMidiMessage calls audio.playNote BEFORE revealMidiKey expands keyboard to 88 keys",
+        keys_before_midi < 88 and keys_after_midi == 88 and len(osc_midi) >= 1 and osc_midi[0]["keysCount"] == keys_before_midi,
+        f"before={keys_before_midi}, after={keys_after_midi}, osc={osc_midi}",
+    )
+
+    # 5) limparTodosDados() cancels pending async write so stale state never overwrites cleared storage
+    open_settings(page, "dados")
+    page.locator("#dialogo button:has-text('Limpar Dados')").first.click()
+    page.wait_for_timeout(150)
+    page.evaluate("""() => {
+      window.registrarTreinoResultado({ itemKey: 'C4', label: 'C4', tipo: 'nota', ok: false });
+      document.querySelector('#dialogo[open] button.perigo').click();
+    }""")
+    page.wait_for_timeout(250)
+    st_cleared = get_storage(page)
+    runner.check(
+        "limparTodosDados() cancels pending async write cleanly without resurrection",
+        st_cleared.get("treino", {}).get("totalRespondidas", 0) == 0 and len(st_cleared.get("treino", {}).get("erros", {})) == 0,
+        str(st_cleared),
+    )
+
+    runner.check("Section 11: zero console/page errors", not errors, "; ".join(errors[:5]))
+    runner.check("Section 11: zero external requests", not ext_reqs, "; ".join(ext_reqs[:5]))
+    ctx.close()
+
+
+def test_12_staff_vertical_lock_focus_touch_and_targets(browser, runner: TestRunner):
+    print("\n[12] Staff Vertical Lock (Delta kbTop=0), Gear, Touch Targets >=44px, Modo-Foco & touchscreen.tap")
+    ctx = browser.new_context(
+        viewport={"width": 390, "height": 844},
+        is_mobile=True,
+        has_touch=True,
+    )
+    ctx.add_init_script("window.__spyInitialAudioState = 'running';")
+    ctx.add_init_script(AUDIO_SPY_INIT_JS)
+    page = ctx.new_page()
+    errors, ext_reqs = attach_monitors(page)
+    page.goto(file_url(HTML_PATH))
+    page.wait_for_timeout(350)
+
+    goto_hash(page, "#/treino", 350)
+    page.locator("button[data-tmode='teclado']").first.click()
+    page.wait_for_timeout(250)
+    cfg_select(page, "Quantidade de itens na sessão", "unlimited", 200)
+    wait_not_advancing(page)
+
+    # 1) Gear consolidation in normal mode
+    runner.check("Normal #/treino has 0 #btnSessionCfg", page.locator("#btnSessionCfg").count() == 0)
+    runner.check("Normal #/treino has 1 visible #btn-config", page.locator("#btn-config").count() == 1 and page.locator("#btn-config").is_visible())
+    runner.check("Normal #/treino keeps #btnFocusCfg hidden", not page.locator("#btnFocusCfg").is_visible())
+    assert_no_horizontal_overflow(page, "390x844 normal #/treino", runner)
+
+    # 2) All visible interactive buttons in training bar/stage >= 44x44 at portrait 390x844
+    def check_touch_targets(context_label: str):
+        bad = page.evaluate("""() => {
+            const sels = ['.treino-top-bar button', '.tk-hud button', '.tk-actions button', '.tk-oct-strip'];
+            const out = [];
+            sels.forEach(s => {
+                document.querySelectorAll(s).forEach(el => {
+                    const st = getComputedStyle(el);
+                    if (st.display === 'none' || st.visibility === 'hidden') return;
+                    const r = el.getBoundingClientRect();
+                    if (r.width === 0 && r.height === 0) return;
+                    const minW = el.classList.contains('tk-oct-strip') ? 44 : 44;
+                    if (r.width < minW - 0.5 || r.height < 43.5) {
+                        out.push({ sel: s, id: el.id || el.className, w: Math.round(r.width), h: Math.round(r.height) });
+                    }
+                });
+            });
+            return out;
+        }""")
+        runner.check(f"[{context_label}] all visible training bar/stage targets >= 44x44px", len(bad) == 0, str(bad))
+
+    check_touch_targets("390x844 portrait normal")
+
+    # 3) Staff vertical lock (Delta kbTop === 0 px) on octave errors in normal mode (treble & bass)
+    def assert_octave_error_locks_staff(mode_label: str, clef_name: str, wrong_midi: int):
+        cfg_select(page, "Selecionar clave", clef_name, 200)
+        wait_not_advancing(page)
+        before = page.evaluate("""() => {
+            const svg = document.querySelector('[data-role="trainer-staff-svg"]');
+            const kb = document.querySelector('.tk-keyboard');
+            return { vb: svg.getAttribute('viewBox'), kbTop: kb.getBoundingClientRect().top };
+        }""")
+        wkey = page.locator(f".piano-key[data-midi='{wrong_midi}']").first
+        wkey.dispatch_event("pointerdown", {"pointerId": 1, "pointerType": "mouse", "button": 0, "bubbles": True})
+        wkey.dispatch_event("pointerup", {"pointerId": 1, "pointerType": "mouse", "button": 0, "bubbles": True})
+        page.wait_for_timeout(120)
+        after = page.evaluate("""() => {
+            const svg = document.querySelector('[data-role="trainer-staff-svg"]');
+            const kb = document.querySelector('.tk-keyboard');
+            return {
+                vb: svg.getAttribute('viewBox'),
+                kbTop: kb.getBoundingClientRect().top,
+                hasPlayed: !!svg.querySelector('.tk-played')
+            };
+        }""")
+        delta = abs(after["kbTop"] - before["kbTop"])
+        runner.check(
+            f"[{mode_label} {clef_name}] octave error keeps viewBox locked & Delta kbTop === 0px",
+            after["vb"] == before["vb"] and delta == 0 and after["hasPlayed"],
+            f"vb {before['vb']}->{after['vb']}, kbTop {before['kbTop']}->{after['kbTop']} (delta={delta}), played={after['hasPlayed']}",
+        )
+        wait_not_advancing(page)
+
+    assert_octave_error_locks_staff("390x844 normal", "treble", 36)  # C2 in treble -> clamped down
+    assert_octave_error_locks_staff("390x844 normal", "bass", 84)    # C6 in bass -> clamped up
+
+    # 4) Real touchscreen.tap at 390x844 in normal mode
+    cfg_select(page, "Selecionar clave", "treble", 200)
+    wait_not_advancing(page)
+    page.evaluate("() => window.__audioSpy.resetEvents()")
+    t_norm = get_train_state(page)
+    t_midi = t_norm["currentPrompt"]["midi"]
+    # Ensure target key is visible inside .tk-scroll before touchscreen.tap
+    tap_pt = page.evaluate("""(m) => {
+        const w = document.querySelector('.tk-scroll');
+        const k = document.querySelector(`.piano-key[data-midi="${m}"]`);
+        const wr = w.getBoundingClientRect();
+        const kr = k.getBoundingClientRect();
+        if (kr.left < wr.left + 8 || kr.right > wr.right - 8) {
+            w.scrollLeft += (kr.left + kr.width / 2) - (wr.left + wr.width / 2);
+        }
+        const r = k.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height * 0.85 };
+    }""", t_midi)
+    page.touchscreen.tap(tap_pt["x"], tap_pt["y"])
+    page.wait_for_timeout(150)
+    st_after_tap = get_train_state(page)
+    osc_tap = page.evaluate("() => window.__audioSpy.events.filter(e => e.type === 'osc').length")
+    runner.check(
+        "[390x844 normal] touchscreen.tap scores target key and triggers audio",
+        st_after_tap["respondidas"] == t_norm["respondidas"] + 1
+        and st_after_tap["acertos"] == t_norm["acertos"] + 1
+        and osc_tap >= 1,
+        f"resp {t_norm['respondidas']}->{st_after_tap['respondidas']}, ac {t_norm['acertos']}->{st_after_tap['acertos']}, osc={osc_tap}",
+    )
+    wait_not_advancing(page)
+
+    # 5) Enter modo-foco and verify layout, #btnFocusCfg, .tk-hint margin, .tk-exit, targets, octave lock, touchscreen.tap
+    page.locator("#btnFocusMode").first.click()
+    page.wait_for_timeout(250)
+    runner.check("[390x844 modo-foco] body has .modo-foco", page.evaluate("() => document.body.classList.contains('modo-foco')"))
+    runner.check("[390x844 modo-foco] .topo is hidden", not page.locator(".topo").is_visible())
+    assert_no_horizontal_overflow(page, "390x844 modo-foco", runner)
+    check_touch_targets("390x844 portrait modo-foco")
+
+    focus_cfg = page.locator("#btnFocusCfg").first
+    runner.check("[390x844 modo-foco] #btnFocusCfg is visible", focus_cfg.is_visible())
+    fc_box = focus_cfg.bounding_box()
+    runner.check(
+        "[390x844 modo-foco] #btnFocusCfg in top-right >= 44x44px",
+        fc_box is not None and fc_box["width"] >= 44 and fc_box["height"] >= 44 and (fc_box["x"] + fc_box["width"] / 2) > 195 and fc_box["y"] < 100,
+        str(fc_box),
+    )
+    hint_mb = page.evaluate("() => parseFloat(getComputedStyle(document.querySelector('.tk-hint')).marginBottom) || 0")
+    runner.check("[390x844 modo-foco] .tk-hint has bottom breathing margin > 0", hint_mb > 0, f"marginBottom={hint_mb}")
+
+    # Clicking #btnFocusCfg opens Settings
+    focus_cfg.click()
+    page.wait_for_timeout(180)
+    runner.check("[390x844 modo-foco] #btnFocusCfg opens Settings sheet", page.locator("dialog#dialogo.cfg-sheet[open]").count() == 1)
+    close_settings(page)
+
+    # Octave errors in modo-foco keep viewBox locked & Delta kbTop === 0px
+    assert_octave_error_locks_staff("390x844 modo-foco", "treble", 36)
+    assert_octave_error_locks_staff("390x844 modo-foco", "bass", 84)
+
+    # touchscreen.tap in modo-foco
+    t_foc = get_train_state(page)
+    t_foc_midi = t_foc["currentPrompt"]["midi"]
+    page.evaluate("() => window.__audioSpy.resetEvents()")
+    tap_foc = page.evaluate("""(m) => {
+        const w = document.querySelector('.tk-scroll');
+        const k = document.querySelector(`.piano-key[data-midi="${m}"]`);
+        const wr = w.getBoundingClientRect();
+        const kr = k.getBoundingClientRect();
+        if (kr.left < wr.left + 8 || kr.right > wr.right - 8) {
+            w.scrollLeft += (kr.left + kr.width / 2) - (wr.left + wr.width / 2);
+        }
+        const r = k.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height * 0.85 };
+    }""", t_foc_midi)
+    page.touchscreen.tap(tap_foc["x"], tap_foc["y"])
+    page.wait_for_timeout(150)
+    st_foc_after = get_train_state(page)
+    osc_foc = page.evaluate("() => window.__audioSpy.events.filter(e => e.type === 'osc').length")
+    runner.check(
+        "[390x844 modo-foco] touchscreen.tap scores target key and triggers audio",
+        st_foc_after["respondidas"] == t_foc["respondidas"] + 1 and osc_foc >= 1,
+        f"resp {t_foc['respondidas']}->{st_foc_after['respondidas']}, osc={osc_foc}",
+    )
+    wait_not_advancing(page)
+
+    # 6) Exit modo-foco via .tk-exit first (exits browser fullscreen before viewport resize)
+    exit_btn = page.locator("[data-role='tk-exit']").first
+    eb = exit_btn.bounding_box()
+    runner.check(
+        "[modo-foco] .tk-exit is visible and >= 44x44px",
+        exit_btn.is_visible() and eb is not None and eb["width"] >= 44 and eb["height"] >= 44,
+        str(eb),
+    )
+    exit_btn.click()
+    page.wait_for_timeout(250)
+    runner.check("[modo-foco] .tk-exit exits focus mode", not page.evaluate("() => document.body.classList.contains('modo-foco')") and page.locator(".topo").is_visible())
+
+    # 7) Landscape 844x390 touch targets & zero overflow in normal + modo-foco
+    page.set_viewport_size({"width": 844, "height": 390})
+    page.wait_for_timeout(200)
+    assert_no_horizontal_overflow(page, "844x390 landscape normal", runner)
+    check_touch_targets("844x390 landscape normal")
+
+    page.locator("#btnFocusMode").first.click()
+    page.wait_for_timeout(250)
+    assert_no_horizontal_overflow(page, "844x390 landscape modo-foco", runner)
+    check_touch_targets("844x390 landscape modo-foco")
+    fc_land = page.locator("#btnFocusCfg").first.bounding_box()
+    runner.check(
+        "[844x390 landscape modo-foco] #btnFocusCfg in top-right >= 44x44px",
+        fc_land is not None and fc_land["width"] >= 44 and fc_land["height"] >= 44 and (fc_land["x"] + fc_land["width"] / 2) > 422 and fc_land["y"] < 80,
+        str(fc_land),
+    )
+
+    runner.check("Section 12: zero console/page errors", not errors, "; ".join(errors[:5]))
+    runner.check("Section 12: zero external requests", not ext_reqs, "; ".join(ext_reqs[:5]))
+    ctx.close()
+
+
 def main():
     runner = TestRunner()
     test_1_integrity_and_backup(runner)
@@ -1431,6 +2086,9 @@ def main():
             test_7_persistence_export_clear_and_error_drill(browser, runner)
             test_8_web_midi_and_degradation(browser, runner)
             test_9_stable_training_stage(browser, runner)
+            test_10_r2_no_autoscroll_and_octave_ruler(browser, runner)
+            test_11_audio_latency_and_async_persist(browser, runner)
+            test_12_staff_vertical_lock_focus_touch_and_targets(browser, runner)
         finally:
             browser.close()
 

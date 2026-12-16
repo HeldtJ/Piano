@@ -15,6 +15,9 @@
       this.maxVoices = 14;
       this._wave = null;
       this._resuming = null;
+      this._seqTimers = [];
+      this._unlockHandler = null;
+      this._unlockArmed = false;
     }
 
     init() {
@@ -43,6 +46,11 @@
           out = comp;
         } catch (e) {}
         this.masterGain.connect(out);
+        if (typeof this.ctx.addEventListener === 'function') {
+          this.ctx.addEventListener('statechange', () => {
+            if (this.ctx && this.ctx.state !== 'running') this._armUnlock();
+          });
+        }
       } catch (e) {
         this.ctx = null;
       }
@@ -64,25 +72,42 @@
       return this._resuming;
     }
 
+    _armUnlock() {
+      if (this._unlockArmed || !this._unlockHandler || typeof document === 'undefined') return;
+      this._unlockArmed = true;
+      ['pointerdown', 'touchend', 'click', 'keydown'].forEach(ev => {
+        document.addEventListener(ev, this._unlockHandler, true);
+      });
+    }
+
+    _disarmUnlock() {
+      if (!this._unlockArmed || !this._unlockHandler || typeof document === 'undefined') return;
+      this._unlockArmed = false;
+      ['pointerdown', 'touchend', 'click', 'keydown'].forEach(ev => {
+        document.removeEventListener(ev, this._unlockHandler, true);
+      });
+    }
+
     /**
      * Destrava o áudio no primeiro gesto do usuário (toque, clique ou tecla), para que
-     * a primeira nota já saia sem esperar a criação do contexto.
+     * a primeira nota já saia sem esperar a criação do contexto, e re-arma caso seja suspenso.
      */
     installUnlock() {
       if (this._unlockInstalled || typeof document === 'undefined') return;
       this._unlockInstalled = true;
-      const unlock = () => {
+      this._unlockHandler = () => {
         this.resume().then(ok => {
-          if (ok) {
-            document.removeEventListener('pointerdown', unlock, true);
-            document.removeEventListener('keydown', unlock, true);
+          if (ok && this.ctx && this.ctx.state === 'running') {
+            this._disarmUnlock();
           }
         });
       };
-      document.addEventListener('pointerdown', unlock, true);
-      document.addEventListener('keydown', unlock, true);
+      this._armUnlock();
       document.addEventListener('visibilitychange', () => {
-        if (!document.hidden && this.ctx && this.ctx.state !== 'running') this.resume();
+        if (!document.hidden && this.ctx && this.ctx.state !== 'running') {
+          this._armUnlock();
+          this.resume();
+        }
       });
     }
 
@@ -98,7 +123,12 @@
     setVolume(val) {
       this.volume = Math.max(0, Math.min(1, Number(val) || 0));
       if (this.masterGain && this.ctx) {
-        this.masterGain.gain.setValueAtTime(this.volume, this.ctx.currentTime);
+        const now = this.ctx.currentTime;
+        if (this.ctx.state === 'running' && typeof this.masterGain.gain.setTargetAtTime === 'function') {
+          this.masterGain.gain.setTargetAtTime(this.volume, now, 0.01);
+        } else {
+          this.masterGain.gain.setValueAtTime(this.volume, now);
+        }
       }
     }
 
@@ -114,22 +144,41 @@
       return this._wave;
     }
 
-    playNote(freq, duration = 1.4) {
-      if (!this.enabled || !freq) return;
+    playNote(freq, duration = 1.4, startOffset = 0) {
+      if (!this.enabled || !freq) return null;
       this.init();
-      if (!this.ctx || !this.masterGain) return;
+      if (!this.ctx || !this.masterGain) return null;
       if (this.ctx.state === 'running') {
-        return this._voice(freq, duration);
+        return this._voice(freq, duration, startOffset);
       }
       // Contexto suspenso: tocar assim que retomar (agendar no currentTime congelado atrasaria a nota)
       const handle = { pending: true, cancelled: false, voice: null };
       this.resume().then(ok => {
-        if (ok && !handle.cancelled) handle.voice = this._voice(freq, duration);
+        handle.pending = false;
+        if (ok && !handle.cancelled) handle.voice = this._voice(freq, duration, startOffset);
       });
       return handle;
     }
 
-    /** Abafa uma nota que acabou de começar (ex.: o toque virou rolagem do teclado). */
+    _holdAndFadeVoice(voice, now, timeConstant, stopDelay) {
+      if (!voice || !voice.gain) return;
+      try {
+        const g = voice.gain.gain;
+        if (typeof g.cancelAndHoldAtTime === 'function') {
+          g.cancelAndHoldAtTime(now);
+        } else {
+          const cur = Math.max(0.0001, g.value);
+          g.cancelScheduledValues(now);
+          g.setValueAtTime(cur, now);
+        }
+        g.setTargetAtTime(0.0001, now, timeConstant);
+        voice.released = true;
+        const stopAt = now + stopDelay;
+        voice.oscs.forEach(o => { try { o.stop(stopAt); } catch (e) {} });
+      } catch (e) {}
+    }
+
+    /** Abafa uma nota que acabou de começar (ex.: ao soltar a tecla ou cancelar gesto). */
     releaseNote(handle) {
       if (!handle || !this.ctx) return;
       if (handle.pending) {
@@ -137,60 +186,60 @@
         if (handle.voice) this.releaseNote(handle.voice);
         return;
       }
-      const now = this.ctx.currentTime;
-      try {
-        handle.gain.gain.cancelScheduledValues(now);
-        handle.gain.gain.setTargetAtTime(0.0001, now, 0.012);
-        handle.oscs.forEach(o => { try { o.stop(now + 0.08); } catch (e) {} });
-      } catch (e) {}
+      if (handle.voice) {
+        this.releaseNote(handle.voice);
+        return;
+      }
+      if (handle.released) return;
+      this._holdAndFadeVoice(handle, this.ctx.currentTime, 0.012, 0.08);
     }
 
-    _voice(freq, duration) {
+    _voice(freq, duration, startOffset = 0) {
       const ctx = this.ctx;
       const now = ctx.currentTime;
+      const t0 = now + Math.max(0, Number(startOffset) || 0);
       // Notas graves soam mais; agudas decaem mais rápido, como num piano
       const dur = Math.max(0.35, duration * (freq > 900 ? 0.7 : (freq < 150 ? 1.25 : 1)));
+      const stopTime = t0 + dur + 0.3;
 
-      // Polifonia limitada: corta a voz mais antiga com um fade curto
+      // Polifonia limitada: prioriza roubar vozes já soltas antes de cortar notas ativas
       while (this.voices.length >= this.maxVoices) {
-        const old = this.voices.shift();
-        try {
-          old.gain.gain.cancelScheduledValues(now);
-          old.gain.gain.setTargetAtTime(0.0001, now, 0.015);
-          old.oscs.forEach(o => { try { o.stop(now + 0.08); } catch (e) {} });
-        } catch (e) {}
+        const relIdx = this.voices.findIndex(v => v.released);
+        const old = this.voices.splice(relIdx >= 0 ? relIdx : 0, 1)[0];
+        this._holdAndFadeVoice(old, now, 0.015, 0.08);
       }
 
       const voiceGain = ctx.createGain();
       const peak = 0.5;
-      voiceGain.gain.setValueAtTime(0.0001, now);
-      voiceGain.gain.linearRampToValueAtTime(peak, now + 0.003);
+      voiceGain.gain.setValueAtTime(0.0001, t0);
+      voiceGain.gain.linearRampToValueAtTime(peak, t0 + 0.003);
       // Dois estágios: queda rápida logo após o martelo, depois sustentação que se apaga
-      voiceGain.gain.setTargetAtTime(peak * 0.38, now + 0.004, 0.09);
-      voiceGain.gain.setTargetAtTime(0.0001, now + 0.25, Math.max(0.12, dur / 4.2));
+      voiceGain.gain.setTargetAtTime(peak * 0.38, t0 + 0.004, 0.09);
+      voiceGain.gain.setTargetAtTime(0.0001, t0 + 0.25, Math.max(0.12, dur / 4.2));
+      voiceGain.gain.linearRampToValueAtTime(0.0001, stopTime - 0.015);
 
       const filter = ctx.createBiquadFilter();
       filter.type = 'lowpass';
-      filter.Q.setValueAtTime(0.4, now);
-      filter.frequency.setValueAtTime(Math.min(14000, freq * 9 + 800), now);
-      filter.frequency.setTargetAtTime(Math.min(4200, freq * 2.6 + 300), now + 0.01, 0.25);
+      filter.Q.setValueAtTime(0.4, t0);
+      filter.frequency.setValueAtTime(Math.min(14000, freq * 9 + 800), t0);
+      filter.frequency.setTargetAtTime(Math.min(4200, freq * 2.6 + 300), t0 + 0.01, 0.25);
 
       const wave = this.pianoWave();
       const oscs = [];
       [-3, 3].forEach(cents => {
         const osc = ctx.createOscillator();
         if (wave) osc.setPeriodicWave(wave); else osc.type = 'triangle';
-        osc.frequency.setValueAtTime(freq, now);
-        osc.detune.setValueAtTime(cents, now);
+        osc.frequency.setValueAtTime(freq, t0);
+        osc.detune.setValueAtTime(cents, t0);
         osc.connect(filter);
-        osc.start(now);
-        osc.stop(now + dur + 0.3);
+        osc.start(t0);
+        osc.stop(stopTime);
         oscs.push(osc);
       });
 
       filter.connect(voiceGain);
       voiceGain.connect(this.masterGain);
-      const voice = { gain: voiceGain, oscs };
+      const voice = { gain: voiceGain, oscs, released: false };
       this.voices.push(voice);
 
       oscs[0].onended = () => {
@@ -204,16 +253,43 @@
       return voice;
     }
 
+    scheduleSequence(fn, delayMs) {
+      const id = setTimeout(() => {
+        const idx = this._seqTimers.indexOf(id);
+        if (idx >= 0) this._seqTimers.splice(idx, 1);
+        fn();
+      }, delayMs);
+      this._seqTimers.push(id);
+      return id;
+    }
+
+    cancelSequences() {
+      while (this._seqTimers.length) {
+        clearTimeout(this._seqTimers.pop());
+      }
+    }
+
     playChord(notes, duration = 2.0) {
       if (!this.enabled || !notes || !notes.length) return;
-      this.resume();
-      notes.forEach((note, idx) => {
-        setTimeout(() => this.playNote(note.freq, duration), idx * 4);
-      });
+      this.init();
+      if (!this.ctx || !this.masterGain) return;
+      const scheduleAll = () => {
+        notes.forEach((note, idx) => {
+          if (note && note.freq) this._voice(note.freq, duration, idx * 0.008);
+        });
+      };
+      if (this.ctx.state === 'running') {
+        scheduleAll();
+      } else {
+        this.resume().then(ok => {
+          if (ok) scheduleAll();
+        });
+      }
     }
 
     playArpeggio(notes, upDown = false, stepDelay = 210, duration = 0.95, scopeEl = null) {
       if (!this.enabled || !notes || !notes.length) return;
+      this.cancelSequences();
       this.resume();
       let sequence = [...notes];
       if (upDown && notes.length > 2) {
@@ -221,13 +297,16 @@
         sequence = [...notes, ...middleDesc];
       }
       sequence.forEach((note, idx) => {
-        setTimeout(() => {
+        this.scheduleSequence(() => {
           this.playNote(note.freq, duration);
           const root = scopeEl || document;
+          if (root !== document && !root.isConnected) return;
           const keyEl = root.querySelector(`.piano-key[data-midi="${note.midi}"]`);
           if (keyEl) {
             keyEl.classList.add('active-press');
-            setTimeout(() => keyEl.classList.remove('active-press'), stepDelay * 0.85);
+            this.scheduleSequence(() => {
+              if (keyEl.isConnected) keyEl.classList.remove('active-press');
+            }, stepDelay * 0.85);
           }
         }, idx * stepDelay);
       });
@@ -294,7 +373,8 @@
       currentKey: TONALITIES[0],
       circleMode: 'major',
       keyOverlayMode: 'anglo',
-      showKeyLabels: true,
+      showKeyLabels: false,
+      showMiddleCMarker: false,
       pianoRange: 'medium',
       highlightScaleNotes: false,
       showClefConnection: false,
@@ -326,7 +406,8 @@
       flowMode: true, // true = fila contínua de leitura (5 notas) | false = nota única
       pianoRange: 'medium', // 'mobile' | 'medium' | 'full'
       labelFormat: 'anglo', // 'anglo' | 'solfege' | 'complete'
-      showKeyLabels: true,
+      showKeyLabels: false,
+      showMiddleCMarker: false,
 
       // Active session state
       respondidas: 0,
@@ -984,7 +1065,7 @@
 
   function centerKeyboardOnC4(scrollWrapper, instant = false) {
     if (!scrollWrapper) return;
-    const middleCKey = scrollWrapper.querySelector('.is-middle-c');
+    const middleCKey = scrollWrapper.querySelector('.piano-key[data-midi="60"], .is-middle-c');
     if (middleCKey) {
       const offset = middleCKey.offsetLeft - (scrollWrapper.clientWidth / 2) + (middleCKey.clientWidth / 2);
       try {
@@ -995,13 +1076,61 @@
     }
   }
 
+  function populateOctaveStrip(stripEl, trackEl, labelFormat, showMiddleC) {
+    if (!stripEl || !trackEl) return [];
+    const whites = Array.from(trackEl.querySelectorAll('.key-white'));
+    const whiteMidis = whites.map(el => parseInt(el.dataset.midi, 10));
+    let html = '';
+    whites.forEach((el, idx) => {
+      const midi = whiteMidis[idx];
+      if (midi % 12 === 0) {
+        const key = ALL_KEYS.find(k => k.midi === midi);
+        if (!key) return;
+        const label = labelFormat === 'solfege' ? `Dó${key.octave}` : `C${key.octave}`;
+        html += `<span class="tk-oct${showMiddleC && midi === 60 ? ' tk-oct-c4' : ''}" style="left: calc(var(--wk) * ${idx})">${label}</span>`;
+      } else if (midi % 12 === 5) {
+        html += `<span class="tk-oct tk-oct-tick" style="left: calc(var(--wk) * ${idx})" aria-hidden="true"></span>`;
+      }
+    });
+    stripEl.innerHTML = html;
+    return whiteMidis;
+  }
+
+  function wireOctaveStripScroll(stripEl, scrollWrap) {
+    if (!stripEl || !scrollWrap) return;
+    let drag = null;
+    stripEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      if (e.pointerType !== 'mouse' || e.button !== 0) return;
+      if (e.cancelable) e.preventDefault();
+      drag = { x: e.clientX, left: scrollWrap.scrollLeft, id: e.pointerId };
+      stripEl.classList.add('is-dragging');
+      try { stripEl.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    stripEl.addEventListener('pointermove', (e) => {
+      e.stopPropagation();
+      if (!drag || e.pointerId !== drag.id) return;
+      scrollWrap.scrollLeft = drag.left - (e.clientX - drag.x);
+    });
+    const endDrag = (e) => {
+      e.stopPropagation();
+      if (!drag || (e.pointerId !== undefined && e.pointerId !== drag.id)) return;
+      drag = null;
+      stripEl.classList.remove('is-dragging');
+    };
+    stripEl.addEventListener('pointerup', endDrag);
+    stripEl.addEventListener('pointercancel', endDrag);
+    stripEl.addEventListener('click', (e) => e.stopPropagation());
+  }
+
   function renderPianoTrackKeys(trackEl, opts) {
     if (!trackEl) return;
     trackEl._renderOpts = opts;
     trackEl.innerHTML = '';
     const range = opts.range || 'medium';
     const labelFormat = opts.labelFormat || 'anglo';
-    const showLabels = opts.showLabels !== false;
+    const showLabels = opts.showLabels === true;
+    const showMiddleC = opts.showMiddleC === true;
     const mode = opts.mode || 'plain'; // 'plain' | 'reflector' | 'chord' | 'training'
     const onKeyActivated = opts.onKeyActivated || null;
 
@@ -1033,7 +1162,7 @@
       el.setAttribute('aria-label', `${key.fullNameSharp} (${key.fullSolfegeSharp})`);
       if (leftPos !== null) el.style.left = typeof leftPos === 'number' ? `${leftPos}px` : leftPos;
 
-      if (key.isMiddleC) {
+      if (key.isMiddleC && showMiddleC) {
         el.classList.add('is-middle-c');
         const marker = document.createElement('div');
         marker.className = 'middle-c-marker';
@@ -1125,6 +1254,7 @@
       }
     });
     trackEl.classList.toggle('keys-fluid', !!opts.fluid);
+    if (typeof trackEl._afterRender === 'function') trackEl._afterRender();
   }
 
   function wireKeyboardScrollAndPointer(scrollWrapper, trackEl, onKeyActivated) {
@@ -1133,6 +1263,8 @@
     let pointerState = null;
 
     scrollWrapper.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.tk-oct-strip')) return;
+      audio.resume();
       const keyEl = e.target.closest('.piano-key');
       pointerState = {
         id: e.pointerId,
@@ -1149,7 +1281,7 @@
       if (!pointerState || e.pointerId !== pointerState.id) return;
       const dx = e.clientX - pointerState.startX;
       const dy = e.clientY - pointerState.startY;
-      if (Math.hypot(dx, dy) > 6) {
+      if (Math.hypot(dx, dy) > 14) {
         pointerState.moved = true;
       }
       if (pointerState.pointerType === 'mouse' && pointerState.moved) {
@@ -1247,10 +1379,10 @@
       modState.tool.keyOverlayMode = cfg.labelFormat;
       modState.training.labelFormat = cfg.labelFormat;
     }
-    if (typeof cfg.showKeyLabels === 'boolean') {
-      modState.tool.showKeyLabels = cfg.showKeyLabels;
-      modState.training.showKeyLabels = cfg.showKeyLabels;
-    }
+    modState.tool.showKeyLabels = getCfgFlag('showKeyLabels', false);
+    modState.training.showKeyLabels = modState.tool.showKeyLabels;
+    modState.tool.showMiddleCMarker = getCfgFlag('showMiddleCMarker', false);
+    modState.training.showMiddleCMarker = modState.tool.showMiddleCMarker;
     const tp = cfg.treino;
     if (tp && typeof tp === 'object' && !Array.isArray(tp)) {
       TRAINING_PREF_KEYS.forEach(k => {
@@ -1272,30 +1404,11 @@
     savePref('treino', out);
   }
 
-  function trainingSummaryText() {
-    const t = modState.training;
-    const lTxt = t.sessionLength === 'unlimited' ? '∞' : String(t.sessionLength);
-    if (t.mode === 'armaduras') return `Armaduras · ${lTxt}`;
-    const cTxt = t.clef === 'treble' ? 'Sol' : (t.clef === 'bass' ? 'Fá' : 'Sol + Fá');
-    let kTxt = 'Dó M';
-    if (t.keySigMode === 'random') kTxt = 'Tom aleatório';
-    else {
-      const k = TONALITIES.find(x => x.id === t.keySigMode);
-      if (k) kTxt = k.name;
-    }
-    return `${cTxt} · ${kTxt} · ${lTxt}`;
-  }
-
-  function refreshTrainingSummary() {
-    document.querySelectorAll('[data-role="cfg-summary"]').forEach(el => { el.textContent = trainingSummaryText(); });
-  }
-
   /** Aplica uma mudança de preferência à tela aberta (treino ou ferramenta). */
   function rerenderActiveView(restartTraining) {
     if (modState.activeViewType === 'training' && modState.activeTrainingRoot && modState.activeTrainingRoot.isConnected) {
       if (restartTraining) startTrainingSession({ focusErrors: modState.training.focusErrors });
       else renderTrainingActiveDOM();
-      refreshTrainingSummary();
     } else if (modState.activeViewType === 'tool' && modState.activeToolRoot && modState.activeToolId && modState.activeToolRoot.isConnected) {
       renderTool(modState.activeToolRoot, modState.activeToolId);
     }
@@ -1487,7 +1600,8 @@
     const cMi = addSection('midi', 'Piano MIDI (USB)', 'midi', 'MIDI');
     const midiEl = buildMidiBarElement(true);
     const innerMidiBtn = midiEl.querySelector('#btnConnectMidi');
-    if (innerMidiBtn && document.getElementById('btnConnectMidi')) innerMidiBtn.removeAttribute('id');
+    const existingMidiBtn = document.getElementById('btnConnectMidi');
+    if (innerMidiBtn && existingMidiBtn && !dlg.contains(existingMidiBtn)) innerMidiBtn.removeAttribute('id');
     cMi.appendChild(midiEl);
 
     // 4. Teclado
@@ -1504,6 +1618,12 @@
       setCfgFlag('showKeyLabels', v);
       rerenderActiveView(false);
     })));
+    cKb.appendChild(cfgRow('Marcar Dó central (C4) no teclado', null, cfgSwitch('cfgShowMiddleC', 'Marcar Dó central (C4) no teclado', modState.tool.showMiddleCMarker, (v) => {
+      modState.tool.showMiddleCMarker = v;
+      modState.training.showMiddleCMarker = v;
+      setCfgFlag('showMiddleCMarker', v);
+      rerenderActiveView(false);
+    })));
     cKb.appendChild(cfgRow('Formato dos nomes', null, cfgSelect('Rótulo sobre as teclas', LABEL_FORMATS, modState.tool.keyOverlayMode, (v) => {
       modState.tool.keyOverlayMode = v;
       modState.training.labelFormat = v;
@@ -1515,7 +1635,6 @@
     const cTr = addSection('treino', 'Treino prático', 'checar', 'Treino');
     const trainingChanged = (restart) => {
       saveTrainingPrefs();
-      refreshTrainingSummary();
       if (modState.activeViewType === 'training') rerenderActiveView(restart);
     };
     cTr.appendChild(cfgRow('Itens por sessão', null, cfgSelect('Quantidade de itens na sessão', SESSION_LENGTHS, t.sessionLength, (v) => {
@@ -1628,13 +1747,6 @@
     if (topDot) {
       topDot.classList.toggle('connected', isConn);
     }
-    document.querySelectorAll('.midi-pill-btn').forEach(btn => {
-      const dot = btn.querySelector('.midi-dot');
-      const lbl = btn.querySelector('.midi-pill-txt');
-      if (dot) dot.className = 'midi-dot' + (isConn ? ' connected' : (isUnavail ? ' unavailable' : ''));
-      if (lbl) lbl.textContent = isConn ? (modState.midi.inputs[0] ? modState.midi.inputs[0].name : 'MIDI Conectado') : 'MIDI USB';
-      btn.classList.toggle('connected', isConn);
-    });
     document.querySelectorAll('.midi-bar').forEach(bar => {
       const dot = bar.querySelector('.midi-dot');
       const txt = bar.querySelector('.midi-status-text');
@@ -1663,9 +1775,9 @@
     });
   }
 
-  function buildMidiBarElement(expanded) {
+  function buildMidiBarElement() {
     const bar = document.createElement('div');
-    bar.className = 'midi-bar';
+    bar.className = 'midi-bar midi-bar-expanded';
 
     const statusWrap = document.createElement('div');
     statusWrap.className = 'midi-status';
@@ -1694,61 +1806,17 @@
     });
 
     const devSelect = document.createElement('select');
-    devSelect.className = 'dock-select midi-device-select';
+    devSelect.className = 'campo cfg-select midi-device-select';
     devSelect.setAttribute('aria-label', 'Selecionar dispositivo MIDI');
     devSelect.addEventListener('change', (e) => {
       modState.midi.selectedDeviceId = e.target.value;
     });
 
-    const echoLabel = document.createElement('label');
-    echoLabel.className = 'marcador';
-    echoLabel.style.padding = '0 .4rem';
-    const echoCheck = document.createElement('input');
-    echoCheck.type = 'checkbox';
-    echoCheck.checked = getCfgFlag('midiEchoAudio', true);
-    echoCheck.addEventListener('change', (e) => {
-      setCfgFlag('midiEchoAudio', !!e.target.checked);
-    });
-    echoLabel.appendChild(echoCheck);
-    echoLabel.appendChild(document.createTextNode('Som no navegador ao tocar MIDI'));
-    echoLabel.style.whiteSpace = 'nowrap';
-
-    if (expanded) {
-      bar.classList.add('midi-bar-expanded');
-      controls.appendChild(connectBtn);
-      bar.appendChild(statusWrap);
-      bar.appendChild(controls);
-      const devRow = cfgRow('Dispositivo', null, devSelect);
-      devSelect.classList.add('campo', 'cfg-select');
-      bar.appendChild(devRow);
-      const echoRow = cfgRow('Som no app ao tocar o piano MIDI', 'Desligue se o seu piano já tem som próprio.', cfgSwitch(null, 'Som no navegador ao tocar MIDI', getCfgFlag('midiEchoAudio', true), (v) => setCfgFlag('midiEchoAudio', v)));
-      bar.appendChild(echoRow);
-      setTimeout(refreshAllMidiBars, 0);
-      return bar;
-    }
-
-    const more = document.createElement('details');
-    more.className = 'midi-more';
-    if (!modState._midiMoreCloser) {
-      modState._midiMoreCloser = true;
-      document.addEventListener('click', (ev) => {
-        document.querySelectorAll('.midi-more[open]').forEach(d => { if (!d.contains(ev.target)) d.open = false; });
-      });
-    }
-    const moreSum = document.createElement('summary');
-    moreSum.textContent = 'Opções MIDI';
-    more.appendChild(moreSum);
-    const moreBody = document.createElement('div');
-    moreBody.className = 'midi-more-body';
-    moreBody.appendChild(devSelect);
-    moreBody.appendChild(echoLabel);
-    more.appendChild(moreBody);
-
     controls.appendChild(connectBtn);
-    controls.appendChild(more);
     bar.appendChild(statusWrap);
     bar.appendChild(controls);
-
+    bar.appendChild(cfgRow('Dispositivo', null, devSelect));
+    bar.appendChild(cfgRow('Som no app ao tocar o piano MIDI', 'Desligue se o seu piano já tem som próprio.', cfgSwitch(null, 'Som no navegador ao tocar MIDI', getCfgFlag('midiEchoAudio', true), (v) => setCfgFlag('midiEchoAudio', v))));
     setTimeout(refreshAllMidiBars, 0);
     return bar;
   }
@@ -1827,9 +1895,7 @@
       rerendered = true;
       const o = Object.assign({}, track._renderOpts, { range: 'full' });
       if (modState.activeViewType === 'tool') modState.tool.pianoRange = 'full';
-      root.querySelectorAll('.btn-dock[data-range]').forEach(b => b.classList.toggle('active', b.dataset.range === 'full'));
       renderPianoTrackKeys(track, o);
-      if (typeof track._afterRender === 'function') track._afterRender();
       keyEl = root.querySelector(`.piano-key[data-midi="${midi}"]`);
     }
     if (keyEl) {
@@ -1867,30 +1933,33 @@
     const isNoteOn = (status === 0x90 && velocity > 0);
     const isNoteOff = (status === 0x80 || (status === 0x90 && velocity === 0));
 
-    // Find visual key element in active view (null-safe if out of visible range)
     const activeRoot = modState.activeViewType === 'training' ? modState.activeTrainingRoot : modState.activeToolRoot;
-    let keyEl = (activeRoot && document.contains(activeRoot))
-      ? activeRoot.querySelector(`.piano-key[data-midi="${midi}"]`)
-      : document.querySelector(`.piano-key[data-midi="${midi}"]`);
-    if (isNoteOn && activeRoot && document.contains(activeRoot)) {
-      keyEl = revealMidiKey(activeRoot, midi) || keyEl;
-    }
 
     if (isNoteOff) {
-      if (keyEl) keyEl.classList.remove('active-press');
+      const offKeyEl = (activeRoot && document.contains(activeRoot))
+        ? activeRoot.querySelector(`.piano-key[data-midi="${midi}"]`)
+        : document.querySelector(`.piano-key[data-midi="${midi}"]`);
+      if (offKeyEl) offKeyEl.classList.remove('active-press');
       return;
     }
 
     if (isNoteOn) {
-      modState.midi.lastNote = { midi, velocity, timestamp: Date.now() };
-      if (keyEl) {
-        keyEl.classList.add('active-press');
-        setTimeout(() => keyEl.classList.remove('active-press'), 260);
-      }
-
+      // A8: disparar o áudio antes de qualquer reconstrução/reflow do teclado
       const keyObj = ALL_KEYS.find(k => k.midi === midi);
       if (keyObj && getCfgFlag('midiEchoAudio', true)) {
         audio.playNote(keyObj.freq);
+      }
+
+      modState.midi.lastNote = { midi, velocity, timestamp: Date.now() };
+      let keyEl = (activeRoot && document.contains(activeRoot))
+        ? activeRoot.querySelector(`.piano-key[data-midi="${midi}"]`)
+        : document.querySelector(`.piano-key[data-midi="${midi}"]`);
+      if (activeRoot && document.contains(activeRoot)) {
+        keyEl = revealMidiKey(activeRoot, midi) || keyEl;
+      }
+      if (keyEl) {
+        keyEl.classList.add('active-press');
+        setTimeout(() => keyEl.classList.remove('active-press'), 260);
       }
 
       // Route to Practical Training in keyboard mode
@@ -1976,9 +2045,8 @@
   function buildToolPianoDock(options) {
     const {
       mode = 'reflector',
-      range = modState.tool.pianoRange,
       labelFormat = modState.tool.keyOverlayMode,
-      showLabels = modState.tool.showKeyLabels,
+      showMiddleC = modState.tool.showMiddleCMarker,
       onKeyActivated,
       onSkip = null,
       legendType = 'reflector'
@@ -2012,44 +2080,89 @@
       right.appendChild(skipBtn);
     }
 
-
     toolbar.appendChild(left);
     toolbar.appendChild(right);
 
     const scrollWrap = document.createElement('div');
     scrollWrap.className = 'piano-scroll-container';
+    const board = document.createElement('div');
+    board.className = 'piano-board';
+    const strip = document.createElement('div');
+    strip.className = 'tk-oct-strip';
+    strip.setAttribute('aria-label', 'Régua de oitavas — arraste para rolar o teclado');
     const track = document.createElement('div');
     track.className = 'piano-keys-track';
-    scrollWrap.appendChild(track);
+    board.appendChild(strip);
+    board.appendChild(track);
+    scrollWrap.appendChild(board);
 
-    centerBtn.addEventListener('click', () => centerKeyboardOnC4(scrollWrap, false));
-    wireKeyboardScrollAndPointer(scrollWrap, track, onKeyActivated);
+    let lastIsMobile = typeof window !== 'undefined' && window.innerWidth <= 600;
+    const syncBoardMetrics = () => {
+      const isMob = typeof window !== 'undefined' && window.innerWidth <= 600;
+      const wk = isMob ? 34 : 42;
+      board.style.setProperty('--wk', `${wk}px`);
+      board.style.setProperty('--bk', `${isMob ? 22 : 26}px`);
+      return isMob;
+    };
+    syncBoardMetrics();
 
-    panel.appendChild(toolbar);
-    panel.appendChild(scrollWrap);
-
-    if (mode !== 'training') {
-      const legend = document.createElement('div');
+    const legend = mode !== 'training' ? document.createElement('div') : null;
+    const renderLegend = (showC4) => {
+      if (!legend) return;
       legend.className = 'dock-legend';
+      const c4Item = showC4
+        ? (legendType === 'chord'
+            ? '<span class="legend-item"><span class="legend-dot" style="background:var(--warn);border-radius:50%;"></span><strong>Dó central (C4)</strong></span>'
+            : '<span class="legend-item"><span class="legend-dot" style="background:var(--warn);border-radius:50%;"></span><strong>Dó central (C4 · MIDI 60)</strong></span>')
+        : '';
       if (legendType === 'chord') {
         legend.innerHTML = `
           <span class="legend-item"><span class="legend-dot" style="background:var(--ac);"></span><strong>Tônica</strong></span>
           <span class="legend-item"><span class="legend-dot" style="background:var(--ok);"></span><strong>Terça (3ª)</strong></span>
           <span class="legend-item"><span class="legend-dot" style="background:var(--warn);"></span><strong>Quinta (5ª)</strong></span>
           <span class="legend-item"><span class="legend-dot" style="background:var(--h-teal);"></span><strong>Sétima (7ª)</strong></span>
-          <span class="legend-item"><span class="legend-dot" style="background:var(--warn);border-radius:50%;"></span><strong>Dó central (C4)</strong></span>
+          ${c4Item}
         `;
       } else {
         legend.innerHTML = `
           <span class="legend-item"><span class="legend-dot" style="background:var(--ac);"></span><strong>Escrita na pauta</strong></span>
           <span class="legend-item"><span class="legend-dot" style="background:var(--warn);"></span><strong>Tecla real a tocar</strong></span>
-          <span class="legend-item"><span class="legend-dot" style="background:var(--warn);border-radius:50%;"></span><strong>Dó central (C4 · MIDI 60)</strong></span>
+          ${c4Item}
         `;
       }
-      panel.appendChild(legend);
+    };
+    if (legend) renderLegend(showMiddleC === true);
+
+    track._afterRender = () => {
+      lastIsMobile = syncBoardMetrics();
+      const opts = track._renderOpts || {};
+      const fmt = opts.labelFormat || labelFormat;
+      const showC4 = opts.showMiddleC === true;
+      populateOctaveStrip(strip, track, fmt, showC4);
+      renderLegend(showC4);
+    };
+
+    if (typeof ResizeObserver === 'function') {
+      const ro = new ResizeObserver(() => {
+        if (!panel.isConnected) { ro.disconnect(); return; }
+        const nowMob = syncBoardMetrics();
+        if (nowMob !== lastIsMobile && track._renderOpts) {
+          lastIsMobile = nowMob;
+          renderPianoTrackKeys(track, track._renderOpts);
+        }
+      });
+      ro.observe(scrollWrap);
     }
 
-    return { panel, scrollWrap, track };
+    centerBtn.addEventListener('click', () => centerKeyboardOnC4(scrollWrap, false));
+    wireOctaveStripScroll(strip, scrollWrap);
+    wireKeyboardScrollAndPointer(scrollWrap, track, onKeyActivated);
+
+    panel.appendChild(toolbar);
+    panel.appendChild(scrollWrap);
+    if (legend) panel.appendChild(legend);
+
+    return { panel, scrollWrap, track, board, strip };
   }
 
   /* --- 10.1 PARTITURA & TECLADO REFLECTOR + COMPASSO EXPLORER --- */
@@ -2127,17 +2240,8 @@
     // Piano Keyboard Dock
     const dock = buildToolPianoDock({
       mode: 'reflector',
-      range: modState.tool.pianoRange,
       labelFormat: modState.tool.keyOverlayMode,
-      showLabels: modState.tool.showKeyLabels,
-      onRangeChange: (newRange) => {
-        modState.tool.pianoRange = newRange;
-        renderPartituraTool(container);
-      },
-      onFormatChange: (fmt) => {
-        modState.tool.keyOverlayMode = fmt;
-        syncReflector();
-      },
+      showMiddleC: modState.tool.showMiddleCMarker,
       onKeyActivated: (key) => {
         audio.playNote(key.freq);
         const resolved = resolveMidiForReflector(key.midi, modState.tool.writtenNote.accidental);
@@ -2382,6 +2486,7 @@
         range: modState.tool.pianoRange,
         labelFormat: modState.tool.keyOverlayMode,
         showLabels: modState.tool.showKeyLabels,
+        showMiddleC: modState.tool.showMiddleCMarker,
         writtenMidi: w.midi,
         soundingMidi,
         onKeyActivated: (key) => {
@@ -2630,11 +2735,8 @@
     const dock = buildToolPianoDock({
       mode: 'chord',
       legendType: 'chord',
-      range: modState.tool.pianoRange,
       labelFormat: modState.tool.keyOverlayMode,
-      showLabels: modState.tool.showKeyLabels,
-      onRangeChange: (nr) => { modState.tool.pianoRange = nr; renderAcordesTool(container); },
-      onFormatChange: (fmt) => { modState.tool.keyOverlayMode = fmt; syncChordUI(); },
+      showMiddleC: modState.tool.showMiddleCMarker,
       onKeyActivated: (key) => audio.playNote(key.freq)
     });
     shell.appendChild(dock.panel);
@@ -2766,6 +2868,7 @@
         range: modState.tool.pianoRange,
         labelFormat: modState.tool.keyOverlayMode,
         showLabels: modState.tool.showKeyLabels,
+        showMiddleC: modState.tool.showMiddleCMarker,
         chordNotes: data.notes,
         onKeyActivated: (key) => audio.playNote(key.freq)
       });
@@ -2922,11 +3025,8 @@
 
     const dock = buildToolPianoDock({
       mode: 'reflector',
-      range: modState.tool.pianoRange,
       labelFormat: modState.tool.keyOverlayMode,
-      showLabels: modState.tool.showKeyLabels,
-      onRangeChange: (nr) => { modState.tool.pianoRange = nr; renderTonalidadesTool(container); },
-      onFormatChange: (fmt) => { modState.tool.keyOverlayMode = fmt; syncKeyUI(); },
+      showMiddleC: modState.tool.showMiddleCMarker,
       onKeyActivated: (key) => audio.playNote(key.freq)
     });
     shell.appendChild(dock.panel);
@@ -2967,17 +3067,21 @@
 
     // FIXED: Enharmonic + monotonic ascending octave scale audio playback
     grid.querySelector('[data-role="play-scale"]').addEventListener('click', () => {
+      audio.cancelSequences();
+      audio.resume();
       const seq = buildScaleMidiSequence(modState.tool.currentKey, 4);
       seq.forEach((item, idx) => {
-        setTimeout(() => audio.playNote(item.freq, 0.55), idx * 280);
+        audio.scheduleSequence(() => audio.playNote(item.freq, 0.55), idx * 280);
       });
     });
 
     // FIXED: Full chord parsing via parseChordSymbol + buildChordData for I-IV-V-I cadences
     grid.querySelector('[data-role="play-cadence"]').addEventListener('click', () => {
+      audio.cancelSequences();
+      audio.resume();
       const k = modState.tool.currentKey;
       (k.cadenceChords || []).forEach((chordStr, idx) => {
-        setTimeout(() => {
+        audio.scheduleSequence(() => {
           const parsed = parseChordSymbol(chordStr);
           const chordData = buildChordData(parsed.rootId, parsed.typeId, 0, 4);
           if (chordData && chordData.notes) {
@@ -3045,6 +3149,7 @@
         range: modState.tool.pianoRange,
         labelFormat: modState.tool.keyOverlayMode,
         showLabels: modState.tool.showKeyLabels,
+        showMiddleC: modState.tool.showMiddleCMarker,
         scalePitchClasses,
         onKeyActivated: (key) => audio.playNote(key.freq)
       });
@@ -3117,11 +3222,8 @@
 
     const dock = buildToolPianoDock({
       mode: 'reflector',
-      range: modState.tool.pianoRange,
       labelFormat: modState.tool.keyOverlayMode,
-      showLabels: modState.tool.showKeyLabels,
-      onRangeChange: (nr) => { modState.tool.pianoRange = nr; renderTransposicaoTool(container); },
-      onFormatChange: (fmt) => { modState.tool.keyOverlayMode = fmt; syncTransUI(); },
+      showMiddleC: modState.tool.showMiddleCMarker,
       onKeyActivated: (key) => {
         audio.playNote(key.freq);
         modState.tool.writtenNote = resolveMidiForReflector(key.midi, 'natural');
@@ -3143,6 +3245,7 @@
         range: modState.tool.pianoRange,
         labelFormat: modState.tool.keyOverlayMode,
         showLabels: modState.tool.showKeyLabels,
+        showMiddleC: modState.tool.showMiddleCMarker,
         writtenMidi,
         soundingMidi,
         onKeyActivated: (key) => {
@@ -3603,7 +3706,7 @@
   };
 
   function trainerStageSig(t) {
-    return [t.mode, t.clef, t.pianoRange, t.labelFormat, t.showKeyLabels ? 1 : 0, t.flowMode ? 1 : 0, t.keySigMode].join('|');
+    return [t.mode, t.clef, t.pianoRange, t.labelFormat, t.showKeyLabels ? 1 : 0, t.showMiddleCMarker ? 1 : 0, t.flowMode ? 1 : 0, t.keySigMode].join('|');
   }
 
   function trainerFlowOn(t) {
@@ -3615,14 +3718,12 @@
     return t.flowQueue.slice(0, FLOW_SLOTS - 1).filter(u => u && u.clef === p.clef && u.keySigId === p.keySigId);
   }
 
-  /** Geometria da pauta do treino: calculada a partir da clave e da extensão da sessão, não da nota da vez. */
-  function computeTrainerGeometry(t, p, extraSteps, prevWin) {
+  /** Geometria da pauta do treino: travada pela clave e extensão da sessão, nunca expande em erros de oitava. */
+  function computeTrainerGeometry(t, p) {
     const clef = p.clef || t.clef;
     const sp = 15;
-    const bounds = getClefStepBounds(t.clef, t.pianoRange);
-    const steps = [bounds.minStep, bounds.maxStep].concat(extraSteps || []);
-    const win = staffWindow(clef, steps);
-    if (prevWin) { win.lo = Math.min(win.lo, prevWin.lo); win.hi = Math.max(win.hi, prevWin.hi); }
+    const bounds = getClefStepBounds(clef, t.pianoRange);
+    const win = staffWindow(clef, [bounds.minStep, bounds.maxStep]);
     const xStart = clef === 'grand' ? 36 : 20;
     const clefEnd = xStart + sp * 0.72 + Math.max(glyphWidthPx('gClef', sp), glyphWidthPx('fClef', sp));
     const keyStart = clefEnd + sp * 0.55;
@@ -3651,12 +3752,9 @@
   function paintTrainerStaff(tk, t, p, state = {}) {
     if (!tk || !p) return;
     const upcoming = trainerUpcoming(t, p);
-    const steps = [p.step].concat(upcoming.map(u => u.step));
-    if (state.played) steps.push(state.played.step);
     let geo = tk.geo;
-    const outOfWindow = geo && steps.some(s => s - 3 < geo.win.lo || s + 3 > geo.win.hi);
-    if (!geo || geo.clef !== (p.clef || t.clef) || geo.sig !== trainerStageSig(t) || outOfWindow) {
-      geo = tk.geo = computeTrainerGeometry(t, p, steps, outOfWindow ? geo.win : null);
+    if (!geo || geo.clef !== (p.clef || t.clef) || geo.sig !== trainerStageSig(t)) {
+      geo = tk.geo = computeTrainerGeometry(t, p);
       tk.svg.setAttribute('viewBox', `0 0 ${geo.width.toFixed(1)} ${geo.height.toFixed(1)}`);
     }
     const { sp, noteX, flowGap, middleCY, clef } = geo;
@@ -3683,7 +3781,24 @@
       html += note('tk-leaving', { x: noteX - flowGap, step: state.leaving.step, accidental: state.leaving.drawAccidental, fill: 'var(--ok)', stroke: 'var(--ok)' });
     }
     if (state.played) {
-      html += note('tk-played', { x: noteX - sp * 1.9, step: state.played.step, accidental: state.played.drawAccidental, fill: 'var(--no)', stroke: 'var(--no)' });
+      const minClamped = Math.ceil(geo.win.lo + 2);
+      const maxClamped = Math.floor(geo.win.hi - 2);
+      const rawStep = Math.round(state.played.step);
+      const clampedStep = Math.max(minClamped, Math.min(maxClamped, rawStep));
+      const octDir = rawStep > maxClamped ? '↑' : (rawStep < minClamped ? '↓' : '');
+      const playedX = noteX - sp * 1.9;
+      html += note('tk-played', {
+        x: playedX,
+        step: clampedStep,
+        accidental: state.played.drawAccidental,
+        fill: 'var(--no)',
+        stroke: 'var(--no)'
+      });
+      if (octDir) {
+        const py = stepToY(clampedStep, middleCY, sp);
+        const dirX = playedX - sp * (state.played.drawAccidental ? 1.85 : 0.95);
+        html += `<text class="tk-played-dir" x="${dirX.toFixed(1)}" y="${(py + sp * 0.3).toFixed(1)}" font-size="${Math.round(sp * 0.85)}" font-weight="800" fill="var(--no)" text-anchor="end" font-family="var(--sans)">${octDir}</text>`;
+      }
     }
     const answered = !!(state.ok || state.played);
     html += note('tk-current', {
@@ -3755,33 +3870,8 @@
     tk.hint.className = `tk-hint treino-feedback-line ${kind || ''}`;
   }
 
-  /** Rola o teclado (só na horizontal) para mostrar a tecla, se ela estiver fora da área visível. */
-  function revealKeyHorizontally(tk, midi, smooth) {
-    if (!tk) return;
-    const keyEl = tk.track.querySelector(`.piano-key[data-midi="${midi}"]`);
-    if (!keyEl) return;
-    const wrap = tk.scrollWrap;
-    const left = keyEl.offsetLeft;
-    const right = left + keyEl.offsetWidth;
-    const margin = tk.fits ? 2 : Math.min(48, wrap.clientWidth * 0.08);
-    if (left >= wrap.scrollLeft + margin && right <= wrap.scrollLeft + wrap.clientWidth - margin) return;
-    const target = Math.max(0, left - wrap.clientWidth / 2 + keyEl.offsetWidth / 2);
-    try { wrap.scrollTo({ left: target, behavior: smooth ? 'smooth' : 'auto' }); } catch (e) { wrap.scrollLeft = target; }
-  }
-
   function buildOctaveStrip(tk, t) {
-    const whites = Array.from(tk.track.querySelectorAll('.key-white'));
-    tk.whiteMidis = whites.map(el => parseInt(el.dataset.midi, 10));
-    let html = '';
-    whites.forEach((el, idx) => {
-      const midi = tk.whiteMidis[idx];
-      if (midi % 12 !== 0) return;
-      const key = ALL_KEYS.find(k => k.midi === midi);
-      if (!key) return;
-      const label = t.labelFormat === 'solfege' ? `Dó${key.octave}` : `C${key.octave}`;
-      html += `<span class="tk-oct${midi === 60 ? ' tk-oct-c4' : ''}" style="left: calc(var(--wk) * ${idx})">${label}</span>`;
-    });
-    tk.strip.innerHTML = html;
+    tk.whiteMidis = populateOctaveStrip(tk.strip, tk.track, t.labelFormat, t.showMiddleCMarker === true);
   }
 
   /** Ajusta a largura das teclas para caber a extensão da clave na tela e centraliza essa região. */
@@ -3816,51 +3906,33 @@
     }
   }
 
-  /** Teclas que tocam no instante do toque (pointerdown), com vários dedos ao mesmo tempo. */
   /**
-   * Toque nas teclas do treino que distingue tocar de rolar:
-   * - o som sai ~40 ms após o toque se o dedo não começou a deslizar (rápido o bastante
-   *   para soar instantâneo e tempo suficiente para reconhecer um deslize);
-   * - se o dedo/mouse desliza na horizontal, o teclado rola, a nota é abafada e nada é avaliado;
-   * - a resposta é avaliada ao soltar ou depois de segurar a tecla parada por um instante.
+   * Disparo síncrono no pointerdown para resposta imediata de áudio e avaliação,
+   * com régua de oitavas dedicada à rolagem horizontal segura.
    */
-  const KEY_SOUND_DELAY_MS = 40;
-  const KEY_HOLD_COMMIT_MS = 160;
-  const KEY_DRAG_PX = 9;
-
   function wireGestureKeys(tk, onSound, onCommit) {
     const gestures = new Map();
 
-    const startSound = (g) => {
-      if (g.sounded || g.cancelled) return;
-      g.sounded = true;
-      g.keyEl.classList.add('active-press');
-      g.voice = onSound(g.keyObj);
-    };
-    const commit = (g) => {
-      if (g.committed || g.cancelled) return;
-      startSound(g);
-      g.committed = true;
-      onCommit(g.keyObj, g.keyEl);
-    };
-    const cancel = (g) => {
-      if (g.cancelled || g.committed) return;
-      g.cancelled = true;
-      clearTimeout(g.soundTimer);
-      clearTimeout(g.holdTimer);
+    const releaseHeld = (g, force) => {
+      if (!g || g.released) return;
+      if (!force) {
+        if (!g.voice || g.voice.pending) return;
+        if (performance.now() - g.startedAt < 180) return;
+      }
+      g.released = true;
       if (g.voice) audio.releaseNote(g.voice);
-      g.keyEl.classList.remove('active-press');
     };
-    const finish = (id) => {
+
+    const finish = (id, releaseForce) => {
       const g = gestures.get(id);
       if (!g) return;
-      clearTimeout(g.soundTimer);
-      clearTimeout(g.holdTimer);
+      releaseHeld(g, releaseForce);
       g.keyEl.classList.remove('active-press');
       gestures.delete(id);
     };
 
     tk.board.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.tk-oct-strip')) return;
       const keyEl = e.target.closest('.piano-key');
       if (!keyEl) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -3868,63 +3940,27 @@
       const midi = parseInt(keyEl.dataset.midi, 10);
       const keyObj = ALL_KEYS.find(k => k.midi === midi);
       if (!keyObj) return;
-      const g = {
-        keyEl, keyObj, x: e.clientX, y: e.clientY, pointerType: e.pointerType,
-        startScroll: tk.scrollWrap.scrollLeft, sounded: false, committed: false, cancelled: false, dragging: false
-      };
+
+      audio.resume();
+      const g = { keyEl, keyObj, startedAt: performance.now(), voice: null, released: false };
       gestures.set(e.pointerId, g);
-      g.soundTimer = setTimeout(() => startSound(g), KEY_SOUND_DELAY_MS);
-      g.holdTimer = setTimeout(() => commit(g), KEY_HOLD_COMMIT_MS);
+      keyEl.classList.add('active-press');
+      g.voice = onSound(keyObj);
+      onCommit(keyObj, keyEl);
     });
 
-    tk.board.addEventListener('pointermove', (e) => {
-      const g = gestures.get(e.pointerId);
-      if (!g) return;
-      const dx = e.clientX - g.x;
-      const dy = e.clientY - g.y;
-      if (!g.dragging && !g.committed && Math.abs(dx) > KEY_DRAG_PX && Math.abs(dx) > Math.abs(dy)) {
-        g.dragging = true;
-        cancel(g);
-      }
-      // No toque o navegador rola sozinho; com mouse, rolamos à mão
-      if (g.dragging && g.pointerType === 'mouse') {
-        tk.scrollWrap.scrollLeft = g.startScroll - dx;
-      }
-    });
-
-    tk.board.addEventListener('pointerup', (e) => {
-      const g = gestures.get(e.pointerId);
-      if (!g) return;
-      if (!g.cancelled) commit(g);
-      finish(e.pointerId);
-    });
-    // O navegador assumiu o gesto (rolagem nativa no toque): não é uma nota
-    tk.board.addEventListener('pointercancel', (e) => {
-      const g = gestures.get(e.pointerId);
-      if (g) cancel(g);
-      finish(e.pointerId);
+    tk.board.addEventListener('pointerup', (e) => finish(e.pointerId, false));
+    tk.board.addEventListener('pointercancel', (e) => finish(e.pointerId, true));
+    tk.board.addEventListener('pointerleave', (e) => {
+      if (e.target === tk.board) finish(e.pointerId, false);
     });
     tk.board.addEventListener('contextmenu', (e) => { if (e.target.closest('.piano-key')) e.preventDefault(); });
 
-    // Faixa de oitavas: com mouse, arrastar rola (no toque a rolagem é nativa)
-    let drag = null;
-    tk.strip.addEventListener('pointerdown', (e) => {
-      if (e.pointerType !== 'mouse') return;
-      drag = { x: e.clientX, left: tk.scrollWrap.scrollLeft, id: e.pointerId };
-      try { tk.strip.setPointerCapture(e.pointerId); } catch (err) {}
-    });
-    tk.strip.addEventListener('pointermove', (e) => {
-      if (!drag || e.pointerId !== drag.id) return;
-      tk.scrollWrap.scrollLeft = drag.left - (e.clientX - drag.x);
-    });
-    const endDrag = () => { drag = null; };
-    tk.strip.addEventListener('pointerup', endDrag);
-    tk.strip.addEventListener('pointercancel', endDrag);
+    wireOctaveStripScroll(tk.strip, tk.scrollWrap);
   }
 
   function mountTecladoStage(stage) {
     const t = modState.training;
-    const p = t.currentPrompt;
     const el = document.createElement('div');
     el.className = 'tk-stage';
     el.innerHTML = `
@@ -3939,6 +3975,7 @@
           ${t.focusErrors ? '<span class="chip chip-erro">Foco nos mais errados</span>' : ''}
         </div>
         <button id="btnEndTrainingSession" type="button" class="btn-mini btn-mini-danger tk-end">Encerrar</button>
+        <button id="btnFocusCfg" type="button" class="tk-cfg" aria-label="Configurações" title="Configurações"><svg class="ic" aria-hidden="true"><use href="#i-config"/></svg></button>
       </div>
       <div class="tk-staff">
         <svg data-role="trainer-staff-svg" role="img" aria-label="Nota para identificar e tocar no teclado" preserveAspectRatio="xMidYMid meet"><g data-role="tk-static"></g><g data-role="tk-notes" class="tk-notes"></g></svg>
@@ -3947,7 +3984,7 @@
       <div class="tk-keyboard piano-panel piano-panel-stage">
         <div class="piano-scroll-container tk-scroll">
           <div class="tk-board">
-            <div class="tk-oct-strip" aria-hidden="true"></div>
+            <div class="tk-oct-strip" aria-label="Régua de oitavas — arraste para rolar o teclado"></div>
             <div class="tk-flags" aria-hidden="true"></div>
             <div class="piano-keys-track"></div>
           </div>
@@ -3975,6 +4012,7 @@
     stage._tk = tk;
 
     el.querySelector('#btnEndTrainingSession').addEventListener('click', finishTrainingSession);
+    el.querySelector('#btnFocusCfg').addEventListener('click', () => openSettingsDialog('teclado'));
     el.querySelector('[data-role="tk-exit"]').addEventListener('click', () => setFocusMode(false));
     el.querySelector('[data-role="tk-skip"]').addEventListener('click', () => {
       if (t.isAdvancing || t.ended) return;
@@ -3986,16 +4024,16 @@
       audio.playNote(key.freq);
       evaluateKeyboardAnswer(key.midi, keyEl, src);
     };
+    tk.track._afterRender = () => { buildOctaveStrip(tk, t); fitTrainerKeyboard(tk, t, false); };
     renderPianoTrackKeys(tk.track, {
       mode: 'training',
       range: t.pianoRange,
       labelFormat: t.labelFormat,
       showLabels: t.showKeyLabels,
+      showMiddleC: t.showMiddleCMarker,
       fluid: true,
       onKeyActivated: onKey
     });
-    tk.track._afterRender = () => { buildOctaveStrip(tk, t); fitTrainerKeyboard(tk, t, false); };
-    buildOctaveStrip(tk, t);
     wireGestureKeys(tk, (key) => audio.playNote(key.freq), (key, keyEl) => evaluateKeyboardAnswer(key.midi, keyEl, 'pointer'));
     fitTrainerKeyboard(tk, t, true);
 
@@ -4020,7 +4058,6 @@
     if (t.respondidas === 0 && !opts.leaving) {
       setTrainerHint(tk, 'Toque no teclado a nota destacada na pauta.', 'neutro');
     }
-    if (!tk.fits) revealKeyHorizontally(tk, p.midi, true);
   }
 
   function getTecladoStage() {
@@ -4108,7 +4145,6 @@
       if (correctEl) {
         correctEl.classList.add('highlight-sounding');
         setTimeout(() => correctEl.classList.remove('highlight-sounding'), 1300);
-        revealKeyHorizontally(tk, target.midi, true);
         showKeyFlag(tk, target.midi, targetName, 'certa');
       }
       tk.staffBox.classList.remove('staff-hit-err');
@@ -4685,7 +4721,8 @@
 
     applyStoredPrefs();
     const t = modState.training;
-    t.showKeyLabels = getCfgFlag('showKeyLabels', true);
+    t.showKeyLabels = getCfgFlag('showKeyLabels', false);
+    t.showMiddleCMarker = getCfgFlag('showMiddleCMarker', false);
     if (options.initialMode) t.mode = options.initialMode;
     if (options.initialClef) t.clef = options.initialClef;
     if (typeof options.focusErrors === 'boolean') t.focusErrors = options.focusErrors;
@@ -4723,17 +4760,6 @@
 
     const rightTools = document.createElement('div');
     rightTools.className = 'treino-top-actions';
-
-    // Resumo da sessão: abre a central de configurações já na seção Treino
-    const cfgBtn = document.createElement('button');
-    cfgBtn.type = 'button';
-    cfgBtn.className = 'btn-mini treino-cfg-toggle';
-    cfgBtn.id = 'btnSessionCfg';
-    cfgBtn.title = 'Ajustar clave, armadura e tamanho da sessão';
-    cfgBtn.setAttribute('aria-label', 'Configurações do treino');
-    cfgBtn.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-config"/></svg><span data-role="cfg-summary"></span>';
-    cfgBtn.addEventListener('click', () => openSettingsDialog('treino'));
-    rightTools.appendChild(cfgBtn);
 
     const restartBtn = document.createElement('button');
     restartBtn.type = 'button';
@@ -4774,7 +4800,6 @@
         b.classList.toggle('active', on);
         b.setAttribute('aria-pressed', on ? 'true' : 'false');
       });
-      refreshTrainingSummary();
     }
 
     syncConfigVisibility();
@@ -4795,7 +4820,8 @@
         semitoneShift: modState.tool.semitoneShift,
         currentKeyId: modState.tool.currentKey ? modState.tool.currentKey.id : null,
         pianoRange: modState.tool.pianoRange,
-        showKeyLabels: modState.tool.showKeyLabels
+        showKeyLabels: modState.tool.showKeyLabels,
+        showMiddleCMarker: modState.tool.showMiddleCMarker
       },
       training: {
         mode: t.mode,
@@ -4813,6 +4839,7 @@
         ended: t.ended,
         isAdvancing: t.isAdvancing,
         showKeyLabels: t.showKeyLabels,
+        showMiddleCMarker: t.showMiddleCMarker,
         placedStep: t.placedStep,
         placedAcc: t.placedAcc,
         builderType: t.builderType,
@@ -4833,6 +4860,7 @@
   }
 
   function cleanup() {
+    audio.cancelSequences();
     if (modState.training.advanceTimer) {
       clearTimeout(modState.training.advanceTimer);
       modState.training.advanceTimer = null;
