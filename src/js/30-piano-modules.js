@@ -1076,11 +1076,15 @@
     }
   }
 
-  function populateOctaveStrip(stripEl, trackEl, labelFormat, showMiddleC) {
+  function populateOctaveStrip(stripEl, trackEl, labelFormat, showMiddleC, clefRange) {
     if (!stripEl || !trackEl) return [];
     const whites = Array.from(trackEl.querySelectorAll('.key-white'));
     const whiteMidis = whites.map(el => parseInt(el.dataset.midi, 10));
     let html = '';
+    if (clefRange && Number.isInteger(clefRange.lo) && Number.isInteger(clefRange.hi) && clefRange.hi >= clefRange.lo) {
+      const span = clefRange.hi - clefRange.lo + 1;
+      html += `<span class="tk-oct-range" style="left: calc(var(--wk) * ${clefRange.lo}); width: calc(var(--wk) * ${span})" aria-hidden="true"></span>`;
+    }
     whites.forEach((el, idx) => {
       const midi = whiteMidis[idx];
       if (midi % 12 === 0) {
@@ -2285,7 +2289,7 @@
     const fastNotes = [
       { step: -7, name: 'C3 (Dó 3)' }, { step: -6, name: 'D3' }, { step: -5, name: 'E3' },
       { step: -4, name: 'F3' }, { step: -3, name: 'G3' }, { step: -2, name: 'A3' },
-      { step: -1, name: 'B3' }, { step: 0, name: '⭐ C4 (Dó central)', isC4: true },
+      { step: -1, name: 'B3' }, { step: 0, name: 'C4 (Dó central)', isC4: true },
       { step: 1, name: 'D4' }, { step: 2, name: 'E4' }, { step: 3, name: 'F4' },
       { step: 4, name: 'G4' }, { step: 5, name: 'A4' }, { step: 6, name: 'B4' },
       { step: 7, name: 'C5' }, { step: 8, name: 'D5' }, { step: 9, name: 'E5' }
@@ -2718,8 +2722,8 @@
         </div>
         <div class="chord-audio-bar">
           <button class="btn-chord-audio btn-play-chord-main" data-role="play-block" type="button"><svg class="ic" aria-hidden="true"><use href="#i-som"/></svg>Tocar Acorde (Bloco)</button>
-          <button class="btn-chord-audio" data-role="play-arp" type="button">🎶 Arpejo Ascendente</button>
-          <button class="btn-chord-audio" data-role="play-arp-ud" type="button">🔁 Arpejo Subindo & Descendo</button>
+          <button class="btn-chord-audio" data-role="play-arp" type="button"><svg class="ic" aria-hidden="true"><use href="#i-musica"/></svg>Arpejo Ascendente</button>
+          <button class="btn-chord-audio" data-role="play-arp-ud" type="button"><svg class="ic" aria-hidden="true"><use href="#i-oitava"/></svg>Arpejo Subindo & Descendo</button>
         </div>
       </div>
       <div class="card chord-theory-card">
@@ -3002,7 +3006,7 @@
             <span style="font-weight:700;font-size:.9rem;">Escala Diatônica</span>
             <div style="display:flex;flex-wrap:wrap;gap:.4rem;">
               <button class="btn-step" data-role="play-scale" type="button"><svg class="ic" aria-hidden="true"><use href="#i-som"/></svg>Ouvir Escala</button>
-              <button class="btn-step" data-role="hl-scale" type="button">🎹 Destacar no Teclado</button>
+              <button class="btn-step" data-role="hl-scale" type="button"><svg class="ic" aria-hidden="true"><use href="#i-acorde"/></svg>Destacar no Teclado</button>
             </div>
           </div>
           <div class="scale-notes-row" data-role="scale-row"></div>
@@ -3871,7 +3875,16 @@
   }
 
   function buildOctaveStrip(tk, t) {
-    tk.whiteMidis = populateOctaveStrip(tk.strip, tk.track, t.labelFormat, t.showMiddleCMarker === true);
+    const whites = Array.from(tk.track.querySelectorAll('.key-white')).map(el => parseInt(el.dataset.midi, 10));
+    const idxC4 = whites.indexOf(60);
+    let clefRange = null;
+    if (idxC4 >= 0 && whites.length > 0) {
+      const bounds = getClefStepBounds(t.clef, t.pianoRange);
+      const lo = Math.max(0, idxC4 + bounds.minStep);
+      const hi = Math.min(whites.length - 1, idxC4 + bounds.maxStep);
+      if (hi >= lo) clefRange = { lo, hi };
+    }
+    tk.whiteMidis = populateOctaveStrip(tk.strip, tk.track, t.labelFormat, t.showMiddleCMarker === true, clefRange);
   }
 
   /** Ajusta a largura das teclas para caber a extensão da clave na tela e centraliza essa região. */
@@ -3990,7 +4003,10 @@
           </div>
         </div>
       </div>
-      <div class="tk-actions"><button type="button" class="tk-skip" data-role="tk-skip">Pular</button></div>
+      <div class="tk-actions">
+        <button type="button" class="tk-center" data-role="tk-center-c4" title="Centralizar o teclado no Dó central (C4)"><svg class="ic" aria-hidden="true"><use href="#i-alvo"/></svg><span>Centralizar C4</span></button>
+        <button type="button" class="tk-skip" data-role="tk-skip">Pular</button>
+      </div>
     `;
     stage.appendChild(el);
 
@@ -4014,6 +4030,9 @@
     el.querySelector('#btnEndTrainingSession').addEventListener('click', finishTrainingSession);
     el.querySelector('#btnFocusCfg').addEventListener('click', () => openSettingsDialog('teclado'));
     el.querySelector('[data-role="tk-exit"]').addEventListener('click', () => setFocusMode(false));
+    el.querySelector('[data-role="tk-center-c4"]').addEventListener('click', () => {
+      centerKeyboardOnC4(tk.scrollWrap, tk.track, false);
+    });
     el.querySelector('[data-role="tk-skip"]').addEventListener('click', () => {
       if (t.isAdvancing || t.ended) return;
       setTrainerHint(tk, '', '');

@@ -963,9 +963,6 @@ body { overscroll-behavior-y: none; }
 .hero-app .btn.primario { background: #fff; border-color: #fff; color: color-mix(in srgb, var(--ac) 80%, #000); }
 .hero-app .btn.fantasma { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.45); color: #fff; }
 .hero-app .btn.fantasma:hover { background: rgba(255,255,255,.22); }
-.hero-arte { display: none; pointer-events: none; }
-.hero-arte .ic { width: 170px; height: 170px; stroke-width: 1.1; color: #fff; }
-@media (min-width: 720px) { .hero-arte { display: block; opacity: .9; margin-right: .5rem; } .hero-arte .ic { width: 120px; height: 120px; } }
 .atalhos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: .65rem; margin: .9rem 0; }
 .atalho { display: flex; align-items: center; gap: .8rem; padding: .85rem 1rem; min-height: 64px; border-radius: 16px; background: var(--surf); border: 1px solid var(--bd); color: var(--tx); text-decoration: none; transition: border-color .15s, transform .12s; }
 .atalho:hover { border-color: var(--ac); }
@@ -1088,6 +1085,11 @@ body.modo-foco .piano-panel-stage .key-black { height: 104px; }
   background: color-mix(in srgb, var(--surf) 55%, var(--surf2));
 }
 .tk-oct-strip.is-dragging { cursor: grabbing; }
+.tk-oct-range {
+  position: absolute; top: 0; bottom: 0; pointer-events: none;
+  background: color-mix(in srgb, var(--ac) 11%, transparent);
+  border-bottom: 2px solid color-mix(in srgb, var(--ac) 45%, transparent);
+}
 .tk-oct {
   position: absolute; top: 0; height: 100%; display: flex; align-items: center;
   padding-left: 5px; border-left: 1px solid var(--bd);
@@ -1133,9 +1135,17 @@ body .tk-stage .tk-board .key-black {
 .tk-board .middle-c-tag { display: none; }
 .tk-board .middle-c-marker { top: 6px; width: 7px; height: 7px; }
 
-.tk-actions { display: flex; justify-content: center; padding-top: .15rem; }
+.tk-actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .5rem; padding-top: .15rem; }
+.tk-center {
+  display: inline-flex; align-items: center; justify-content: center; gap: .38rem;
+  min-height: 44px; min-width: 44px; padding: .45rem 1rem; border-radius: 99px;
+  border: 1px solid var(--bd); background: var(--surf); color: var(--mu);
+  font: 600 .84rem/1 var(--sans); cursor: pointer; touch-action: manipulation; white-space: nowrap;
+}
+.tk-center:hover { background: var(--surf2); color: var(--tx); }
+.tk-center .ic { width: 1rem; height: 1rem; }
 .tk-skip {
-  min-height: 44px; min-width: 9rem; padding: .45rem 1.4rem; border-radius: 99px;
+  min-height: 44px; min-width: 8.5rem; padding: .45rem 1.4rem; border-radius: 99px;
   border: 1px solid var(--bd); background: var(--surf); color: var(--tx);
   font: 650 .88rem/1 var(--sans); cursor: pointer; touch-action: manipulation;
 }
@@ -1206,7 +1216,8 @@ body.modo-foco .tk-staff svg { height: 100%; max-height: 100%; width: 100%; max-
 body.modo-foco .tk-hint { box-sizing: content-box; padding: .2rem 1rem .35rem; margin-bottom: .5rem; }
 body.modo-foco .tk-scroll { border-radius: 0; }
 body.modo-foco .tk-actions { padding: .55rem max(.75rem, env(safe-area-inset-right)) 0 max(.75rem, env(safe-area-inset-left)); }
-body.modo-foco .tk-skip { width: min(100%, 520px); }
+body.modo-foco .tk-skip { flex: 1 1 160px; max-width: 360px; width: auto; }
+body.modo-foco .tk-center { flex: 0 0 auto; }
 @media (orientation: landscape) and (max-height: 520px) {
   /* Celular deitado: Pular sobe para a linha do feedback e o teclado fica mais baixo */
   body.modo-foco .tk-stage {
@@ -1219,8 +1230,9 @@ body.modo-foco .tk-skip { width: min(100%, 520px); }
   body.modo-foco .tk-staff { grid-area: staff; }
   body.modo-foco .tk-hint { grid-area: hint; padding: .25rem 1rem; margin-bottom: .5rem; text-align: left; }
   body.modo-foco .tk-keyboard { grid-area: kb; }
-  body.modo-foco .tk-actions { grid-area: skip; padding: .15rem max(.75rem, env(safe-area-inset-right)) .2rem .5rem; }
-  body.modo-foco .tk-skip { min-height: 44px; width: auto; min-width: 7rem; padding: .35rem 1.1rem; }
+  body.modo-foco .tk-actions { grid-area: skip; flex-wrap: nowrap; gap: .4rem; padding: .15rem max(.75rem, env(safe-area-inset-right)) .2rem .5rem; }
+  body.modo-foco .tk-center { min-height: 44px; padding: .35rem .85rem; }
+  body.modo-foco .tk-skip { min-height: 44px; flex: 0 0 auto; width: auto; min-width: 7rem; padding: .35rem 1.1rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .tk-leaving, .tk-entering, .tk-flag { animation-duration: .01s; }
@@ -3486,8 +3498,7 @@ function vInicio(m) {
       h('p', { class: 'sobre', text: 'Treino rápido' }),
       h('h2', { class: 'hero-tit', text: 'Leia a nota e toque no teclado' }),
       h('p', { class: 'resumo', text: ult ? 'Último tópico: ' + (ult.curto || limpo(ult.titulo)) + ' · ' + progressoTopico(ult) + '% estudado.' : 'Pauta, teclado na tela ou piano MIDI pelo cabo USB.' }),
-      heroAcoes),
-    h('div', { class: 'hero-arte', 'aria-hidden': 'true' }, ic('logo'))));
+      heroAcoes)));
 
   // Atalhos com números (substituem os cartões de estatística)
   var atalhos = h('div', { class: 'atalhos' });
@@ -5166,11 +5177,15 @@ if (document.readyState === 'loading') {
     }
   }
 
-  function populateOctaveStrip(stripEl, trackEl, labelFormat, showMiddleC) {
+  function populateOctaveStrip(stripEl, trackEl, labelFormat, showMiddleC, clefRange) {
     if (!stripEl || !trackEl) return [];
     const whites = Array.from(trackEl.querySelectorAll('.key-white'));
     const whiteMidis = whites.map(el => parseInt(el.dataset.midi, 10));
     let html = '';
+    if (clefRange && Number.isInteger(clefRange.lo) && Number.isInteger(clefRange.hi) && clefRange.hi >= clefRange.lo) {
+      const span = clefRange.hi - clefRange.lo + 1;
+      html += `<span class="tk-oct-range" style="left: calc(var(--wk) * ${clefRange.lo}); width: calc(var(--wk) * ${span})" aria-hidden="true"></span>`;
+    }
     whites.forEach((el, idx) => {
       const midi = whiteMidis[idx];
       if (midi % 12 === 0) {
@@ -6375,7 +6390,7 @@ if (document.readyState === 'loading') {
     const fastNotes = [
       { step: -7, name: 'C3 (Dó 3)' }, { step: -6, name: 'D3' }, { step: -5, name: 'E3' },
       { step: -4, name: 'F3' }, { step: -3, name: 'G3' }, { step: -2, name: 'A3' },
-      { step: -1, name: 'B3' }, { step: 0, name: '⭐ C4 (Dó central)', isC4: true },
+      { step: -1, name: 'B3' }, { step: 0, name: 'C4 (Dó central)', isC4: true },
       { step: 1, name: 'D4' }, { step: 2, name: 'E4' }, { step: 3, name: 'F4' },
       { step: 4, name: 'G4' }, { step: 5, name: 'A4' }, { step: 6, name: 'B4' },
       { step: 7, name: 'C5' }, { step: 8, name: 'D5' }, { step: 9, name: 'E5' }
@@ -6808,8 +6823,8 @@ if (document.readyState === 'loading') {
         </div>
         <div class="chord-audio-bar">
           <button class="btn-chord-audio btn-play-chord-main" data-role="play-block" type="button"><svg class="ic" aria-hidden="true"><use href="#i-som"/></svg>Tocar Acorde (Bloco)</button>
-          <button class="btn-chord-audio" data-role="play-arp" type="button">🎶 Arpejo Ascendente</button>
-          <button class="btn-chord-audio" data-role="play-arp-ud" type="button">🔁 Arpejo Subindo & Descendo</button>
+          <button class="btn-chord-audio" data-role="play-arp" type="button"><svg class="ic" aria-hidden="true"><use href="#i-musica"/></svg>Arpejo Ascendente</button>
+          <button class="btn-chord-audio" data-role="play-arp-ud" type="button"><svg class="ic" aria-hidden="true"><use href="#i-oitava"/></svg>Arpejo Subindo & Descendo</button>
         </div>
       </div>
       <div class="card chord-theory-card">
@@ -7092,7 +7107,7 @@ if (document.readyState === 'loading') {
             <span style="font-weight:700;font-size:.9rem;">Escala Diatônica</span>
             <div style="display:flex;flex-wrap:wrap;gap:.4rem;">
               <button class="btn-step" data-role="play-scale" type="button"><svg class="ic" aria-hidden="true"><use href="#i-som"/></svg>Ouvir Escala</button>
-              <button class="btn-step" data-role="hl-scale" type="button">🎹 Destacar no Teclado</button>
+              <button class="btn-step" data-role="hl-scale" type="button"><svg class="ic" aria-hidden="true"><use href="#i-acorde"/></svg>Destacar no Teclado</button>
             </div>
           </div>
           <div class="scale-notes-row" data-role="scale-row"></div>
@@ -7961,7 +7976,16 @@ if (document.readyState === 'loading') {
   }
 
   function buildOctaveStrip(tk, t) {
-    tk.whiteMidis = populateOctaveStrip(tk.strip, tk.track, t.labelFormat, t.showMiddleCMarker === true);
+    const whites = Array.from(tk.track.querySelectorAll('.key-white')).map(el => parseInt(el.dataset.midi, 10));
+    const idxC4 = whites.indexOf(60);
+    let clefRange = null;
+    if (idxC4 >= 0 && whites.length > 0) {
+      const bounds = getClefStepBounds(t.clef, t.pianoRange);
+      const lo = Math.max(0, idxC4 + bounds.minStep);
+      const hi = Math.min(whites.length - 1, idxC4 + bounds.maxStep);
+      if (hi >= lo) clefRange = { lo, hi };
+    }
+    tk.whiteMidis = populateOctaveStrip(tk.strip, tk.track, t.labelFormat, t.showMiddleCMarker === true, clefRange);
   }
 
   /** Ajusta a largura das teclas para caber a extensão da clave na tela e centraliza essa região. */
@@ -8080,7 +8104,10 @@ if (document.readyState === 'loading') {
           </div>
         </div>
       </div>
-      <div class="tk-actions"><button type="button" class="tk-skip" data-role="tk-skip">Pular</button></div>
+      <div class="tk-actions">
+        <button type="button" class="tk-center" data-role="tk-center-c4" title="Centralizar o teclado no Dó central (C4)"><svg class="ic" aria-hidden="true"><use href="#i-alvo"/></svg><span>Centralizar C4</span></button>
+        <button type="button" class="tk-skip" data-role="tk-skip">Pular</button>
+      </div>
     `;
     stage.appendChild(el);
 
@@ -8104,6 +8131,9 @@ if (document.readyState === 'loading') {
     el.querySelector('#btnEndTrainingSession').addEventListener('click', finishTrainingSession);
     el.querySelector('#btnFocusCfg').addEventListener('click', () => openSettingsDialog('teclado'));
     el.querySelector('[data-role="tk-exit"]').addEventListener('click', () => setFocusMode(false));
+    el.querySelector('[data-role="tk-center-c4"]').addEventListener('click', () => {
+      centerKeyboardOnC4(tk.scrollWrap, tk.track, false);
+    });
     el.querySelector('[data-role="tk-skip"]').addEventListener('click', () => {
       if (t.isAdvancing || t.ended) return;
       setTrainerHint(tk, '', '');

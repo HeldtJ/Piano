@@ -910,9 +910,6 @@ body { overscroll-behavior-y: none; }
 .hero-app .btn.primario { background: #fff; border-color: #fff; color: color-mix(in srgb, var(--ac) 80%, #000); }
 .hero-app .btn.fantasma { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.45); color: #fff; }
 .hero-app .btn.fantasma:hover { background: rgba(255,255,255,.22); }
-.hero-arte { display: none; pointer-events: none; }
-.hero-arte .ic { width: 170px; height: 170px; stroke-width: 1.1; color: #fff; }
-@media (min-width: 720px) { .hero-arte { display: block; opacity: .9; margin-right: .5rem; } .hero-arte .ic { width: 120px; height: 120px; } }
 .atalhos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: .65rem; margin: .9rem 0; }
 .atalho { display: flex; align-items: center; gap: .8rem; padding: .85rem 1rem; min-height: 64px; border-radius: 16px; background: var(--surf); border: 1px solid var(--bd); color: var(--tx); text-decoration: none; transition: border-color .15s, transform .12s; }
 .atalho:hover { border-color: var(--ac); }
@@ -1035,6 +1032,11 @@ body.modo-foco .piano-panel-stage .key-black { height: 104px; }
   background: color-mix(in srgb, var(--surf) 55%, var(--surf2));
 }
 .tk-oct-strip.is-dragging { cursor: grabbing; }
+.tk-oct-range {
+  position: absolute; top: 0; bottom: 0; pointer-events: none;
+  background: color-mix(in srgb, var(--ac) 11%, transparent);
+  border-bottom: 2px solid color-mix(in srgb, var(--ac) 45%, transparent);
+}
 .tk-oct {
   position: absolute; top: 0; height: 100%; display: flex; align-items: center;
   padding-left: 5px; border-left: 1px solid var(--bd);
@@ -1080,9 +1082,17 @@ body .tk-stage .tk-board .key-black {
 .tk-board .middle-c-tag { display: none; }
 .tk-board .middle-c-marker { top: 6px; width: 7px; height: 7px; }
 
-.tk-actions { display: flex; justify-content: center; padding-top: .15rem; }
+.tk-actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .5rem; padding-top: .15rem; }
+.tk-center {
+  display: inline-flex; align-items: center; justify-content: center; gap: .38rem;
+  min-height: 44px; min-width: 44px; padding: .45rem 1rem; border-radius: 99px;
+  border: 1px solid var(--bd); background: var(--surf); color: var(--mu);
+  font: 600 .84rem/1 var(--sans); cursor: pointer; touch-action: manipulation; white-space: nowrap;
+}
+.tk-center:hover { background: var(--surf2); color: var(--tx); }
+.tk-center .ic { width: 1rem; height: 1rem; }
 .tk-skip {
-  min-height: 44px; min-width: 9rem; padding: .45rem 1.4rem; border-radius: 99px;
+  min-height: 44px; min-width: 8.5rem; padding: .45rem 1.4rem; border-radius: 99px;
   border: 1px solid var(--bd); background: var(--surf); color: var(--tx);
   font: 650 .88rem/1 var(--sans); cursor: pointer; touch-action: manipulation;
 }
@@ -1153,7 +1163,8 @@ body.modo-foco .tk-staff svg { height: 100%; max-height: 100%; width: 100%; max-
 body.modo-foco .tk-hint { box-sizing: content-box; padding: .2rem 1rem .35rem; margin-bottom: .5rem; }
 body.modo-foco .tk-scroll { border-radius: 0; }
 body.modo-foco .tk-actions { padding: .55rem max(.75rem, env(safe-area-inset-right)) 0 max(.75rem, env(safe-area-inset-left)); }
-body.modo-foco .tk-skip { width: min(100%, 520px); }
+body.modo-foco .tk-skip { flex: 1 1 160px; max-width: 360px; width: auto; }
+body.modo-foco .tk-center { flex: 0 0 auto; }
 @media (orientation: landscape) and (max-height: 520px) {
   /* Celular deitado: Pular sobe para a linha do feedback e o teclado fica mais baixo */
   body.modo-foco .tk-stage {
@@ -1166,8 +1177,9 @@ body.modo-foco .tk-skip { width: min(100%, 520px); }
   body.modo-foco .tk-staff { grid-area: staff; }
   body.modo-foco .tk-hint { grid-area: hint; padding: .25rem 1rem; margin-bottom: .5rem; text-align: left; }
   body.modo-foco .tk-keyboard { grid-area: kb; }
-  body.modo-foco .tk-actions { grid-area: skip; padding: .15rem max(.75rem, env(safe-area-inset-right)) .2rem .5rem; }
-  body.modo-foco .tk-skip { min-height: 44px; width: auto; min-width: 7rem; padding: .35rem 1.1rem; }
+  body.modo-foco .tk-actions { grid-area: skip; flex-wrap: nowrap; gap: .4rem; padding: .15rem max(.75rem, env(safe-area-inset-right)) .2rem .5rem; }
+  body.modo-foco .tk-center { min-height: 44px; padding: .35rem .85rem; }
+  body.modo-foco .tk-skip { min-height: 44px; flex: 0 0 auto; width: auto; min-width: 7rem; padding: .35rem 1.1rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .tk-leaving, .tk-entering, .tk-flag { animation-duration: .01s; }

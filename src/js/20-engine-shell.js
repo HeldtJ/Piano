@@ -1204,8 +1204,7 @@ function vInicio(m) {
       h('p', { class: 'sobre', text: 'Treino rápido' }),
       h('h2', { class: 'hero-tit', text: 'Leia a nota e toque no teclado' }),
       h('p', { class: 'resumo', text: ult ? 'Último tópico: ' + (ult.curto || limpo(ult.titulo)) + ' · ' + progressoTopico(ult) + '% estudado.' : 'Pauta, teclado na tela ou piano MIDI pelo cabo USB.' }),
-      heroAcoes),
-    h('div', { class: 'hero-arte', 'aria-hidden': 'true' }, ic('logo'))));
+      heroAcoes)));
 
   // Atalhos com números (substituem os cartões de estatística)
   var atalhos = h('div', { class: 'atalhos' });
