@@ -392,7 +392,9 @@ a.pp-linha:hover .pp-rot { color: var(--ac); }
 .erro-treino-lista { display: flex; flex-direction: column; gap: .6rem; }
 .erro-treino-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .65rem; padding: .85rem 1rem; border-radius: var(--raio); background: var(--surf); border: 1px solid var(--bd); }
 .erro-treino-info { display: flex; flex-direction: column; gap: .2rem; min-width: 0; }
-.erro-treino-titulo { font: 700 1.05rem/1.3 var(--serif); color: var(--tx); }
+.erro-treino-titulo { font: 700 1.05rem/1.3 var(--sans); color: var(--tx); }
+.erro-treino-card.erro-forte { border-left: 4px solid var(--no); }
+.chip-aviso { background: var(--warn-soft); color: var(--warn); border-color: transparent; flex: none; }
 .erro-treino-stats { display: flex; flex-wrap: wrap; gap: .4rem; font-size: .84rem; color: var(--mu); }
 .erro-card-lista { display: flex; flex-direction: column; gap: .55rem; }
 .erro-card-item { padding: .8rem 1rem; border-radius: 12px; background: var(--surf); border: 1px solid var(--bd); }
@@ -607,15 +609,20 @@ a.pp-linha:hover .pp-rot { color: var(--ac); }
 .treino-hud-stat small { font-size: .72rem; text-transform: uppercase; font-weight: 700; color: var(--mu); }
 .treino-hud-stat strong { font-family: var(--serif); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
 .treino-target-note {
-  font-family: var(--serif); font-size: clamp(1.8rem, 6vw, 2.5rem); font-weight: 700; color: var(--ac); text-align: center;
+  font-family: var(--sans); font-size: clamp(1.8rem, 6vw, 2.5rem); font-weight: 800; color: var(--ac); text-align: center;
+  letter-spacing: -.01em; line-height: 1.1;
 }
+.treino-target-sub { font-size: 1rem; font-weight: 600; color: var(--mu); margin-left: .35rem; letter-spacing: 0; }
+.treino-target-key { font-size: clamp(1.4rem, 4.5vw, 2rem); }
+
+.treino-staff-box-lg svg { cursor: pointer; touch-action: none; }
 .treino-staff-box { width: 100%; max-width: 460px; margin: 0 auto; background: var(--paper); border: 1px solid var(--paper-bd); border-radius: 14px; padding: .55rem .6rem; box-shadow: var(--paper-sombra); }
 .treino-staff-box svg { width: 100%; height: auto; display: block; color: var(--tx); }
 .treino-feedback { padding: .85rem 1rem; border-radius: 12px; border-left: 4px solid var(--ac); background: var(--ac-soft); font-size: .95rem; }
 .treino-feedback.ok { border-left-color: var(--ok); background: var(--ok-soft); color: var(--tx); }
 .treino-feedback.erro { border-left-color: var(--no); background: var(--no-soft); color: var(--tx); }
 .armadura-builder { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; justify-content: center; }
-.armadura-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .55rem; width: 100%; }
+.armadura-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; width: 100%; max-width: 560px; margin-inline: auto; }
 .armadura-choice-btn { width: 100%; justify-content: center; text-align: center; white-space: normal; }
 .armadura-choice-btn.certa { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
 .armadura-choice-btn.errada { background: var(--no-soft); border-color: var(--no); color: var(--no); }
@@ -707,7 +714,11 @@ a.pp-linha:hover .pp-rot { color: var(--ac); }
 .cfg-modal { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .cfg-modal-head { display: flex; align-items: center; justify-content: space-between; padding: .75rem .75rem .25rem 1.25rem; }
 .cfg-modal-head h2 { margin: 0; font: 700 1.25rem/1.2 var(--sans); }
-.cfg-nav { display: flex; gap: .4rem; overflow-x: auto; padding: .35rem 1.25rem .75rem; border-bottom: 1px solid var(--bd2); scrollbar-width: none; flex-shrink: 0; }
+.cfg-nav { display: flex; gap: .4rem; overflow-x: auto; padding: .35rem 1.25rem .75rem; border-bottom: 1px solid var(--bd2); scrollbar-width: none; flex-shrink: 0;
+  /* Esmaece a borda para mostrar que há mais abas ao rolar */
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 1.1rem, #000 calc(100% - 2.6rem), transparent);
+  mask-image: linear-gradient(90deg, transparent 0, #000 1.1rem, #000 calc(100% - 2.6rem), transparent); }
+.cfg-nav.no-fim { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 1.1rem); mask-image: linear-gradient(90deg, transparent 0, #000 1.1rem); }
 .cfg-nav::-webkit-scrollbar { display: none; }
 .cfg-nav-chip { flex-shrink: 0; min-height: 34px; padding: .3rem .85rem; border-radius: 99px; border: 1px solid var(--bd); background: var(--surf); color: var(--mu); font: 600 .84rem/1 var(--sans); cursor: pointer; }
 .cfg-nav-chip.ativo { background: var(--ac-soft); border-color: transparent; color: var(--ac); }
@@ -1121,11 +1132,11 @@ body.modo-foco .piano-panel-stage .key-black { height: 104px; }
 .tk-board .piano-keys-track, .tk-board .piano-key { touch-action: pan-y; }
 .tk-board .piano-key { transition: background .06s; }
 body .tk-stage .tk-board .key-white {
-  width: var(--wk); height: min(var(--kh), calc(var(--wk) * 5)); padding-bottom: 6px;
+  width: var(--wk); height: min(var(--kh), calc(var(--wk) * var(--kratio, 5))); padding-bottom: 6px;
   border-radius: 0 0 6px 6px; border-bottom-width: 3px;
 }
 body .tk-stage .tk-board .key-black {
-  width: var(--bk, calc(var(--wk) * .6)); height: calc(min(var(--kh), calc(var(--wk) * 5)) * .62);
+  width: var(--bk, calc(var(--wk) * .6)); height: calc(min(var(--kh), calc(var(--wk) * var(--kratio, 5))) * .62);
   border-radius: 0 0 4px 4px;
 }
 .tk-board .key-white.active-press { transform: none; background: var(--ac-soft); }
@@ -1162,8 +1173,14 @@ body .tk-stage .tk-board .key-black {
   .treino-top-actions { width: auto; margin-left: auto; gap: .3rem; }
   .treino-top-actions .treino-cfg-toggle { margin-right: 0; }
   .treino-cfg-toggle [data-role='cfg-summary'] { display: none; }
-  .tk-hud-stats .hud-ok, .tk-hud-stats .hud-err { display: none; }
-  .tk-stage { --kh: clamp(140px, 30vh, 240px); }
+  .tk-hud { gap: .35rem .45rem; }
+  .tk-hud-stats { gap: .35rem .5rem; }
+  .tk-hud-stats .hud-streak { display: none; }
+  .tk-hud .chip { font-size: .7rem; }
+  .tk-end { padding: .3rem .55rem; }
+  /* O palco ocupa a altura útil do celular: teclas mais altas, sem sobra embaixo */
+  .tk-stage { --kh: clamp(150px, 36vh, 320px); --kratio: 7; }
+  .tk-staff svg { max-height: 30vh; }
 }
 
 /* Modo foco: palco de tela inteira */
@@ -1254,6 +1271,28 @@ body.modo-foco .tk-center { flex: 0 0 auto; }
   .bloco-m { border-left: 0; padding-left: 0; }
   .tab.empilhar, .tab.empilhar tbody, .tab.empilhar tr, .tab.empilhar td { display: revert; }
 }
+
+/* ==========================================================================
+   Revisão: cabeçalho único, mapa de fraquezas e notas para revisar
+   ========================================================================== */
+.tk-hud-wrap { margin-bottom: .4rem; }
+.tk-caret { fill: var(--ac); fill-opacity: .75; }
+.nota-linha-svg { display: block; width: 100%; height: auto; color: var(--tx); }
+.mapa-fraquezas { margin: 1rem 0; padding: .9rem 1rem; border-radius: var(--raio); background: var(--surf); border: 1px solid var(--bd); }
+.mapa-fraquezas h2 { margin: 0 0 .2rem; font-size: 1.05rem; }
+.mapa-fraquezas .nota { margin: 0 0 .5rem; }
+.mapa-pauta { margin-top: .4rem; padding: .4rem .5rem; border-radius: 12px; background: var(--paper); border: 1px solid var(--paper-bd); }
+.mapa-tit { margin: 0; font: 700 .72rem/1 var(--sans); letter-spacing: .05em; text-transform: uppercase; color: var(--mu); }
+.mapa-inicio .linha-botoes { margin: .6rem 0 0; }
+.treino-revisao { margin: .6rem auto 0; max-width: 560px; display: grid; gap: .4rem; }
+.treino-revisao-tit { margin: 0; font-weight: 700; text-align: center; }
+.treino-revisao .nota-linha-svg { background: var(--paper); border: 1px solid var(--paper-bd); border-radius: 12px; padding: .3rem; }
+
+.treino-staff-box.treino-staff-box-lg { max-width: 680px; padding: .7rem .8rem; }
+.mapa-pauta .nota-linha-svg { max-height: 190px; }
+.mapa-inicio .nota-linha-svg { max-height: 130px; }
+.treino-revisao .nota-linha-svg { max-height: 200px; }
+.treino-summary .fim-num, .fim .fim-num { font-family: var(--sans); font-weight: 800; }
 
 </style>
 </head>
@@ -2522,6 +2561,12 @@ function limparEstado(o) {
           misses: typeof item.misses === 'number' ? Math.max(0, Math.floor(item.misses)) : 0,
           lastMiss: typeof item.lastMiss === 'string' ? item.lastMiss : null
         };
+        var reg = s.treino.erros[ek];
+        if (typeof item.recent === 'string' && /^[01]{0,10}$/.test(item.recent)) reg.recent = item.recent;
+        if (typeof item.streak === 'number' && isFinite(item.streak)) reg.streak = Math.max(0, Math.floor(item.streak));
+        if (typeof item.avgMs === 'number' && isFinite(item.avgMs) && item.avgMs > 0) reg.avgMs = Math.round(Math.min(20000, item.avgMs));
+        if (typeof item.msN === 'number' && isFinite(item.msN)) reg.msN = Math.max(0, Math.floor(item.msN));
+        if (item.clef === 'treble' || item.clef === 'bass') reg.clef = item.clef;
       });
     }
     if (Array.isArray(tr.historico)) {
@@ -2649,11 +2694,20 @@ function registrarTreinoResultado(ev) {
     lastMiss: null
   };
   if (ev.label) reg.label = ev.label;
+  if (ev.clef === 'treble' || ev.clef === 'bass') reg.clef = ev.clef;
   if (ev.ok) {
     reg.hits = (reg.hits || 0) + 1;
+    reg.streak = (reg.streak || 0) + 1;
   } else {
     reg.misses = (reg.misses || 0) + 1;
+    reg.streak = 0;
     reg.lastMiss = new Date().toISOString();
+  }
+  reg.recent = ((reg.recent || '') + (ev.ok ? '1' : '0')).slice(-TREINO_RECENTES);
+  if (typeof ev.ms === 'number' && isFinite(ev.ms) && ev.ms > 0) {
+    // Média móvel do tempo de resposta: mostra quais notas ainda exigem esforço
+    reg.avgMs = reg.avgMs ? Math.round(reg.avgMs * 0.7 + ev.ms * 0.3) : Math.round(ev.ms);
+    reg.msN = (reg.msN || 0) + 1;
   }
   S.treino.erros[key] = reg;
   scheduleTreinoPersist();
@@ -2679,19 +2733,47 @@ function registrarSessaoTreino(ev) {
   flushTreinoPersist();
 }
 
+var TREINO_RECENTES = 10;   // tentativas consideradas na precisão recente
+var TREINO_DOMINIO = 3;     // acertos seguidos para um item sair do caderno
+var TREINO_LENTO_MS = 3000; // acima disso a nota conta como lenta
+
+/**
+ * Itens fracos do treino, do mais fraco ao menos fraco.
+ * Um item entra no caderno quando erra e sai depois de TREINO_DOMINIO acertos seguidos;
+ * notas lentas (média acima de TREINO_LENTO_MS) também contam como fraqueza.
+ */
 function treinoErrosOrdenados() {
   var erros = (S.treino && S.treino.erros) || {};
   return Object.keys(erros).map(function (k) {
     var it = erros[k];
+    var hits = it.hits || 0, misses = it.misses || 0;
+    var recent = typeof it.recent === 'string' ? it.recent : '';
+    var errRate = recent.length
+      ? recent.split('').filter(function (c) { return c === '0'; }).length / recent.length
+      : (hits + misses > 0 ? misses / (hits + misses) : 0);
+    var streak = typeof it.streak === 'number' ? it.streak : 0;
+    var avgMs = it.avgMs || 0;
+    var slow = avgMs >= TREINO_LENTO_MS && (it.msN || 0) >= 2;
+    var pendente = (misses > 0 && streak < TREINO_DOMINIO) || slow;
+    var score = errRate + (slow ? 0.25 + Math.min(1, (avgMs - TREINO_LENTO_MS) / 4000) * 0.5 : 0);
     return {
       itemKey: k,
       label: it.label || k,
       tipo: it.tipo || 'nota',
-      hits: it.hits || 0,
-      misses: it.misses || 0,
-      lastMiss: it.lastMiss || ''
+      hits: hits,
+      misses: misses,
+      lastMiss: it.lastMiss || '',
+      clef: it.clef || null,
+      recentPct: Math.round((1 - errRate) * 100),
+      recentN: recent.length,
+      streak: streak,
+      avgMs: avgMs,
+      slow: slow,
+      pendente: pendente,
+      score: score
     };
-  }).filter(function (it) { return it.misses > 0; }).sort(function (a, b) {
+  }).filter(function (it) { return it.pendente; }).sort(function (a, b) {
+    if (b.score !== a.score) return b.score - a.score;
     if (b.misses !== a.misses) return b.misses - a.misses;
     return String(b.lastMiss).localeCompare(String(a.lastMiss));
   });
@@ -2979,6 +3061,7 @@ function vTopico(m, r) {
       initialMode: r.q.mode || ini.mode || 'teclado',
       initialClef: r.q.clef || ini.clef || 'grand',
       focusErrors: r.q.focus === 'errors',
+      drillItem: r.q.item || null,
       topicId: t.id
     });
   } else if (aba === 'ferramenta' && t.ferramenta) {
@@ -3346,8 +3429,50 @@ function vTreino(m, r) {
   montarTreinoEmContainer(palco, {
     initialMode: r.q.mode || null,
     initialClef: r.q.clef || null,
-    focusErrors: r.q.focus === 'errors'
+    focusErrors: r.q.focus === 'errors',
+    drillItem: r.q.item || null
   });
+}
+
+/** Cor de uma nota fraca: vermelho abaixo de 50% de precisão recente, âmbar para o resto. */
+function corFraqueza(it) { return it.recentPct < 50 ? 'no' : 'warn'; }
+
+function notaDoItem(key) {
+  var m = String(key || '').match(/^(?:(sol|fa):)?([A-G][#b]?-?\d)$/);
+  return m ? { clef: m[1] === 'fa' ? 'bass' : (m[1] === 'sol' ? 'treble' : null), nota: m[2] } : null;
+}
+
+/** Mapa de fraquezas: as notas fracas desenhadas na pauta em que foram lidas. */
+function mapaFraquezas(itens, limite, titulo, texto) {
+  if (!itens.length || !window.PianoModules || typeof window.PianoModules.renderNoteRow !== 'function') return null;
+  var porClave = { treble: [], bass: [] };
+  itens.forEach(function (it) {
+    var n = notaDoItem(it.itemKey);
+    if (!n) return;
+    var c = n.clef || (/-?\d$/.test(n.nota) && parseInt(n.nota.slice(-1), 10) >= 4 ? 'treble' : 'bass');
+    porClave[c].push({ nota: n.nota, cor: corFraqueza(it), rotulo: it.slow && it.recentPct >= 50 ? 'lenta' : it.recentPct + '%', it: it });
+  });
+  var sec = h('section', { class: 'mapa-fraquezas' },
+    h('h2', { text: titulo || 'Mapa de fraquezas' }),
+    h('p', { class: 'nota', text: texto || 'Cada nota fraca na pauta em que você a leu. Vermelho: menos de 50% de acerto recente. Âmbar: acerta pouco ou demora.' }));
+  var algum = false;
+  ['treble', 'bass'].forEach(function (c) {
+    var lista = porClave[c];
+    if (!lista.length) return;
+    algum = true;
+    var ordem = lista.slice(0, limite || 12).sort(function (a, b) { return passoNota(a.nota) - passoNota(b.nota); });
+    var fig = h('div', { class: 'mapa-pauta' });
+    fig.appendChild(h('p', { class: 'mapa-tit', text: c === 'bass' ? 'Clave de Fá' : 'Clave de Sol' }));
+    fig.appendChild(window.PianoModules.renderNoteRow({ clave: c, notas: ordem, legenda: 'Notas fracas na ' + (c === 'bass' ? 'clave de Fá' : 'clave de Sol') }));
+    sec.appendChild(fig);
+  });
+  return algum ? sec : null;
+}
+
+function passoNota(n) {
+  var m = String(n).match(/^([A-G])[#b]?(-?\d)$/);
+  if (!m) return 0;
+  return (parseInt(m[2], 10) - 4) * 7 + 'CDEFGAB'.indexOf(m[1]);
 }
 
 function vErros(m) {
@@ -3373,28 +3498,36 @@ function vErros(m) {
       return;
     }
 
+    var trNotas = trErros.filter(function (it) { return it.tipo === 'nota'; });
+    var trArm = trErros.filter(function (it) { return it.tipo === 'armadura'; });
     pagina.appendChild(h('div', { class: 'linha-botoes' },
-      trErros.length ? h('a', { class: 'btn primario', href: '#/treino?focus=errors&clef=grand' }, 'Treinar Notas Mais Erradas (' + trErros.length + ')', ic('seta')) : null,
+      trNotas.length ? h('a', { class: 'btn primario', href: '#/treino?focus=errors&mode=teclado' }, 'Treinar Notas Mais Erradas (' + trNotas.length + ')', ic('seta')) : null,
+      trArm.length ? h('a', { class: 'btn fantasma', href: '#/treino?focus=errors&mode=armaduras' }, 'Revisar armaduras (' + trArm.length + ')') : null,
       cs.length ? h('a', { class: 'btn fantasma', href: '#/cards?m=erros' }, 'Rever ' + plural(cs.length, 'flashcard errado', 'flashcards errados')) : null));
+
+    var mapa = mapaFraquezas(trNotas);
+    if (mapa) pagina.appendChild(mapa);
 
     if (trErros.length) {
       pagina.appendChild(h('section', { class: 'erros-grupo' },
-        h('h2', { text: 'Notas e Armaduras Mais Erradas no Treino Prático (' + trErros.length + ')' }),
+        h('h2', { text: 'Itens fracos no treino prático (' + trErros.length + ')' }),
+        h('p', { class: 'nota', text: 'Ordenados pela precisão nas últimas ' + TREINO_RECENTES + ' tentativas e pelo tempo de resposta. Um item sai daqui depois de ' + TREINO_DOMINIO + ' acertos seguidos em ritmo normal.' }),
         h('div', { class: 'erro-treino-lista' }, trErros.map(function (it) {
-          var total = it.hits + it.misses;
-          var pct = total > 0 ? Math.round((it.hits / total) * 100) : 0;
-          return h('div', { class: 'erro-treino-card' },
+          var faltam = Math.max(0, TREINO_DOMINIO - it.streak);
+          var modo = it.tipo === 'armadura' ? 'armaduras' : 'teclado';
+          return h('div', { class: 'erro-treino-card' + (it.recentPct < 50 ? ' erro-forte' : '') },
             h('div', { class: 'erro-treino-info' },
               h('span', { class: 'erro-treino-titulo', text: it.label }),
               h('div', { class: 'erro-treino-stats' },
-                h('span', { class: 'chip', text: it.tipo === 'armadura' ? 'Armadura de clave' : 'Nota na pauta' }),
-                h('span', { class: 'chip chip-erro', text: plural(it.misses, 'erro', 'erros') }),
-                h('span', { class: 'chip chip-ok', text: plural(it.hits, 'acerto', 'acertos') }),
-                h('span', { class: 'chip', text: 'Precisão: ' + pct + '%' }))),
+                h('span', { class: 'chip', text: it.tipo === 'armadura' ? 'Armadura de clave' : (it.clef === 'bass' ? 'Clave de Fá' : (it.clef === 'treble' ? 'Clave de Sol' : 'Nota na pauta')) }),
+                h('span', { class: 'chip ' + (it.recentPct < 50 ? 'chip-erro' : 'chip-aviso'), text: 'Precisão recente: ' + it.recentPct + '%' }),
+                it.avgMs ? h('span', { class: 'chip' + (it.slow ? ' chip-aviso' : ''), text: (it.slow ? 'Lenta · ' : '') + (it.avgMs / 1000).toFixed(1).replace('.', ',') + ' s' }) : null,
+                h('span', { class: 'chip', text: plural(it.misses, 'erro', 'erros') + ' · ' + plural(it.hits, 'acerto', 'acertos') }),
+                faltam > 0 && it.misses > 0 ? h('span', { class: 'chip chip-ok', text: 'Faltam ' + plural(faltam, 'acerto seguido', 'acertos seguidos') }) : null)),
             h('div', { class: 'linha-botoes', style: 'margin:0;' },
               h('a', {
                 class: 'btn pequeno primario',
-                href: '#/treino?focus=errors&clef=grand&mode=' + (it.tipo === 'armadura' ? 'armaduras' : 'teclado')
+                href: '#/treino?focus=errors&mode=' + modo + '&item=' + encodeURIComponent(it.itemKey)
               }, 'Treinar'),
               h('button', {
                 class: 'btn pequeno fantasma',
@@ -3504,8 +3637,19 @@ function vInicio(m) {
   var atalhos = h('div', { class: 'atalhos' });
   if (TEM.cards) atalhos.appendChild(atalhoInicio('#/cards', 'cartas', 'Flashcards', String(dv), dv ? 'para revisar hoje' : 'em dia', dv > 0));
   if (TEM.treino) atalhos.appendChild(atalhoInicio('#/treino', 'alvo', 'Precisão no treino', tr.respondidas > 0 ? tr.pct + '%' : '—', tr.respondidas > 0 ? plural(tr.respondidas, 'nota avaliada', 'notas avaliadas') : 'pronto para começar'));
-  if (TEM.erros) atalhos.appendChild(atalhoInicio(ce ? '#/treino?focus=errors&clef=grand' : '#/erros', 'caderno', 'Caderno de erros', String(ce), ce ? 'toque para reforçar' : 'nada pendente', ce > 0));
+  if (TEM.erros) atalhos.appendChild(atalhoInicio(ce ? '#/treino?focus=errors' : '#/erros', 'caderno', 'Caderno de erros', String(ce), ce ? 'toque para reforçar' : 'nada pendente', ce > 0));
   pagina.appendChild(atalhos);
+
+  // As 3 notas mais fracas, desenhadas na pauta, com atalho para revisá-las
+  var fracas = TEM.treino ? treinoErrosOrdenados().filter(function (it) { return it.tipo === 'nota'; }).slice(0, 3) : [];
+  var mini = fracas.length ? mapaFraquezas(fracas, 3, 'Suas notas mais fracas', 'Pela precisão recente e pelo tempo de resposta.') : null;
+  if (mini) {
+    mini.classList.add('mapa-inicio');
+    mini.appendChild(h('div', { class: 'linha-botoes' },
+      h('a', { class: 'btn primario pequeno', href: '#/treino?focus=errors&mode=teclado' }, 'Treinar estas notas', ic('seta')),
+      h('a', { class: 'btn fantasma pequeno', href: '#/erros' }, 'Ver caderno')));
+    pagina.appendChild(mini);
+  }
 
   pagina.appendChild(painelGeral());
 
@@ -4068,6 +4212,7 @@ window.ic = ic;
 window.atualizarNav = atualizarNav;
 window.atualizarPaineis = atualizarPaineis;
 window.registrarTreinoResultado = registrarTreinoResultado;
+window.treinoErrosOrdenados = treinoErrosOrdenados;
 window.registrarSessaoTreino = registrarSessaoTreino;
 window.flushTreinoPersist = flushTreinoPersist;
 window.cancelTreinoPersist = cancelTreinoPersist;
@@ -4501,6 +4646,10 @@ if (document.readyState === 'loading') {
       keySigAffectsNotes: false,
       includeAccidentals: true,
       includeLedgerLines: false,
+      ledgerWeight: 50, // % das notas sorteadas em linhas suplementares (25 | 50 | 75)
+      accidentalRate: 25, // % das notas com acidente local (10 | 25 | 50)
+      avoidWhiteEnharmonics: true, // evita Mi♯, Si♯, Fá♭ e Dó♭
+      motionMode: 'livre', // 'livre' | 'conjunto' | 'saltos'
       armaduraSubMode: 'armadura_para_tonalidade', // 'armadura_para_tonalidade' | 'tonalidade_para_armadura' | 'contagem'
       armaduraFilter: 'all', // 'all' | 'major' | 'minor'
       sessionLength: 10, // 5 | 10 | 20 | 50 | 100 | 'unlimited'
@@ -4526,6 +4675,11 @@ if (document.readyState === 'loading') {
       missedItems: [],
       errorDrillQueue: [],
       flowQueue: [],
+      stepBag: null, // saco embaralhado de alturas (cobertura uniforme)
+      sessionLog: [], // tentativas da sessão: { itemKey, label, ms, ok, step, clef }
+      drillItem: null, // revisão de um único item do caderno
+      sessionItems: null, // revisão só das notas desta sessão
+      savedClef: null, // clave escolhida pelo usuário enquanto a revisão usa outra
       currentPrompt: null,
 
       // Interactive state for 'escrita' mode
@@ -4929,6 +5083,50 @@ if (document.readyState === 'loading') {
     if (!m) return null;
     const letter = m[1].toUpperCase();
     return { step: (parseInt(m[3], 10) - 4) * 7 + DIATONIC_OFFSETS[letter], acc: m[2] || null };
+  }
+
+  /**
+   * Uma pauta com várias notas lado a lado e um rótulo curto embaixo de cada uma.
+   * spec: { clave: 'treble'|'bass', notas: [{ nota: 'F#4', cor: 'no'|'warn'|'ok'|'ac', rotulo }], legenda }
+   * Usada no caderno de erros (mapa de fraquezas), no início e no fim da sessão.
+   */
+  function renderNoteRow(spec) {
+    const clef = spec && spec.clave === 'bass' ? 'bass' : (spec && spec.clave === 'grand' ? 'grand' : 'treble');
+    const sp = 15;
+    const notas = (spec && Array.isArray(spec.notas) ? spec.notas : []).map(n => {
+      const pn = parseNoteName(n.nota);
+      return pn ? { ...pn, cor: n.cor, rotulo: n.rotulo } : null;
+    }).filter(Boolean);
+    const steps = notas.map(n => n.step);
+    const win = staffWindow(clef, steps, []);
+    const labelH = notas.some(n => n.rotulo) ? sp * 1.6 : 0;
+    const staffH = (win.hi - win.lo) * sp / 2;
+    const height = staffH + labelH;
+    const middleCY = win.hi * sp / 2;
+    const xStart = clef === 'grand' ? 36 : 20;
+    const gap = sp * 3.6;
+    const sysProbe = staffSystemMarkup({ clef, xStart, xEnd: xStart + 100, middleCY, sp });
+    const firstX = sysProbe.clefEndX + sp * 2.8;
+    const xEnd = Math.max(firstX + Math.max(0, notas.length - 1) * gap + sp * 2.4, 200);
+    const width = xEnd + 14;
+    const sys = staffSystemMarkup({ clef, xStart, xEnd, middleCY, sp, midCGuide: clef === 'grand' });
+    let html = sys.html;
+    notas.forEach((n, i) => {
+      const x = firstX + i * gap;
+      const col = `var(--${['ac', 'warn', 'ok', 'no', 'tx'].indexOf(n.cor) >= 0 ? n.cor : 'ac'})`;
+      html += noteMarkup({ x, step: n.step, clef, middleCY, sp, fill: col, stroke: col, accidental: n.acc, stem: false });
+      if (n.rotulo) {
+        html += `<text x="${x.toFixed(1)}" y="${(staffH + labelH * 0.72).toFixed(1)}" text-anchor="middle" font-size="${Math.round(sp * 0.72)}" font-weight="700" fill="${col}" font-family="var(--sans)">${String(n.rotulo).replace(/[<>&]/g, '')}</text>`;
+      }
+    });
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', `0 0 ${width.toFixed(1)} ${height.toFixed(1)}`);
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', (spec && spec.legenda) || 'Notas na pauta');
+    svg.setAttribute('class', 'nota-linha-svg');
+    svg.innerHTML = html;
+    capStaffScale(svg, width);
+    return svg;
   }
 
   function renderStaffFigure(spec) {
@@ -5452,8 +5650,24 @@ if (document.readyState === 'loading') {
   ];
   const TRAINING_PREF_KEYS = [
     'clef', 'keySigMode', 'keySigAffectsNotes', 'includeAccidentals',
-    'includeLedgerLines', 'armaduraSubMode', 'armaduraFilter',
+    'includeLedgerLines', 'ledgerWeight', 'accidentalRate', 'avoidWhiteEnharmonics',
+    'motionMode', 'armaduraSubMode', 'armaduraFilter',
     'sessionLength', 'flowMode'
+  ];
+  const LEDGER_WEIGHTS = [
+    { id: '25', label: 'Poucas (25%)' },
+    { id: '50', label: 'Metade (50%)' },
+    { id: '75', label: 'Maioria (75%)' }
+  ];
+  const ACCIDENTAL_RATES = [
+    { id: '10', label: 'Poucos (10%)' },
+    { id: '25', label: 'Alguns (25%)' },
+    { id: '50', label: 'Muitos (50%)' }
+  ];
+  const MOTION_MODES = [
+    { id: 'livre', label: 'Livre (qualquer altura)' },
+    { id: 'conjunto', label: 'Graus conjuntos e terças' },
+    { id: 'saltos', label: 'Saltos (quarta até oitava)' }
   ];
 
   function hasId(list, id) { return list.some(o => o.id === id); }
@@ -5464,6 +5678,9 @@ if (document.readyState === 'loading') {
       case 'armaduraSubMode': return hasId(ARM_SUBMODES, v);
       case 'armaduraFilter': return hasId(ARM_FILTERS, v);
       case 'sessionLength': return v === 'unlimited' || [5, 10, 20, 50, 100].indexOf(v) >= 0;
+      case 'ledgerWeight': return [25, 50, 75].indexOf(v) >= 0;
+      case 'accidentalRate': return [10, 25, 50].indexOf(v) >= 0;
+      case 'motionMode': return hasId(MOTION_MODES, v);
       default: return typeof v === 'boolean';
     }
   }
@@ -5512,6 +5729,8 @@ if (document.readyState === 'loading') {
   function saveTrainingPrefs() {
     const out = {};
     TRAINING_PREF_KEYS.forEach(k => { out[k] = modState.training[k]; });
+    // Durante a revisão do caderno a clave pode ser trocada só para a sessão
+    if (modState.training.savedClef) out.clef = modState.training.savedClef;
     savePref('treino', out);
   }
 
@@ -5770,16 +5989,40 @@ if (document.readyState === 'loading') {
     })));
     cTr.appendChild(cfgRow('Incluir acidentes (♯ / ♭)', null, cfgSwitch('chkIncludeAccidentals', 'Incluir acidentes cromáticos', t.includeAccidentals, (v) => {
       t.includeAccidentals = v;
+      if (typeof accRateRow !== 'undefined') { accRateRow.hidden = !v; enhRow.hidden = !v; }
       trainingChanged(true);
     })));
+    const accRateRow = cfgRow('Frequência dos acidentes', null, cfgSelect('Frequência de notas com acidente', ACCIDENTAL_RATES, String(t.accidentalRate), (v) => {
+      t.accidentalRate = parseInt(v, 10);
+      trainingChanged(true);
+    }));
+    const enhRow = cfgRow('Evitar Mi♯, Si♯, Fá♭ e Dó♭', 'Enarmonias de teclas brancas. Desligue para um nível avançado.', cfgSwitch('chkAvoidWhiteEnh', 'Evitar enarmonias de teclas brancas', t.avoidWhiteEnharmonics, (v) => {
+      t.avoidWhiteEnharmonics = v;
+      trainingChanged(true);
+    }));
+    accRateRow.hidden = !t.includeAccidentals;
+    enhRow.hidden = !t.includeAccidentals;
+    cTr.appendChild(accRateRow);
+    cTr.appendChild(enhRow);
     cTr.appendChild(cfgRow(
       'Incluir linhas suplementares',
-      'Sorteia notas acima e abaixo do pentagrama com a mesma frequência das notas normais.',
+      'Desligado: só a pauta, mais o Dó central e o Lá agudo (Sol) ou o Mi grave e o Dó central (Fá). Ligado: até 3 linhas acima e abaixo.',
       cfgSwitch('chkIncludeLedgerLines', 'Incluir notas em linhas suplementares', t.includeLedgerLines, (v) => {
         t.includeLedgerLines = v;
+        ledgerWRow.hidden = !v;
         trainingChanged(true);
       })
     ));
+    const ledgerWRow = cfgRow('Notas em linhas suplementares', 'Parte das notas sorteadas fora da pauta, alternando acima e abaixo.', cfgSelect('Proporção de notas em linhas suplementares', LEDGER_WEIGHTS, String(t.ledgerWeight), (v) => {
+      t.ledgerWeight = parseInt(v, 10);
+      trainingChanged(true);
+    }));
+    ledgerWRow.hidden = !t.includeLedgerLines;
+    cTr.appendChild(ledgerWRow);
+    cTr.appendChild(cfgRow('Movimento entre notas', 'Livre mede a posição absoluta; os outros treinam a leitura por intervalos.', cfgSelect('Movimento entre notas seguidas', MOTION_MODES, t.motionMode, (v) => {
+      t.motionMode = v;
+      trainingChanged(true);
+    })));
     cTr.appendChild(cfgRow('Leitura em fluxo', 'Mostra uma fila de 5 notas na pauta (modo Teclado).', cfgSwitch('chkFlowMode', 'Leitura em fluxo contínuo', t.flowMode, (v) => {
       t.flowMode = v;
       trainingChanged(false);
@@ -5840,8 +6083,16 @@ if (document.readyState === 'loading') {
       let atual = null;
       body.querySelectorAll('.cfg-sec').forEach(sec => { if (sec.getBoundingClientRect().top <= top) atual = sec.dataset.sec; });
       if (!atual) atual = body.querySelector('.cfg-sec').dataset.sec;
-      nav.querySelectorAll('.cfg-nav-chip').forEach(c => c.classList.toggle('ativo', c.dataset.sec === atual));
+      nav.querySelectorAll('.cfg-nav-chip').forEach(c => {
+        const on = c.dataset.sec === atual;
+        if (on && !c.classList.contains('ativo') && c.scrollIntoView) c.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        c.classList.toggle('ativo', on);
+      });
     }, { passive: true });
+    // A faixa de abas esmaece na borda enquanto houver abas escondidas à direita
+    const syncNavFade = () => nav.classList.toggle('no-fim', nav.scrollLeft + nav.clientWidth >= nav.scrollWidth - 2);
+    nav.addEventListener('scroll', syncNavFade, { passive: true });
+    requestAnimationFrame(syncNavFade);
 
     dlg.textContent = '';
     dlg.className = 'cfg-sheet';
@@ -7477,18 +7728,32 @@ if (document.readyState === 'loading') {
     return TONALITIES.find(t => t.id === mode) || TONALITIES[0];
   }
 
+  /**
+   * Fila da revisão: itens do caderno ordenados pela fraqueza atual (precisão recente e tempo).
+   * t.drillItem limita a um item; t.sessionItems usa só as notas de uma sessão.
+   */
   function buildTargetedErrorQueue(tipo) {
-    const s = getShellState();
-    const erros = (s && s.treino && s.treino.erros) ? s.treino.erros : {};
-    const entries = Object.keys(erros)
-      .map(k => ({ key: k, ...erros[k] }))
-      .filter(e => e.tipo === tipo && (e.misses || 0) > 0)
-      .sort((a, b) => (b.misses || 0) - (a.misses || 0));
-    return entries;
+    const t = modState.training;
+    if (Array.isArray(t.sessionItems) && t.sessionItems.length) {
+      return t.sessionItems.map(k => ({ key: k, tipo }));
+    }
+    let ranked = [];
+    if (typeof window !== 'undefined' && typeof window.treinoErrosOrdenados === 'function') {
+      ranked = window.treinoErrosOrdenados().map(it => ({ key: it.itemKey, ...it }));
+    } else {
+      const s = getShellState();
+      const erros = (s && s.treino && s.treino.erros) ? s.treino.erros : {};
+      ranked = Object.keys(erros).map(k => ({ key: k, ...erros[k] }))
+        .filter(e => (e.misses || 0) > 0)
+        .sort((x, y) => (y.misses || 0) - (x.misses || 0));
+    }
+    ranked = ranked.filter(e => e.tipo === tipo);
+    if (t.drillItem) ranked = ranked.filter(e => e.key === t.drillItem);
+    return ranked;
   }
 
   function parseItemKeyToNotePrompt(itemKey, clef, activeKey, keySigAffectsNotes) {
-    const m = String(itemKey || '').match(/^([A-G])([#b]?)(-?\d+)$/);
+    const m = splitRecordKey(itemKey).note.match(/^([A-G])([#b]?)(-?\d+)$/);
     if (!m) return null;
     const letter = m[1];
     const acc = m[2] || 'natural';
@@ -7532,6 +7797,131 @@ if (document.readyState === 'loading') {
     };
   }
 
+  function isWhiteKeyEnharmonic(letter, acc) {
+    return (acc === '#' && (letter === 'E' || letter === 'B')) || (acc === 'b' && (letter === 'F' || letter === 'C'));
+  }
+
+  function shuffleInPlace(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+    }
+    return arr;
+  }
+
+  /** Clave em que a nota é lida: na pauta dupla, Dó central e acima contam como Sol. */
+  function readingClefOf(clef, step) {
+    if (clef === 'treble' || clef === 'bass') return clef;
+    return step >= 0 ? 'treble' : 'bass';
+  }
+
+  /** Chave do registro no caderno: separa a mesma nota lida em claves diferentes. */
+  function noteRecordKey(p) {
+    const c = readingClefOf(p.clef, p.step);
+    return (c === 'bass' ? 'fa:' : 'sol:') + p.itemKey;
+  }
+
+  function splitRecordKey(key) {
+    const m = String(key || '').match(/^(sol|fa):(.+)$/);
+    if (!m) return { clef: null, note: String(key || '') };
+    return { clef: m[1] === 'fa' ? 'bass' : 'treble', note: m[2] };
+  }
+
+  function weakStepsForClef(clef) {
+    const out = [];
+    const list = (typeof window !== 'undefined' && typeof window.treinoErrosOrdenados === 'function') ? window.treinoErrosOrdenados() : [];
+    list.slice(0, 8).forEach(it => {
+      if (it.tipo !== 'nota') return;
+      const k = splitRecordKey(it.itemKey);
+      if (k.clef && clef !== 'grand' && k.clef !== clef) return;
+      const m = k.note.match(/^([A-G])([#b]?)(-?\d+)$/);
+      if (!m) return;
+      out.push((parseInt(m[3], 10) - 4) * 7 + (DIATONIC_OFFSETS[m[1]] ?? 0));
+    });
+    return out;
+  }
+
+  /**
+   * Saco embaralhado por categoria (dentro da pauta / suplementares abaixo / acima).
+   * A proporção de suplementares segue t.ledgerWeight de forma exata (acumulador),
+   * alternando abaixo e acima; as notas mais fracas do caderno ganham uma cópia extra.
+   */
+  function drawStepFromBag(t, bounds, prevStep) {
+    const sig = [t.clef, bounds.minStep, bounds.maxStep, t.includeLedgerLines ? t.ledgerWeight : 0].join('|');
+    if (!t.stepBag || t.stepBag.sig !== sig) {
+      t.stepBag = { sig, bags: { normal: [], below: [], above: [] }, credit: 0, side: Math.random() < 0.5 ? 'below' : 'above' };
+    }
+    const bag = t.stepBag;
+    const all = [];
+    for (let s = bounds.minStep; s <= bounds.maxStep; s++) all.push(s);
+    const ledgerSide = (s) => {
+      // Abaixo / acima da pauta (pauta dupla: Dó central conta como "entre as pautas" = abaixo da de Sol)
+      if (t.clef === 'treble') return s <= 0 ? 'below' : 'above';
+      if (t.clef === 'bass') return s <= -12 ? 'below' : 'above';
+      return s >= 12 ? 'above' : 'below';
+    };
+    const cats = { normal: [], below: [], above: [] };
+    all.forEach(s => {
+      if (t.includeLedgerLines && isLedgerStep(s, t.clef)) cats[ledgerSide(s)].push(s);
+      else cats.normal.push(s);
+    });
+    const refill = (name) => {
+      const extra = weakStepsForClef(t.clef).filter(s => cats[name].indexOf(s) >= 0);
+      bag.bags[name] = shuffleInPlace(cats[name].concat(extra));
+    };
+
+    // Escolhe a categoria
+    let cat = 'normal';
+    const hasLedger = cats.below.length + cats.above.length > 0;
+    if (t.includeLedgerLines && hasLedger && cats.normal.length > 0) {
+      bag.credit += (t.ledgerWeight || 50) / 100;
+      if (bag.credit >= 1) {
+        bag.credit -= 1;
+        cat = 'ledger';
+      }
+    } else if (cats.normal.length === 0) {
+      cat = 'ledger';
+    }
+    if (cat === 'ledger') {
+      let side = bag.side;
+      if (cats[side].length === 0) side = side === 'below' ? 'above' : 'below';
+      bag.side = side === 'below' ? 'above' : 'below';
+      cat = side;
+    }
+
+    const motionOk = (s) => {
+      if (typeof prevStep !== 'number') return true;
+      const d = Math.abs(s - prevStep);
+      if (d === 0) return all.length <= 1;
+      if (t.motionMode === 'conjunto') return d <= 2;
+      if (t.motionMode === 'saltos') return d >= 3 && d <= 7;
+      return true;
+    };
+
+    if (t.motionMode && t.motionMode !== 'livre' && typeof prevStep === 'number') {
+      // Leitura por intervalos: busca no saco uma altura alcançável; se não houver, sorteia na vizinhança
+      for (const name of [cat, 'normal', 'below', 'above']) {
+        if (!bag.bags[name] || bag.bags[name].length === 0) refill(name);
+        const i = bag.bags[name].findIndex(motionOk);
+        if (i >= 0) return bag.bags[name].splice(i, 1)[0];
+      }
+      const near = all.filter(motionOk);
+      if (near.length) return near[Math.floor(Math.random() * near.length)];
+    }
+
+    if (!bag.bags[cat] || bag.bags[cat].length === 0) refill(cat);
+    let i = bag.bags[cat].findIndex(s => s !== prevStep);
+    if (i < 0) {
+      // Só sobrou a mesma nota da vez anterior: recarrega e tenta de novo
+      const left = bag.bags[cat];
+      refill(cat);
+      bag.bags[cat] = bag.bags[cat].concat(left);
+      i = bag.bags[cat].findIndex(s => s !== prevStep);
+      if (i < 0) i = 0;
+    }
+    return bag.bags[cat].splice(i, 1)[0];
+  }
+
   function generateNextNotePrompt(opts = {}) {
     const t = modState.training;
     const activeKey = getActiveTrainingTonality();
@@ -7546,49 +7936,11 @@ if (document.readyState === 'loading') {
       }
     }
 
-    // First prompt of a clean C Major session anchors strictly on C4 = MIDI 60 (Dó central)
-    if (opts.allowInitialAnchor !== false && t.respondidas === 0 && !t.focusErrors && t.keySigMode === 'c-major') {
-      const c4Obj = ALL_KEYS.find(k => k.midi === 60);
-      return {
-        kind: 'nota',
-        itemKey: 'C4',
-        letter: 'C',
-        octave: 4,
-        step: 0,
-        midi: 60,
-        effectiveAccidental: 'natural',
-        drawAccidental: null,
-        asciiName: 'C4',
-        prettyName: 'C4',
-        solfegeName: 'Dó 4',
-        freq: c4Obj ? c4Obj.freq : 261.625565,
-        clef: t.clef,
-        keySigId: activeKey.id,
-        accType: t.keySigAffectsNotes ? activeKey.accType : 'none',
-        accCount: t.keySigAffectsNotes ? activeKey.accCount : 0,
-        keySigAffectsNotes: t.keySigAffectsNotes
-      };
-    }
-
-    const stepRange = [];
-    for (let s = bounds.minStep; s <= bounds.maxStep; s++) stepRange.push(s);
-    const filteredSteps = (typeof opts.avoidStep === 'number' && stepRange.length > 1)
-      ? stepRange.filter(s => s !== opts.avoidStep)
-      : stepRange;
-
-    let chosenStep;
-    if (t.includeLedgerLines) {
-      const ledgerSteps = filteredSteps.filter(s => isLedgerStep(s, t.clef));
-      const normalSteps = filteredSteps.filter(s => !isLedgerStep(s, t.clef));
-      if (ledgerSteps.length > 0 && normalSteps.length > 0) {
-        const bucket = Math.random() < 0.5 ? ledgerSteps : normalSteps;
-        chosenStep = bucket[Math.floor(Math.random() * bucket.length)];
-      } else {
-        chosenStep = filteredSteps[Math.floor(Math.random() * filteredSteps.length)];
-      }
-    } else {
-      chosenStep = filteredSteps[Math.floor(Math.random() * filteredSteps.length)];
-    }
+    // Cada nota sai de um "saco embaralhado": todas as alturas da faixa aparecem antes de repetir
+    const prevStep = typeof opts.avoidStep === 'number'
+      ? opts.avoidStep
+      : (t.currentPrompt && t.currentPrompt.kind === 'nota' ? t.currentPrompt.step : null);
+    const chosenStep = drawStepFromBag(t, bounds, prevStep);
 
     const stepInOctave = ((chosenStep % 7) + 7) % 7;
     const octave = 4 + Math.floor(chosenStep / 7);
@@ -7619,15 +7971,20 @@ if (document.readyState === 'loading') {
       }
     }
 
-    if (t.includeAccidentals && Math.random() < 0.35) {
+    const accRate = (typeof t.accidentalRate === 'number' ? t.accidentalRate : 25) / 100;
+    if (t.includeAccidentals && Math.random() < accRate) {
+      // Sempre um acidente visível: sustenido, bemol ou bequadro que cancela a armadura
       const candidates = ['natural', '#', 'b'].filter(acc => {
         const shift = acc === '#' ? 1 : (acc === 'b' ? -1 : 0);
+        if (shift === keyAlt) return false;
+        if (t.avoidWhiteEnharmonics && isWhiteKeyEnharmonic(letter, acc)) return false;
         const m = naturalMidi + shift;
         return m >= midiBounds.minMidi && m <= midiBounds.maxMidi;
       });
-      const pool = candidates.length > 0 ? candidates : ['natural'];
-      effectiveAcc = pool[Math.floor(Math.random() * pool.length)];
-      drawAccidental = drawAccFor(effectiveAcc);
+      if (candidates.length > 0) {
+        effectiveAcc = candidates[Math.floor(Math.random() * candidates.length)];
+        drawAccidental = drawAccFor(effectiveAcc);
+      }
     }
 
     const resolved = resolveNoteFromStepAndKey(chosenStep, effectiveAcc, activeKey.id, false);
@@ -7650,6 +8007,13 @@ if (document.readyState === 'loading') {
       accCount: t.keySigAffectsNotes ? activeKey.accCount : 0,
       keySigAffectsNotes: t.keySigAffectsNotes
     };
+  }
+
+  /** Nome da tonalidade no formato escolhido em Configurações › Teclado. */
+  function tonalityDisplayName(k, format) {
+    if (format === 'solfege') return k.name;
+    if (format === 'complete') return `${k.name} · ${k.nameEn}`;
+    return k.nameEn;
   }
 
   function generateNextArmaduraPrompt() {
@@ -7677,7 +8041,7 @@ if (document.readyState === 'loading') {
       const shuffled = [...sameModePool].sort(() => Math.random() - 0.5).slice(0, 3);
       choices = [target, ...shuffled].sort(() => Math.random() - 0.5).map(k => ({
         id: k.id,
-        label: `${k.name} (${k.nameEn})`
+        label: tonalityDisplayName(k, t.labelFormat)
       }));
     } else if (t.armaduraSubMode === 'contagem') {
       const targetCode = target.accCount === 0 ? '0' : `${target.accCount}${target.accType}`;
@@ -7777,6 +8141,14 @@ if (document.readyState === 'loading') {
       t.advanceTimer = null;
     }
     if (typeof opts.focusErrors === 'boolean') t.focusErrors = opts.focusErrors;
+    t.sessionItems = Array.isArray(opts.sessionItems) && opts.sessionItems.length ? opts.sessionItems.slice() : null;
+    if (Object.prototype.hasOwnProperty.call(opts, 'drillItem')) t.drillItem = opts.drillItem || null;
+    if (!t.focusErrors) { t.drillItem = null; t.sessionItems = null; }
+    // Sai de uma revisão: volta para a clave escolhida pelo usuário
+    if (t.savedClef) {
+      t.clef = t.savedClef;
+      t.savedClef = null;
+    }
 
     t.respondidas = 0;
     t.acertos = 0;
@@ -7788,20 +8160,48 @@ if (document.readyState === 'loading') {
     t.ended = false;
     t.isAdvancing = false;
     t.missedItems = [];
+    t.sessionLog = [];
     t.flowQueue = [];
+    t.stepBag = null;
+    t.currentPrompt = null;
     t.lastFeedback = null;
     t.errorDrillQueue = t.focusErrors
       ? buildTargetedErrorQueue(t.mode === 'armaduras' ? 'armadura' : 'nota')
       : [];
 
     if (t.focusErrors && t.mode !== 'armaduras' && t.errorDrillQueue.length > 0) {
-      const bounds = getClefStepBounds(t.clef, t.mode === 'teclado' ? t.pianoRange : 'medium');
+      // Revisa na clave em que o erro aconteceu: escolhe a clave com mais itens fracos
+      const votes = { treble: 0, bass: 0 };
+      // Registros antigos não guardam a clave: abaixo do Dó central contam como Fá
+      const clefOfEntry = (key) => {
+        const sp = splitRecordKey(key);
+        if (sp.clef) return sp.clef;
+        const m = sp.note.match(/(-?\d+)$/);
+        return m && parseInt(m[1], 10) < 4 ? 'bass' : 'treble';
+      };
+      t.errorDrillQueue.slice(0, 10).forEach((e, i) => {
+        votes[clefOfEntry(e.key)] += 10 - i;
+      });
+      let drillClef = null;
+      if (votes.treble + votes.bass > 0) drillClef = votes.treble >= votes.bass ? 'treble' : 'bass';
+      if (drillClef) {
+        t.errorDrillQueue = t.errorDrillQueue.filter(e => {
+          const c = splitRecordKey(e.key).clef;
+          return !c || c === drillClef;
+        });
+        if (t.clef !== drillClef) {
+          t.savedClef = t.clef;
+          t.clef = drillClef;
+        }
+      }
+
+      const bounds = getClefStepBounds(t.clef, t.mode === 'teclado' ? t.pianoRange : 'medium', true);
       let needsGrand = false;
       let needsFullRange = false;
       let needsMediumRange = false;
 
       t.errorDrillQueue.forEach(entry => {
-        const m = String(entry.key || entry.label || '').match(/^([A-G])([#b]?)(-?\d+)$/);
+        const m = splitRecordKey(entry.key || entry.label).note.match(/^([A-G])([#b]?)(-?\d+)$/);
         if (!m) return;
         const letter = m[1];
         const accShift = m[2] === '#' ? 1 : (m[2] === 'b' ? -1 : 0);
@@ -7815,12 +8215,9 @@ if (document.readyState === 'loading') {
         else if (step < -7 || step > 13 || midi < 48 || midi > 83) needsMediumRange = true;
       });
 
-      if (needsGrand && t.clef !== 'grand') {
+      if (needsGrand && t.clef !== 'grand' && !drillClef) {
+        if (!t.savedClef) t.savedClef = t.clef;
         t.clef = 'grand';
-        if (modState.activeTrainingRoot) {
-          const clefEl = modState.activeTrainingRoot.querySelector('select[aria-label="Selecionar clave"]');
-          if (clefEl) clefEl.value = 'grand';
-        }
       }
       if (t.mode === 'teclado') {
         if (needsFullRange) t.pianoRange = 'full';
@@ -7853,12 +8250,14 @@ if (document.readyState === 'loading') {
     renderTrainingActiveDOM();
   }
 
-  function recordTrainingAttempt(itemKey, label, tipo, ok) {
+  function recordTrainingAttempt(itemKey, label, tipo, ok, prompt) {
     const t = modState.training;
     t.respondidas += 1;
+    let ms = null;
     if (t.promptStartedAt > 0) {
       const dt = Date.now() - t.promptStartedAt;
       if (dt > 50 && dt < 20000) {
+        ms = dt;
         t.totalReactionMs += dt;
         t.reactionSamples += 1;
       }
@@ -7872,8 +8271,16 @@ if (document.readyState === 'loading') {
       t.streak = 0;
       t.missedItems.push({ itemKey, label, tipo });
     }
+    const clef = prompt && tipo === 'nota' ? readingClefOf(prompt.clef, prompt.step) : null;
+    if (!Array.isArray(t.sessionLog)) t.sessionLog = [];
+    t.sessionLog.push({
+      itemKey, label, tipo, ok, ms,
+      step: prompt && typeof prompt.step === 'number' ? prompt.step : null,
+      accidental: prompt ? prompt.drawAccidental : null,
+      clef
+    });
     if (typeof window !== 'undefined' && typeof window.registrarTreinoResultado === 'function') {
-      window.registrarTreinoResultado({ itemKey, label, tipo, ok });
+      window.registrarTreinoResultado({ itemKey, label, tipo, ok, ms, clef });
     }
   }
 
@@ -7917,7 +8324,7 @@ if (document.readyState === 'loading') {
       }
       if (Array.isArray(t.errorDrillQueue)) {
         t.errorDrillQueue.forEach(entry => {
-          const m = String((entry && (entry.key || entry.label)) || '').match(/^([A-G])([#b]?)(-?\d+)$/);
+          const m = splitRecordKey((entry && (entry.key || entry.label)) || '').note.match(/^([A-G])([#b]?)(-?\d+)$/);
           if (!m) return;
           const step = (parseInt(m[3], 10) - 4) * 7 + (DIATONIC_OFFSETS[m[1]] ?? 0);
           if (typeof step === 'number' && isFinite(step)) noteSteps.push(step);
@@ -7969,6 +8376,9 @@ if (document.readyState === 'loading') {
     const bandTop = (clef === 'bass' ? sys.bTop : sys.tTop) - sp * 1.6;
     const bandBot = (clef === 'treble' ? sys.tBot : sys.bBot) + sp * 1.6;
     stat += `<rect class="tk-band" x="${(noteX - sp * 2.1).toFixed(1)}" y="${bandTop.toFixed(1)}" width="${(sp * 4.2).toFixed(1)}" height="${(bandBot - bandTop).toFixed(1)}" rx="${(sp * 0.6).toFixed(1)}"/>`;
+    // Segundo sinal da nota atual, além da cor: uma seta acima da faixa
+    const cy = bandTop - sp * 0.15;
+    stat += `<path class="tk-caret" d="M${(noteX - sp * 0.5).toFixed(1)} ${(cy - sp * 0.55).toFixed(1)} L${(noteX + sp * 0.5).toFixed(1)} ${(cy - sp * 0.55).toFixed(1)} L${noteX.toFixed(1)} ${cy.toFixed(1)} Z"/>`;
     const statKey = stat.length + '|' + p.accType + p.accCount + '|' + clef;
     if (tk.statKey !== statKey) {
       tk.staticG.innerHTML = stat;
@@ -8169,11 +8579,10 @@ if (document.readyState === 'loading') {
     wireOctaveStripScroll(tk.strip, tk.scrollWrap);
   }
 
-  function mountTecladoStage(stage) {
-    const t = modState.training;
-    const el = document.createElement('div');
-    el.className = 'tk-stage';
-    el.innerHTML = `
+  /** Cabeçalho único dos três modos: progresso, placar, sequência e Encerrar. */
+  function trainingHudMarkup(t) {
+    const focusLabel = t.sessionItems ? 'Revisão desta sessão' : (t.drillItem ? 'Revisão de um item' : 'Revisão do caderno');
+    return `
       <div class="tk-hud">
         <button type="button" class="tk-exit" data-role="tk-exit" aria-label="Sair do modo foco" title="Sair do modo foco"><svg class="ic" aria-hidden="true"><use href="#i-fechar"/></svg></button>
         <div class="treino-progress-track tk-progress"><span data-role="hud-bar"></span></div>
@@ -8182,11 +8591,25 @@ if (document.readyState === 'loading') {
           <span class="hud-pill hud-ok" title="Acertos">✓ <strong data-role="hud-hits"></strong></span>
           <span class="hud-pill hud-err" title="Erros">✗ <strong data-role="hud-errors"></strong></span>
           <span class="hud-pill hud-streak" title="Sequência de acertos"><svg class="ic" aria-hidden="true"><use href="#i-fogo"/></svg> <strong data-role="hud-streak"></strong></span>
-          ${t.focusErrors ? '<span class="chip chip-erro">Foco nos mais errados</span>' : ''}
+          ${t.focusErrors ? `<span class="chip chip-erro">${focusLabel}</span>` : ''}
         </div>
         <button id="btnEndTrainingSession" type="button" class="btn-mini btn-mini-danger tk-end">Encerrar</button>
         <button id="btnFocusCfg" type="button" class="tk-cfg" aria-label="Configurações" title="Configurações"><svg class="ic" aria-hidden="true"><use href="#i-config"/></svg></button>
-      </div>
+      </div>`;
+  }
+
+  function wireTrainingHud(el, cfgSection) {
+    el.querySelector('#btnEndTrainingSession').addEventListener('click', finishTrainingSession);
+    el.querySelector('#btnFocusCfg').addEventListener('click', () => openSettingsDialog(cfgSection || 'treino'));
+    el.querySelector('[data-role="tk-exit"]').addEventListener('click', () => setFocusMode(false));
+  }
+
+  function mountTecladoStage(stage) {
+    const t = modState.training;
+    const el = document.createElement('div');
+    el.className = 'tk-stage';
+    el.innerHTML = `
+      ${trainingHudMarkup(t)}
       <div class="tk-staff">
         <svg data-role="trainer-staff-svg" role="img" aria-label="Nota para identificar e tocar no teclado" preserveAspectRatio="xMidYMid meet"><g data-role="tk-static"></g><g data-role="tk-notes" class="tk-notes"></g></svg>
       </div>
@@ -8224,9 +8647,7 @@ if (document.readyState === 'loading') {
     };
     stage._tk = tk;
 
-    el.querySelector('#btnEndTrainingSession').addEventListener('click', finishTrainingSession);
-    el.querySelector('#btnFocusCfg').addEventListener('click', () => openSettingsDialog('teclado'));
-    el.querySelector('[data-role="tk-exit"]').addEventListener('click', () => setFocusMode(false));
+    wireTrainingHud(el, 'teclado');
     el.querySelector('[data-role="tk-center-c4"]').addEventListener('click', () => {
       centerKeyboardOnC4(tk.scrollWrap, tk.track, false);
     });
@@ -8307,7 +8728,7 @@ if (document.readyState === 'loading') {
     const fmt = t.labelFormat;
     const targetName = promptDisplayName(target, fmt);
 
-    recordTrainingAttempt(target.itemKey, target.asciiName, 'nota', ok);
+    recordTrainingAttempt(noteRecordKey(target), target.asciiName, 'nota', ok, target);
 
     if (keyElOrNull) {
       keyElOrNull.classList.add(ok ? 'key-correct-flash' : 'key-wrong-flash');
@@ -8387,7 +8808,7 @@ if (document.readyState === 'loading') {
     );
 
     const ok = (placed.midi === target.midi && placed.step === target.step);
-    recordTrainingAttempt(target.itemKey, target.asciiName, 'nota', ok);
+    recordTrainingAttempt(noteRecordKey(target), target.asciiName, 'nota', ok, target);
     audio.playNote(target.freq, 1.1);
 
     if (ok) {
@@ -8532,7 +8953,40 @@ if (document.readyState === 'loading') {
         </div>
       `;
 
-      if (t.missedItems.length > 0) {
+      // Notas erradas e mais lentas desta sessão, desenhadas na pauta em que foram lidas
+      const log = Array.isArray(t.sessionLog) ? t.sessionLog : [];
+      const notasLog = log.filter(e => e.tipo === 'nota');
+      const erradas = [];
+      notasLog.filter(e => !e.ok).forEach(e => { if (erradas.indexOf(e.itemKey) < 0) erradas.push(e.itemKey); });
+      const lentas = notasLog.filter(e => e.ok && typeof e.ms === 'number' && erradas.indexOf(e.itemKey) < 0)
+        .sort((x, y) => y.ms - x.ms)
+        .filter((e, i, arr) => arr.findIndex(o => o.itemKey === e.itemKey) === i)
+        .slice(0, 3);
+      const revisar = erradas.concat(lentas.map(e => e.itemKey));
+
+      if (notasLog.length && revisar.length) {
+        const rev = document.createElement('div');
+        rev.className = 'treino-revisao';
+        const porClave = { treble: [], bass: [] };
+        erradas.forEach(k => {
+          const sp = splitRecordKey(k);
+          const n = notasLog.filter(e => e.itemKey === k);
+          porClave[sp.clef === 'bass' ? 'bass' : 'treble'].push({ nota: sp.note, cor: 'no', rotulo: n.length > 1 ? `${n.filter(e => !e.ok).length}×` : 'errou' });
+        });
+        lentas.forEach(e => {
+          const sp = splitRecordKey(e.itemKey);
+          porClave[sp.clef === 'bass' ? 'bass' : 'treble'].push({ nota: sp.note, cor: 'warn', rotulo: `${(e.ms / 1000).toFixed(1).replace('.', ',')} s` });
+        });
+        const tit = document.createElement('p');
+        tit.className = 'treino-revisao-tit';
+        tit.textContent = erradas.length ? 'Para revisar: notas erradas (vermelho) e as mais lentas (âmbar)' : 'Suas notas mais lentas nesta sessão';
+        rev.appendChild(tit);
+        ['treble', 'bass'].forEach(c => {
+          if (!porClave[c].length) return;
+          rev.appendChild(renderNoteRow({ clave: c, notas: porClave[c], legenda: 'Notas para revisar na ' + (c === 'bass' ? 'clave de Fá' : 'clave de Sol') }));
+        });
+        summary.appendChild(rev);
+      } else if (t.missedItems.length > 0) {
         const missedWrap = document.createElement('div');
         missedWrap.className = 'treino-missed-list';
         const counts = {};
@@ -8571,6 +9025,29 @@ if (document.readyState === 'loading') {
       btnNotebook.className = 'btn fantasma';
       btnNotebook.textContent = 'Ver Caderno de Erros';
 
+      if (revisar.length && t.mode !== 'armaduras') {
+        const btnThese = document.createElement('button');
+        btnThese.type = 'button';
+        btnThese.className = 'btn primario';
+        btnThese.dataset.role = 'treinar-estas';
+        btnThese.textContent = 'Treinar estas agora';
+        btnThese.addEventListener('click', () => {
+          const lim = Math.max(revisar.length, 5);
+          // Repete cada nota algumas vezes: a revisão fecha com a nota fixada
+          const itens = [];
+          for (let r = 0; itens.length < lim * 2 && r < 4; r++) revisar.forEach(k => itens.push(k));
+          shuffleInPlace(itens);
+          for (let i = 1; i < itens.length; i++) {
+            if (itens[i] === itens[i - 1]) {
+              const j = itens.findIndex((k, idx) => idx > i && k !== itens[i]);
+              if (j > 0) { const tmp = itens[i]; itens[i] = itens[j]; itens[j] = tmp; }
+            }
+          }
+          startTrainingSession({ focusErrors: true, sessionItems: itens });
+        });
+        actions.appendChild(btnThese);
+        btnNew.className = 'btn fantasma';
+      }
       actions.appendChild(btnNew);
       actions.appendChild(btnDrill);
       actions.appendChild(btnNotebook);
@@ -8586,35 +9063,13 @@ if (document.readyState === 'loading') {
       return;
     }
 
-    // 3. Escrita / Armaduras: HUD compacto + cartão da pergunta
-    const pct = t.respondidas > 0 ? Math.round((t.acertos / t.respondidas) * 100) : 0;
-    const progressLabel = t.sessionLength === 'unlimited'
-      ? `Nota ${t.respondidas + 1} (Ilimitada)`
-      : `${Math.min(t.respondidas + 1, t.sessionLength)} / ${t.sessionLength}`;
-    const barPct = t.sessionLength === 'unlimited'
-      ? Math.min(100, (t.respondidas % 20) * 5)
-      : Math.min(100, Math.round((t.respondidas / t.sessionLength) * 100));
-    const avgPace = t.reactionSamples > 0 ? `${(t.totalReactionMs / t.reactionSamples / 1000).toFixed(1)}s` : '—';
-
+    // 3. Escrita / Armaduras: mesmo cabeçalho do Teclado + cartão da pergunta
     const hud = document.createElement('div');
-    hud.className = 'treino-hud treino-hud-strip';
-    hud.innerHTML = `
-      <div class="treino-progress-track"><span data-role="hud-bar" style="width:${barPct}%"></span></div>
-      <div class="treino-hud-row">
-        <div class="treino-hud-stats">
-          <span class="hud-pill"><strong data-role="hud-progress">${progressLabel}</strong></span>
-          <span class="hud-pill hud-ok">✓ <strong data-role="hud-hits">${t.acertos}</strong></span>
-          <span class="hud-pill hud-err">✗ <strong data-role="hud-errors">${t.errosCount}</strong></span>
-          <span class="hud-pill"><strong data-role="hud-pct">${pct}%</strong></span>
-          <span class="hud-pill hud-streak" title="Sequência de acertos"><svg class="ic" aria-hidden="true"><use href="#i-fogo"/></svg> <strong data-role="hud-streak">${t.streak}</strong></span>
-          <span class="hud-pill hud-pace" title="Tempo médio por nota"><svg class="ic" aria-hidden="true"><use href="#i-relogio"/></svg> <strong data-role="hud-pace">${avgPace}</strong></span>
-          ${t.focusErrors ? `<span class="chip chip-erro">Foco nos mais errados</span>` : ''}
-        </div>
-        <button id="btnEndTrainingSession" type="button" class="btn-mini btn-mini-danger">Encerrar</button>
-      </div>
-    `;
-    hud.querySelector('#btnEndTrainingSession').addEventListener('click', finishTrainingSession);
+    hud.className = 'tk-hud-wrap';
+    hud.innerHTML = trainingHudMarkup(t);
+    wireTrainingHud(hud, 'treino');
     stage.appendChild(hud);
+    renderTrainingFeedbackAndHud();
 
     const p = t.currentPrompt;
     if (!p) return;
@@ -8634,9 +9089,9 @@ if (document.readyState === 'loading') {
       card.innerHTML = `
         <p style="font-weight:700;text-align:center;margin:0;">Posicione na pauta (${clefLabel}${hasActiveKeySig && keyInfo ? ` · ${keyInfo.name}` : ''}) a nota escrita:</p>
         ${inactiveKeyNote}
-        <div class="treino-target-note">${p.asciiName} <span class="nota" style="font-size:1rem;">(${p.solfegeName})</span></div>
-        <div class="treino-staff-box">
-          <svg data-role="escrita-staff-svg" role="img" aria-label="Pauta interativa para posicionar a nota"></svg>
+        <div class="treino-target-note">${p.asciiName} <span class="treino-target-sub">${p.solfegeName}</span></div>
+        <div class="treino-staff-box treino-staff-box-lg">
+          <svg data-role="escrita-staff-svg" role="img" aria-label="Pauta interativa: toque ou arraste para posicionar a nota"></svg>
         </div>
         <div class="linha-botoes" style="justify-content:center;margin:.3rem 0;">
           <button class="btn pequeno fantasma" data-role="esc-down" type="button">▼ Descer</button>
@@ -8696,23 +9151,37 @@ if (document.readyState === 'loading') {
         });
 
         svg.setAttribute('viewBox', `0 0 ${built.width} ${built.height.toFixed(1)}`);
-
-        capStaffScale(svg, built.width);
+        svg.style.maxWidth = '100%';
         svg.innerHTML = built.html;
+        svg._built = built;
 
-        if (!t.isAdvancing) {
-          const catcher = svg.querySelector('.compact-staff-catcher');
-          if (catcher) {
-            catcher.addEventListener('click', (e) => {
-              const rect = svg.getBoundingClientRect();
-              if (!rect.height) return;
-              const viewY = ((e.clientY - rect.top) / rect.height) * built.height;
-              const rawStep = Math.round((built.middleCY - viewY) / (built.spacing / 2));
-              const bounds = getClefStepBounds(p.clef, 'medium');
-              t.placedStep = Math.max(bounds.minStep - 3, Math.min(bounds.maxStep + 3, rawStep));
+        // Toque ou arraste na pauta para posicionar a nota (Descer/Subir continuam disponíveis)
+        if (!svg._wired) {
+          svg._wired = true;
+          let dragging = false;
+          const placeAt = (clientY) => {
+            const b = svg._built;
+            const rect = svg.getBoundingClientRect();
+            if (!b || !rect.height || t.isAdvancing) return;
+            const viewY = ((clientY - rect.top) / rect.height) * b.height;
+            const rawStep = Math.round((b.middleCY - viewY) / (b.spacing / 2));
+            const bounds = getClefStepBounds(p.clef, 'medium');
+            const next = Math.max(bounds.minStep - 3, Math.min(bounds.maxStep + 3, rawStep));
+            if (next !== t.placedStep) {
+              t.placedStep = next;
               renderEscritaStaff();
-            });
-          }
+            }
+          };
+          svg.addEventListener('pointerdown', (e) => {
+            if (t.isAdvancing) return;
+            dragging = true;
+            try { svg.setPointerCapture(e.pointerId); } catch (err) {}
+            placeAt(e.clientY);
+          });
+          svg.addEventListener('pointermove', (e) => { if (dragging) placeAt(e.clientY); });
+          const stop = () => { dragging = false; };
+          svg.addEventListener('pointerup', stop);
+          svg.addEventListener('pointercancel', stop);
         }
       };
 
@@ -8795,7 +9264,7 @@ if (document.readyState === 'loading') {
       } else if (p.subMode === 'tonalidade_para_armadura') {
         card.innerHTML = `
           <p style="font-weight:700;text-align:center;margin:0;">Monte a armadura de clave para a tonalidade:</p>
-          <div class="treino-target-note" style="font-size:clamp(1.4rem,4.5vw,2rem);">${k.name} <span class="nota">(${k.nameEn})</span></div>
+          <div class="treino-target-note treino-target-key">${tonalityDisplayName(k, t.labelFormat)}</div>
           <div class="treino-staff-box">
             <svg data-role="builder-staff-svg" role="img" aria-label="Pré-visualização da armadura montada"></svg>
           </div>
@@ -8870,7 +9339,7 @@ if (document.readyState === 'loading') {
         const targetCode = k.accCount === 0 ? '0' : `${k.accCount}${k.accType}`;
         card.innerHTML = `
           <p style="font-weight:700;text-align:center;margin:0;">Quantos sustenidos ou bemóis possui a tonalidade:</p>
-          <div class="treino-target-note" style="font-size:clamp(1.4rem,4.5vw,2rem);">${k.name} <span class="nota">(${k.nameEn})</span></div>
+          <div class="treino-target-note treino-target-key">${tonalityDisplayName(k, t.labelFormat)}</div>
           <div class="armadura-choices" data-role="arm-choices"></div>
           <div class="treino-feedback" data-role="training-feedback" hidden></div>
         `;
@@ -8957,7 +9426,7 @@ if (document.readyState === 'loading') {
     modeTabs.className = 'treino-mode-tabs';
     [
       { id: 'teclado', label: 'Teclado' },
-      { id: 'escrita', label: 'Escrita → Pauta' },
+      { id: 'escrita', label: 'Escrita' },
       { id: 'armaduras', label: 'Armaduras' }
     ].forEach(m => {
       const b = document.createElement('button');
@@ -9019,7 +9488,7 @@ if (document.readyState === 'loading') {
     }
 
     syncConfigVisibility();
-    startTrainingSession({ focusErrors: t.focusErrors });
+    startTrainingSession({ focusErrors: t.focusErrors, drillItem: options.drillItem || null });
   }
 
   /* ==========================================================================
@@ -9046,6 +9515,11 @@ if (document.readyState === 'loading') {
         keySigAffectsNotes: t.keySigAffectsNotes,
         includeAccidentals: t.includeAccidentals,
         includeLedgerLines: t.includeLedgerLines,
+        ledgerWeight: t.ledgerWeight,
+        accidentalRate: t.accidentalRate,
+        avoidWhiteEnharmonics: t.avoidWhiteEnharmonics,
+        motionMode: t.motionMode,
+        drillItem: t.drillItem,
         armaduraSubMode: t.armaduraSubMode,
         armaduraFilter: t.armaduraFilter,
         sessionLength: t.sessionLength,
@@ -9094,6 +9568,7 @@ if (document.readyState === 'loading') {
     renderTraining,
     renderFlashcardStaffSvg,
     renderStaffFigure,
+    renderNoteRow,
     openSettingsDialog,
     initMidi,
     handleMidiMessage,

@@ -97,3 +97,17 @@ Esta seção documenta todos os problemas diagnosticados na auditoria do código
 | Item | Funcionalidade implementada |
 |---|---|
 | **Opção *Incluir linhas suplementares* em Configurações → Treino prático** | Adicionado o controle persistido `chkIncludeLedgerLines` (desativado por padrão) exclusivamente no diálogo de configurações (`#dialogo`), sob a seção de leitura de notas dos modos Teclado e Escrita. Quando desativada, preserva integralmente a extensão padrão anterior (`C4` a `A5` na clave de Sol, `E2` a `C4` na clave de Fá e `E2` a `A5` na pauta dupla). Quando ativada, amplia a extensão em até três linhas suplementares acima e abaixo de cada clave (clave de Sol de `F3` a `E6`, clave de Fá de `A1` a `G4` e pauta dupla de `A1` a `E6`, respeitando a extensão de teclado selecionada) e aplica sorteio estratificado em duas etapas (50% de probabilidade para notas em linhas suplementares e 50% para notas normais da pauta), mantendo o `viewBox` da pauta travado e a guarda de limites musicais no teclado. |
+
+### 9. Sorteio equilibrado, caderno de erros por clave e revisão (seção 14 dos testes)
+
+| Item | Funcionalidade implementada |
+|---|---|
+| **Primeira nota sorteada** | A sessão não começa mais sempre no Dó central (C4), que acumulava acertos fáceis e enviesava a precisão. |
+| **Saco embaralhado** | `drawStepFromBag` usa um saco por categoria (dentro da pauta, suplementares abaixo, suplementares acima): todas as alturas aparecem antes de repetir, e a mesma nota nunca vem duas vezes seguidas. A proporção de suplementares segue um acumulador exato (25%, 50% ou 75%) e alterna abaixo/acima. As notas mais fracas do caderno ganham uma cópia extra no saco. |
+| **Novas opções em Configurações → Treino** | *Notas em linhas suplementares* (25/50/75%), *Frequência dos acidentes* (10/25/50%), *Evitar Mi♯, Si♯, Fá♭ e Dó♭* (ligado por padrão) e *Movimento entre notas* (livre, graus conjuntos e terças, saltos de quarta a oitava). |
+| **Caderno de erros por clave** | A chave do registro inclui a clave de leitura (`sol:A3`, `fa:A3`). Cada registro guarda as últimas 10 tentativas (`recent`), a sequência de acertos (`streak`) e o tempo médio de resposta (`avgMs`). Registros antigos sem clave continuam válidos. |
+| **Fraqueza = precisão recente + tempo** | `treinoErrosOrdenados` ordena pela taxa de erro recente e pela lentidão (média acima de 3 s). Um item sai do caderno depois de 3 acertos seguidos; uma nota certa mas lenta entra como fraca. |
+| **Revisão na clave original** | A revisão escolhe a clave dos itens mais fracos (registros antigos: abaixo de C4 contam como Fá) e volta à clave escolhida ao sair. O botão *Treinar* de cada item revisa só aquele item (`#/treino?focus=errors&item=...`). |
+| **Mapa de fraquezas** | O caderno e o início mostram as notas fracas desenhadas na pauta (`renderNoteRow`), em vermelho (menos de 50% de acerto recente) ou âmbar (acerta pouco ou demora). |
+| **Fim de sessão** | As notas erradas e as 3 mais lentas aparecem na pauta, com o botão *Treinar estas agora* que revisa só essas notas. |
+| **Interface do treino** | Cabeçalho único nos três modos (progresso, acertos, erros, sequência, Encerrar), abas curtas (*Teclado, Escrita, Armaduras*), pauta da Escrita maior com toque e arraste para posicionar, teclas mais altas no celular, alternativas de armadura em grade 2×2 com o nome no formato escolhido, seta acima da nota atual (sinal além da cor) e abas das configurações com esmaecimento na borda. |

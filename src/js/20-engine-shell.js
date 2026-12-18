@@ -228,6 +228,12 @@ function limparEstado(o) {
           misses: typeof item.misses === 'number' ? Math.max(0, Math.floor(item.misses)) : 0,
           lastMiss: typeof item.lastMiss === 'string' ? item.lastMiss : null
         };
+        var reg = s.treino.erros[ek];
+        if (typeof item.recent === 'string' && /^[01]{0,10}$/.test(item.recent)) reg.recent = item.recent;
+        if (typeof item.streak === 'number' && isFinite(item.streak)) reg.streak = Math.max(0, Math.floor(item.streak));
+        if (typeof item.avgMs === 'number' && isFinite(item.avgMs) && item.avgMs > 0) reg.avgMs = Math.round(Math.min(20000, item.avgMs));
+        if (typeof item.msN === 'number' && isFinite(item.msN)) reg.msN = Math.max(0, Math.floor(item.msN));
+        if (item.clef === 'treble' || item.clef === 'bass') reg.clef = item.clef;
       });
     }
     if (Array.isArray(tr.historico)) {
@@ -355,11 +361,20 @@ function registrarTreinoResultado(ev) {
     lastMiss: null
   };
   if (ev.label) reg.label = ev.label;
+  if (ev.clef === 'treble' || ev.clef === 'bass') reg.clef = ev.clef;
   if (ev.ok) {
     reg.hits = (reg.hits || 0) + 1;
+    reg.streak = (reg.streak || 0) + 1;
   } else {
     reg.misses = (reg.misses || 0) + 1;
+    reg.streak = 0;
     reg.lastMiss = new Date().toISOString();
+  }
+  reg.recent = ((reg.recent || '') + (ev.ok ? '1' : '0')).slice(-TREINO_RECENTES);
+  if (typeof ev.ms === 'number' && isFinite(ev.ms) && ev.ms > 0) {
+    // Média móvel do tempo de resposta: mostra quais notas ainda exigem esforço
+    reg.avgMs = reg.avgMs ? Math.round(reg.avgMs * 0.7 + ev.ms * 0.3) : Math.round(ev.ms);
+    reg.msN = (reg.msN || 0) + 1;
   }
   S.treino.erros[key] = reg;
   scheduleTreinoPersist();
@@ -385,19 +400,47 @@ function registrarSessaoTreino(ev) {
   flushTreinoPersist();
 }
 
+var TREINO_RECENTES = 10;   // tentativas consideradas na precisão recente
+var TREINO_DOMINIO = 3;     // acertos seguidos para um item sair do caderno
+var TREINO_LENTO_MS = 3000; // acima disso a nota conta como lenta
+
+/**
+ * Itens fracos do treino, do mais fraco ao menos fraco.
+ * Um item entra no caderno quando erra e sai depois de TREINO_DOMINIO acertos seguidos;
+ * notas lentas (média acima de TREINO_LENTO_MS) também contam como fraqueza.
+ */
 function treinoErrosOrdenados() {
   var erros = (S.treino && S.treino.erros) || {};
   return Object.keys(erros).map(function (k) {
     var it = erros[k];
+    var hits = it.hits || 0, misses = it.misses || 0;
+    var recent = typeof it.recent === 'string' ? it.recent : '';
+    var errRate = recent.length
+      ? recent.split('').filter(function (c) { return c === '0'; }).length / recent.length
+      : (hits + misses > 0 ? misses / (hits + misses) : 0);
+    var streak = typeof it.streak === 'number' ? it.streak : 0;
+    var avgMs = it.avgMs || 0;
+    var slow = avgMs >= TREINO_LENTO_MS && (it.msN || 0) >= 2;
+    var pendente = (misses > 0 && streak < TREINO_DOMINIO) || slow;
+    var score = errRate + (slow ? 0.25 + Math.min(1, (avgMs - TREINO_LENTO_MS) / 4000) * 0.5 : 0);
     return {
       itemKey: k,
       label: it.label || k,
       tipo: it.tipo || 'nota',
-      hits: it.hits || 0,
-      misses: it.misses || 0,
-      lastMiss: it.lastMiss || ''
+      hits: hits,
+      misses: misses,
+      lastMiss: it.lastMiss || '',
+      clef: it.clef || null,
+      recentPct: Math.round((1 - errRate) * 100),
+      recentN: recent.length,
+      streak: streak,
+      avgMs: avgMs,
+      slow: slow,
+      pendente: pendente,
+      score: score
     };
-  }).filter(function (it) { return it.misses > 0; }).sort(function (a, b) {
+  }).filter(function (it) { return it.pendente; }).sort(function (a, b) {
+    if (b.score !== a.score) return b.score - a.score;
     if (b.misses !== a.misses) return b.misses - a.misses;
     return String(b.lastMiss).localeCompare(String(a.lastMiss));
   });
@@ -685,6 +728,7 @@ function vTopico(m, r) {
       initialMode: r.q.mode || ini.mode || 'teclado',
       initialClef: r.q.clef || ini.clef || 'grand',
       focusErrors: r.q.focus === 'errors',
+      drillItem: r.q.item || null,
       topicId: t.id
     });
   } else if (aba === 'ferramenta' && t.ferramenta) {
@@ -1052,8 +1096,50 @@ function vTreino(m, r) {
   montarTreinoEmContainer(palco, {
     initialMode: r.q.mode || null,
     initialClef: r.q.clef || null,
-    focusErrors: r.q.focus === 'errors'
+    focusErrors: r.q.focus === 'errors',
+    drillItem: r.q.item || null
   });
+}
+
+/** Cor de uma nota fraca: vermelho abaixo de 50% de precisão recente, âmbar para o resto. */
+function corFraqueza(it) { return it.recentPct < 50 ? 'no' : 'warn'; }
+
+function notaDoItem(key) {
+  var m = String(key || '').match(/^(?:(sol|fa):)?([A-G][#b]?-?\d)$/);
+  return m ? { clef: m[1] === 'fa' ? 'bass' : (m[1] === 'sol' ? 'treble' : null), nota: m[2] } : null;
+}
+
+/** Mapa de fraquezas: as notas fracas desenhadas na pauta em que foram lidas. */
+function mapaFraquezas(itens, limite, titulo, texto) {
+  if (!itens.length || !window.PianoModules || typeof window.PianoModules.renderNoteRow !== 'function') return null;
+  var porClave = { treble: [], bass: [] };
+  itens.forEach(function (it) {
+    var n = notaDoItem(it.itemKey);
+    if (!n) return;
+    var c = n.clef || (/-?\d$/.test(n.nota) && parseInt(n.nota.slice(-1), 10) >= 4 ? 'treble' : 'bass');
+    porClave[c].push({ nota: n.nota, cor: corFraqueza(it), rotulo: it.slow && it.recentPct >= 50 ? 'lenta' : it.recentPct + '%', it: it });
+  });
+  var sec = h('section', { class: 'mapa-fraquezas' },
+    h('h2', { text: titulo || 'Mapa de fraquezas' }),
+    h('p', { class: 'nota', text: texto || 'Cada nota fraca na pauta em que você a leu. Vermelho: menos de 50% de acerto recente. Âmbar: acerta pouco ou demora.' }));
+  var algum = false;
+  ['treble', 'bass'].forEach(function (c) {
+    var lista = porClave[c];
+    if (!lista.length) return;
+    algum = true;
+    var ordem = lista.slice(0, limite || 12).sort(function (a, b) { return passoNota(a.nota) - passoNota(b.nota); });
+    var fig = h('div', { class: 'mapa-pauta' });
+    fig.appendChild(h('p', { class: 'mapa-tit', text: c === 'bass' ? 'Clave de Fá' : 'Clave de Sol' }));
+    fig.appendChild(window.PianoModules.renderNoteRow({ clave: c, notas: ordem, legenda: 'Notas fracas na ' + (c === 'bass' ? 'clave de Fá' : 'clave de Sol') }));
+    sec.appendChild(fig);
+  });
+  return algum ? sec : null;
+}
+
+function passoNota(n) {
+  var m = String(n).match(/^([A-G])[#b]?(-?\d)$/);
+  if (!m) return 0;
+  return (parseInt(m[2], 10) - 4) * 7 + 'CDEFGAB'.indexOf(m[1]);
 }
 
 function vErros(m) {
@@ -1079,28 +1165,36 @@ function vErros(m) {
       return;
     }
 
+    var trNotas = trErros.filter(function (it) { return it.tipo === 'nota'; });
+    var trArm = trErros.filter(function (it) { return it.tipo === 'armadura'; });
     pagina.appendChild(h('div', { class: 'linha-botoes' },
-      trErros.length ? h('a', { class: 'btn primario', href: '#/treino?focus=errors&clef=grand' }, 'Treinar Notas Mais Erradas (' + trErros.length + ')', ic('seta')) : null,
+      trNotas.length ? h('a', { class: 'btn primario', href: '#/treino?focus=errors&mode=teclado' }, 'Treinar Notas Mais Erradas (' + trNotas.length + ')', ic('seta')) : null,
+      trArm.length ? h('a', { class: 'btn fantasma', href: '#/treino?focus=errors&mode=armaduras' }, 'Revisar armaduras (' + trArm.length + ')') : null,
       cs.length ? h('a', { class: 'btn fantasma', href: '#/cards?m=erros' }, 'Rever ' + plural(cs.length, 'flashcard errado', 'flashcards errados')) : null));
+
+    var mapa = mapaFraquezas(trNotas);
+    if (mapa) pagina.appendChild(mapa);
 
     if (trErros.length) {
       pagina.appendChild(h('section', { class: 'erros-grupo' },
-        h('h2', { text: 'Notas e Armaduras Mais Erradas no Treino Prático (' + trErros.length + ')' }),
+        h('h2', { text: 'Itens fracos no treino prático (' + trErros.length + ')' }),
+        h('p', { class: 'nota', text: 'Ordenados pela precisão nas últimas ' + TREINO_RECENTES + ' tentativas e pelo tempo de resposta. Um item sai daqui depois de ' + TREINO_DOMINIO + ' acertos seguidos em ritmo normal.' }),
         h('div', { class: 'erro-treino-lista' }, trErros.map(function (it) {
-          var total = it.hits + it.misses;
-          var pct = total > 0 ? Math.round((it.hits / total) * 100) : 0;
-          return h('div', { class: 'erro-treino-card' },
+          var faltam = Math.max(0, TREINO_DOMINIO - it.streak);
+          var modo = it.tipo === 'armadura' ? 'armaduras' : 'teclado';
+          return h('div', { class: 'erro-treino-card' + (it.recentPct < 50 ? ' erro-forte' : '') },
             h('div', { class: 'erro-treino-info' },
               h('span', { class: 'erro-treino-titulo', text: it.label }),
               h('div', { class: 'erro-treino-stats' },
-                h('span', { class: 'chip', text: it.tipo === 'armadura' ? 'Armadura de clave' : 'Nota na pauta' }),
-                h('span', { class: 'chip chip-erro', text: plural(it.misses, 'erro', 'erros') }),
-                h('span', { class: 'chip chip-ok', text: plural(it.hits, 'acerto', 'acertos') }),
-                h('span', { class: 'chip', text: 'Precisão: ' + pct + '%' }))),
+                h('span', { class: 'chip', text: it.tipo === 'armadura' ? 'Armadura de clave' : (it.clef === 'bass' ? 'Clave de Fá' : (it.clef === 'treble' ? 'Clave de Sol' : 'Nota na pauta')) }),
+                h('span', { class: 'chip ' + (it.recentPct < 50 ? 'chip-erro' : 'chip-aviso'), text: 'Precisão recente: ' + it.recentPct + '%' }),
+                it.avgMs ? h('span', { class: 'chip' + (it.slow ? ' chip-aviso' : ''), text: (it.slow ? 'Lenta · ' : '') + (it.avgMs / 1000).toFixed(1).replace('.', ',') + ' s' }) : null,
+                h('span', { class: 'chip', text: plural(it.misses, 'erro', 'erros') + ' · ' + plural(it.hits, 'acerto', 'acertos') }),
+                faltam > 0 && it.misses > 0 ? h('span', { class: 'chip chip-ok', text: 'Faltam ' + plural(faltam, 'acerto seguido', 'acertos seguidos') }) : null)),
             h('div', { class: 'linha-botoes', style: 'margin:0;' },
               h('a', {
                 class: 'btn pequeno primario',
-                href: '#/treino?focus=errors&clef=grand&mode=' + (it.tipo === 'armadura' ? 'armaduras' : 'teclado')
+                href: '#/treino?focus=errors&mode=' + modo + '&item=' + encodeURIComponent(it.itemKey)
               }, 'Treinar'),
               h('button', {
                 class: 'btn pequeno fantasma',
@@ -1210,8 +1304,19 @@ function vInicio(m) {
   var atalhos = h('div', { class: 'atalhos' });
   if (TEM.cards) atalhos.appendChild(atalhoInicio('#/cards', 'cartas', 'Flashcards', String(dv), dv ? 'para revisar hoje' : 'em dia', dv > 0));
   if (TEM.treino) atalhos.appendChild(atalhoInicio('#/treino', 'alvo', 'Precisão no treino', tr.respondidas > 0 ? tr.pct + '%' : '—', tr.respondidas > 0 ? plural(tr.respondidas, 'nota avaliada', 'notas avaliadas') : 'pronto para começar'));
-  if (TEM.erros) atalhos.appendChild(atalhoInicio(ce ? '#/treino?focus=errors&clef=grand' : '#/erros', 'caderno', 'Caderno de erros', String(ce), ce ? 'toque para reforçar' : 'nada pendente', ce > 0));
+  if (TEM.erros) atalhos.appendChild(atalhoInicio(ce ? '#/treino?focus=errors' : '#/erros', 'caderno', 'Caderno de erros', String(ce), ce ? 'toque para reforçar' : 'nada pendente', ce > 0));
   pagina.appendChild(atalhos);
+
+  // As 3 notas mais fracas, desenhadas na pauta, com atalho para revisá-las
+  var fracas = TEM.treino ? treinoErrosOrdenados().filter(function (it) { return it.tipo === 'nota'; }).slice(0, 3) : [];
+  var mini = fracas.length ? mapaFraquezas(fracas, 3, 'Suas notas mais fracas', 'Pela precisão recente e pelo tempo de resposta.') : null;
+  if (mini) {
+    mini.classList.add('mapa-inicio');
+    mini.appendChild(h('div', { class: 'linha-botoes' },
+      h('a', { class: 'btn primario pequeno', href: '#/treino?focus=errors&mode=teclado' }, 'Treinar estas notas', ic('seta')),
+      h('a', { class: 'btn fantasma pequeno', href: '#/erros' }, 'Ver caderno')));
+    pagina.appendChild(mini);
+  }
 
   pagina.appendChild(painelGeral());
 
@@ -1774,6 +1879,7 @@ window.ic = ic;
 window.atualizarNav = atualizarNav;
 window.atualizarPaineis = atualizarPaineis;
 window.registrarTreinoResultado = registrarTreinoResultado;
+window.treinoErrosOrdenados = treinoErrosOrdenados;
 window.registrarSessaoTreino = registrarSessaoTreino;
 window.flushTreinoPersist = flushTreinoPersist;
 window.cancelTreinoPersist = cancelTreinoPersist;
