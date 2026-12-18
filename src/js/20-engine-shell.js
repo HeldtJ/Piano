@@ -231,6 +231,8 @@ function limparEstado(o) {
         var reg = s.treino.erros[ek];
         if (typeof item.recent === 'string' && /^[01]{0,10}$/.test(item.recent)) reg.recent = item.recent;
         if (typeof item.streak === 'number' && isFinite(item.streak)) reg.streak = Math.max(0, Math.floor(item.streak));
+        if (typeof item.fastStreak === 'number' && isFinite(item.fastStreak)) reg.fastStreak = Math.max(0, Math.floor(item.fastStreak));
+        if (typeof item.slow === 'boolean') reg.slow = item.slow;
         if (typeof item.avgMs === 'number' && isFinite(item.avgMs) && item.avgMs > 0) reg.avgMs = Math.round(Math.min(20000, item.avgMs));
         if (typeof item.msN === 'number' && isFinite(item.msN)) reg.msN = Math.max(0, Math.floor(item.msN));
         if (item.clef === 'treble' || item.clef === 'bass') reg.clef = item.clef;
@@ -365,16 +367,27 @@ function registrarTreinoResultado(ev) {
   if (ev.ok) {
     reg.hits = (reg.hits || 0) + 1;
     reg.streak = (reg.streak || 0) + 1;
+    if ((typeof ev.ms === 'number' && isFinite(ev.ms) && ev.ms >= TREINO_LENTO_MS) || ev.slow === true || ev.timedOut === true) {
+      reg.fastStreak = 0;
+    } else {
+      reg.fastStreak = (reg.fastStreak || 0) + 1;
+    }
   } else {
     reg.misses = (reg.misses || 0) + 1;
     reg.streak = 0;
+    reg.fastStreak = 0;
     reg.lastMiss = new Date().toISOString();
   }
+  if (ev.slow === true || ev.timedOut === true) reg.slow = true;
   reg.recent = ((reg.recent || '') + (ev.ok ? '1' : '0')).slice(-TREINO_RECENTES);
   if (typeof ev.ms === 'number' && isFinite(ev.ms) && ev.ms > 0) {
     // Média móvel do tempo de resposta: mostra quais notas ainda exigem esforço
     reg.avgMs = reg.avgMs ? Math.round(reg.avgMs * 0.7 + ev.ms * 0.3) : Math.round(ev.ms);
     reg.msN = (reg.msN || 0) + 1;
+  }
+  if (reg.streak >= TREINO_DOMINIO && reg.fastStreak >= TREINO_DOMINIO) {
+    reg.slow = false;
+    reg.avgMs = Math.min(reg.avgMs || 0, typeof ev.ms === 'number' && isFinite(ev.ms) && ev.ms > 0 ? Math.round(ev.ms) : Math.round(TREINO_LENTO_MS * 0.6));
   }
   S.treino.erros[key] = reg;
   scheduleTreinoPersist();
@@ -420,9 +433,10 @@ function treinoErrosOrdenados() {
       : (hits + misses > 0 ? misses / (hits + misses) : 0);
     var streak = typeof it.streak === 'number' ? it.streak : 0;
     var avgMs = it.avgMs || 0;
-    var slow = avgMs >= TREINO_LENTO_MS && (it.msN || 0) >= 2;
+    var fastMastered = (it.fastStreak || 0) >= TREINO_DOMINIO && streak >= TREINO_DOMINIO;
+    var slow = !fastMastered && (it.slow === true || (avgMs >= TREINO_LENTO_MS && (it.msN || 0) >= 2));
     var pendente = (misses > 0 && streak < TREINO_DOMINIO) || slow;
-    var score = errRate + (slow ? 0.25 + Math.min(1, (avgMs - TREINO_LENTO_MS) / 4000) * 0.5 : 0);
+    var score = errRate + (slow ? 0.25 + Math.min(1, Math.max(0, (avgMs - TREINO_LENTO_MS) / 4000)) * 0.5 : 0);
     return {
       itemKey: k,
       label: it.label || k,
@@ -1122,6 +1136,7 @@ function mapaFraquezas(itens, limite, titulo, texto) {
   var sec = h('section', { class: 'mapa-fraquezas' },
     h('h2', { text: titulo || 'Mapa de fraquezas' }),
     h('p', { class: 'nota', text: texto || 'Cada nota fraca na pauta em que você a leu. Vermelho: menos de 50% de acerto recente. Âmbar: acerta pouco ou demora.' }));
+  var grade = h('div', { class: 'mapa-pautas' });
   var algum = false;
   ['treble', 'bass'].forEach(function (c) {
     var lista = porClave[c];
@@ -1131,8 +1146,9 @@ function mapaFraquezas(itens, limite, titulo, texto) {
     var fig = h('div', { class: 'mapa-pauta' });
     fig.appendChild(h('p', { class: 'mapa-tit', text: c === 'bass' ? 'Clave de Fá' : 'Clave de Sol' }));
     fig.appendChild(window.PianoModules.renderNoteRow({ clave: c, notas: ordem, legenda: 'Notas fracas na ' + (c === 'bass' ? 'clave de Fá' : 'clave de Sol') }));
-    sec.appendChild(fig);
+    grade.appendChild(fig);
   });
+  if (algum) sec.appendChild(grade);
   return algum ? sec : null;
 }
 
@@ -1307,6 +1323,8 @@ function vInicio(m) {
   if (TEM.erros) atalhos.appendChild(atalhoInicio(ce ? '#/treino?focus=errors' : '#/erros', 'caderno', 'Caderno de erros', String(ce), ce ? 'toque para reforçar' : 'nada pendente', ce > 0));
   pagina.appendChild(atalhos);
 
+  pagina.appendChild(painelGeral());
+
   // As 3 notas mais fracas, desenhadas na pauta, com atalho para revisá-las
   var fracas = TEM.treino ? treinoErrosOrdenados().filter(function (it) { return it.tipo === 'nota'; }).slice(0, 3) : [];
   var mini = fracas.length ? mapaFraquezas(fracas, 3, 'Suas notas mais fracas', 'Pela precisão recente e pelo tempo de resposta.') : null;
@@ -1317,8 +1335,6 @@ function vInicio(m) {
       h('a', { class: 'btn fantasma pequeno', href: '#/erros' }, 'Ver caderno')));
     pagina.appendChild(mini);
   }
-
-  pagina.appendChild(painelGeral());
 
   pagina.appendChild(h('h2', { class: 'titulo-secao', text: 'Ferramentas' }));
   pagina.appendChild(h('div', { class: 'grade-ferramentas' }, FERRAMENTAS.map(function (f) {
@@ -1571,6 +1587,7 @@ function importarProgresso(arquivo, msg) {
       cancelTreinoPersist();
       S = limparEstado(o.estado); salvar();
       aplicarTema(temaEfetivo()); aplicarAcento();
+      if (window.PianoModules && typeof window.PianoModules.applyStoredPrefs === 'function') window.PianoModules.applyStoredPrefs();
       SESS = {}; fecharDialogo(); rota(); aviso('Progresso importado com sucesso.');
     } catch (e) {
       msg.textContent = 'Não foi possível ler esse arquivo. Use um backup JSON exportado por esta plataforma.';
@@ -1590,6 +1607,7 @@ function limparTodosDados() {
       try { localStorage.removeItem(KEY); } catch (e) { SEM_ARMAZENAMENTO = true; }
       SESS = {};
       aplicarTema(temaEfetivo()); aplicarAcento();
+      if (window.PianoModules && typeof window.PianoModules.applyStoredPrefs === 'function') window.PianoModules.applyStoredPrefs();
       rota();
       aviso('Dados limpos.');
     }

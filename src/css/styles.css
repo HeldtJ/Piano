@@ -684,6 +684,9 @@ a.pp-linha:hover .pp-rot { color: var(--ac); }
 .cfg-sub { margin: .8rem 0 .1rem; font-size: .74rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--mu); }
 .cfg-acao { margin: .6rem 0 .8rem; }
 .cfg-range { width: min(52%, 220px); accent-color: var(--ac); }
+.cfg-range-wrap { display: flex; align-items: center; gap: .6rem; width: min(56%, 240px); }
+.cfg-range-wrap .cfg-range { flex: 1; width: auto; min-width: 0; }
+.cfg-range-val { min-width: 2.6rem; text-align: right; font-weight: 700; font-size: .88rem; font-variant-numeric: tabular-nums; color: var(--tx); }
 .cfg-switch { position: relative; display: inline-flex; flex-shrink: 0; width: 48px; height: 28px; cursor: pointer; }
 .cfg-switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
 .cfg-switch-track { width: 100%; height: 100%; border-radius: 99px; background: var(--bd); transition: background .18s; position: relative; }
@@ -993,6 +996,8 @@ body.modo-foco .piano-panel-stage .key-black { height: 104px; }
   --kh: clamp(118px, 25vh, 190px);
 }
 .tk-hud { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .6rem; min-height: 44px; min-width: 0; }
+.tk-timer-track { flex: 0 0 100%; order: -1; width: 100%; height: 6px; border-radius: 99px; background: var(--surf2); overflow: hidden; }
+.tk-timer-fill { display: block; width: 100%; height: 100%; border-radius: 99px; background: var(--ac); }
 .tk-hud .tk-progress { flex: 1 1 60px; height: 6px; border-radius: 99px; min-width: 48px; }
 .tk-hud .tk-progress > span { border-radius: 99px; }
 .tk-hud-stats { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .65rem; flex: 0 1 auto; min-width: 0; }
@@ -1166,6 +1171,13 @@ body.modo-foco .tk-cfg { order: 9; }
     align-items: center;
     gap: .3rem .45rem;
   }
+  body.modo-foco .tk-hud.has-timer {
+    grid-template-areas:
+      "timer timer timer timer"
+      "exit prog prog cfg"
+      "stats stats end end";
+  }
+  body.modo-foco .tk-timer-track { grid-area: timer; order: 0; }
   body.modo-foco .tk-exit { grid-area: exit; }
   body.modo-foco .tk-progress { grid-area: prog; min-width: 0; width: 100%; }
   body.modo-foco .tk-cfg { grid-area: cfg; order: 0; justify-self: end; }
@@ -1205,7 +1217,7 @@ body.modo-foco .tk-center { flex: 0 0 auto; }
   .topo, .nav, .barra-ferramentas, #lateral, #inferior, #veu, #toast, #aviso-atualizacao,
   .abas, .indice, .btn, .btn-mini, .secao-rodape, .busca, .rodape-topico,
   .acoes-cartas, .barra-filtros, .bloco-m-rodape, .painel-prog,
-  .treino-top-bar, .tk-hud, .treino-hud, .tk-actions, .tk-oct-strip, .tk-flags,
+  .treino-top-bar, .tk-hud, .tk-timer-track, .treino-hud, .tk-actions, .tk-oct-strip, .tk-flags,
   .piano-mini-bar, .backup-bar, dialog, .pular {
     display: none !important;
   }
@@ -1228,8 +1240,11 @@ body.modo-foco .tk-center { flex: 0 0 auto; }
 .mapa-fraquezas { margin: 1rem 0; padding: .9rem 1rem; border-radius: var(--raio); background: var(--surf); border: 1px solid var(--bd); }
 .mapa-fraquezas h2 { margin: 0 0 .2rem; font-size: 1.05rem; }
 .mapa-fraquezas .nota { margin: 0 0 .5rem; }
-.mapa-pauta { margin-top: .4rem; padding: .4rem .5rem; border-radius: 12px; background: var(--paper); border: 1px solid var(--paper-bd); }
+.mapa-pautas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: .5rem; margin-top: .4rem; }
+.mapa-pauta { margin-top: .4rem; padding: .4rem .5rem; border-radius: 12px; background: var(--paper); border: 1px solid var(--paper-bd); min-width: 0; }
+.mapa-pautas .mapa-pauta { margin-top: 0; }
 .mapa-tit { margin: 0; font: 700 .72rem/1 var(--sans); letter-spacing: .05em; text-transform: uppercase; color: var(--mu); }
+.mapa-inicio { padding: .7rem .8rem; margin: .65rem 0; }
 .mapa-inicio .linha-botoes { margin: .6rem 0 0; }
 .treino-revisao { margin: .6rem auto 0; max-width: 560px; display: grid; gap: .4rem; }
 .treino-revisao-tit { margin: 0; font-weight: 700; text-align: center; }
@@ -1237,6 +1252,6 @@ body.modo-foco .tk-center { flex: 0 0 auto; }
 
 .treino-staff-box.treino-staff-box-lg { max-width: 680px; padding: .7rem .8rem; }
 .mapa-pauta .nota-linha-svg { max-height: 190px; }
-.mapa-inicio .nota-linha-svg { max-height: 130px; }
+.mapa-inicio .nota-linha-svg { max-height: 118px; }
 .treino-revisao .nota-linha-svg { max-height: 200px; }
 .treino-summary .fim-num, .fim .fim-num { font-family: var(--sans); font-weight: 800; }

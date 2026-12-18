@@ -350,6 +350,24 @@
     }
   }
 
+  const DEFAULT_TRAINING_PREFS = {
+    clef: 'treble',
+    keySigMode: 'c-major',
+    keySigAffectsNotes: false,
+    includeAccidentals: true,
+    includeLedgerLines: false,
+    ledgerWeight: 50,
+    accidentalRate: 25,
+    avoidWhiteEnharmonics: true,
+    motionMode: 'livre',
+    armaduraSubMode: 'armadura_para_tonalidade',
+    armaduraFilter: 'all',
+    sessionLength: 10,
+    flowMode: true,
+    timedTraining: false,
+    timedSeconds: 5
+  };
+
   /* ==========================================================================
      3. INTERNAL STATE FOR TOOLS, TRAINING & WEB MIDI
      ========================================================================== */
@@ -395,20 +413,8 @@
 
     training: {
       mode: 'teclado', // 'teclado' | 'escrita' | 'armaduras'
-      clef: 'treble',  // 'treble' | 'bass' | 'grand'
-      keySigMode: 'c-major', // 'c-major' | 'random' | <tonalityId>
-      keySigAffectsNotes: false,
-      includeAccidentals: true,
-      includeLedgerLines: false,
-      ledgerWeight: 50, // % das notas sorteadas em linhas suplementares (25 | 50 | 75)
-      accidentalRate: 25, // % das notas com acidente local (10 | 25 | 50)
-      avoidWhiteEnharmonics: true, // evita Mi♯, Si♯, Fá♭ e Dó♭
-      motionMode: 'livre', // 'livre' | 'conjunto' | 'saltos'
-      armaduraSubMode: 'armadura_para_tonalidade', // 'armadura_para_tonalidade' | 'tonalidade_para_armadura' | 'contagem'
-      armaduraFilter: 'all', // 'all' | 'major' | 'minor'
-      sessionLength: 10, // 5 | 10 | 20 | 50 | 100 | 'unlimited'
+      ...DEFAULT_TRAINING_PREFS,
       focusErrors: false,
-      flowMode: true, // true = fila contínua de leitura (5 notas) | false = nota única
       pianoRange: 'medium', // 'mobile' | 'medium' | 'full'
       labelFormat: 'anglo', // 'anglo' | 'solfege' | 'complete'
       showKeyLabels: false,
@@ -421,6 +427,10 @@
       streak: 0,
       bestStreak: 0,
       promptStartedAt: 0,
+      promptTimerId: null,
+      promptTimerRaf: null,
+      promptTimerEndsAt: 0,
+      promptTimerPausedRemaining: null,
       totalReactionMs: 0,
       reactionSamples: 0,
       ended: false,
@@ -434,6 +444,7 @@
       drillItem: null, // revisão de um único item do caderno
       sessionItems: null, // revisão só das notas desta sessão
       savedClef: null, // clave escolhida pelo usuário enquanto a revisão usa outra
+      manualDrillClef: false, // usuário alterou manualmente a clave durante a revisão
       currentPrompt: null,
 
       // Interactive state for 'escrita' mode
@@ -853,15 +864,20 @@
     }).filter(Boolean);
     const steps = notas.map(n => n.step);
     const win = staffWindow(clef, steps, []);
-    const labelH = notas.some(n => n.rotulo) ? sp * 1.6 : 0;
+    const labelH = notas.some(n => n.rotulo) ? sp * 2.0 : 0;
     const staffH = (win.hi - win.lo) * sp / 2;
     const height = staffH + labelH;
     const middleCY = win.hi * sp / 2;
     const xStart = clef === 'grand' ? 36 : 20;
-    const gap = sp * 3.6;
+    const gap = notas.length <= 3 ? sp * 4.6 : sp * 3.8;
     const sysProbe = staffSystemMarkup({ clef, xStart, xEnd: xStart + 100, middleCY, sp });
-    const firstX = sysProbe.clefEndX + sp * 2.8;
-    const xEnd = Math.max(firstX + Math.max(0, notas.length - 1) * gap + sp * 2.4, 200);
+    const minFirstX = sysProbe.clefEndX + sp * 2.8;
+    const spanW = Math.max(0, notas.length - 1) * gap;
+    const xEnd = Math.max(minFirstX + spanW + sp * 2.8, 300);
+    const usableEnd = xEnd - sp * 2.0;
+    const firstX = notas.length <= 3
+      ? Math.max(minFirstX, minFirstX + ((usableEnd - minFirstX) - spanW) / 2)
+      : minFirstX;
     const width = xEnd + 14;
     const sys = staffSystemMarkup({ clef, xStart, xEnd, middleCY, sp, midCGuide: clef === 'grand' });
     let html = sys.html;
@@ -870,7 +886,7 @@
       const col = `var(--${['ac', 'warn', 'ok', 'no', 'tx'].indexOf(n.cor) >= 0 ? n.cor : 'ac'})`;
       html += noteMarkup({ x, step: n.step, clef, middleCY, sp, fill: col, stroke: col, accidental: n.acc, stem: false });
       if (n.rotulo) {
-        html += `<text x="${x.toFixed(1)}" y="${(staffH + labelH * 0.72).toFixed(1)}" text-anchor="middle" font-size="${Math.round(sp * 0.72)}" font-weight="700" fill="${col}" font-family="var(--sans)">${String(n.rotulo).replace(/[<>&]/g, '')}</text>`;
+        html += `<text x="${x.toFixed(1)}" y="${(staffH + labelH * 0.72).toFixed(1)}" text-anchor="middle" font-size="${Math.round(sp * 0.88)}" font-weight="700" fill="${col}" stroke="var(--paper)" stroke-width="2.5" stroke-linejoin="round" paint-order="stroke" font-family="var(--sans)">${String(n.rotulo).replace(/[<>&]/g, '')}</text>`;
       }
     });
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -879,7 +895,7 @@
     svg.setAttribute('aria-label', (spec && spec.legenda) || 'Notas na pauta');
     svg.setAttribute('class', 'nota-linha-svg');
     svg.innerHTML = html;
-    capStaffScale(svg, width);
+    capStaffScale(svg, Math.max(width, 320));
     return svg;
   }
 
@@ -1406,7 +1422,7 @@
     'clef', 'keySigMode', 'keySigAffectsNotes', 'includeAccidentals',
     'includeLedgerLines', 'ledgerWeight', 'accidentalRate', 'avoidWhiteEnharmonics',
     'motionMode', 'armaduraSubMode', 'armaduraFilter',
-    'sessionLength', 'flowMode'
+    'sessionLength', 'flowMode', 'timedTraining', 'timedSeconds'
   ];
   const LEDGER_WEIGHTS = [
     { id: '25', label: 'Poucas (25%)' },
@@ -1435,6 +1451,7 @@
       case 'ledgerWeight': return [25, 50, 75].indexOf(v) >= 0;
       case 'accidentalRate': return [10, 25, 50].indexOf(v) >= 0;
       case 'motionMode': return hasId(MOTION_MODES, v);
+      case 'timedSeconds': return typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 10;
       default: return typeof v === 'boolean';
     }
   }
@@ -1448,8 +1465,26 @@
 
   /** Carrega as preferências salvas (S.cfg) para o estado das ferramentas e do treino. */
   function applyStoredPrefs() {
+    audio.setVolume(0.8);
+    audio.enabled = true;
+    modState.tool.pianoRange = 'medium';
+    modState.training.pianoRange = 'medium';
+    modState.tool.keyOverlayMode = 'anglo';
+    modState.training.labelFormat = 'anglo';
+    modState.tool.showKeyLabels = false;
+    modState.training.showKeyLabels = false;
+    modState.tool.showMiddleCMarker = false;
+    modState.training.showMiddleCMarker = false;
+    TRAINING_PREF_KEYS.forEach(k => {
+      modState.training[k] = DEFAULT_TRAINING_PREFS[k];
+    });
+
     const cfg = getCfg();
-    if (!cfg) return;
+    if (!cfg) {
+      modState.training.savedClef = null;
+      modState.training.manualDrillClef = false;
+      return;
+    }
     if (typeof cfg.volume === 'number' && isFinite(cfg.volume)) audio.setVolume(cfg.volume);
     if (typeof cfg.audioOn === 'boolean') audio.enabled = cfg.audioOn;
     if (hasId(PIANO_RANGES, cfg.pianoRange)) {
@@ -1464,12 +1499,14 @@
     modState.training.showKeyLabels = modState.tool.showKeyLabels;
     modState.tool.showMiddleCMarker = getCfgFlag('showMiddleCMarker', false);
     modState.training.showMiddleCMarker = modState.tool.showMiddleCMarker;
-    modState.training.includeLedgerLines = false;
     const tp = cfg.treino;
     if (tp && typeof tp === 'object' && !Array.isArray(tp)) {
       TRAINING_PREF_KEYS.forEach(k => {
         if (Object.prototype.hasOwnProperty.call(tp, k) && validTrainingPref(k, tp[k])) modState.training[k] = tp[k];
       });
+    } else {
+      modState.training.savedClef = null;
+      modState.training.manualDrillClef = false;
     }
   }
 
@@ -1489,9 +1526,9 @@
   }
 
   /** Aplica uma mudança de preferência à tela aberta (treino ou ferramenta). */
-  function rerenderActiveView(restartTraining) {
+  function rerenderActiveView(restartTraining, startOpts) {
     if (modState.activeViewType === 'training' && modState.activeTrainingRoot && modState.activeTrainingRoot.isConnected) {
-      if (restartTraining) startTrainingSession({ focusErrors: modState.training.focusErrors });
+      if (restartTraining) startTrainingSession(Object.assign({ focusErrors: modState.training.focusErrors }, startOpts || {}));
       else renderTrainingActiveDOM();
     } else if (modState.activeViewType === 'tool' && modState.activeToolRoot && modState.activeToolId && modState.activeToolRoot.isConnected) {
       renderTool(modState.activeToolRoot, modState.activeToolId);
@@ -1587,9 +1624,18 @@
   function openSettingsDialog(section) {
     const dlg = document.getElementById('dialogo');
     if (!dlg) return;
-    applyStoredPrefs();
-    const shell = window.PianoShell || {};
+    stopPromptTimer();
     const t = modState.training;
+    const keepDrillClef = t.focusErrors
+      ? { clef: t.clef, savedClef: t.savedClef, manualDrillClef: t.manualDrillClef }
+      : null;
+    applyStoredPrefs();
+    if (keepDrillClef) {
+      t.clef = keepDrillClef.clef;
+      t.savedClef = keepDrillClef.savedClef;
+      t.manualDrillClef = keepDrillClef.manualDrillClef;
+    }
+    const shell = window.PianoShell || {};
 
     const wrap = cfgEl('div', 'cfg-modal');
     const head = cfgEl('div', 'cfg-modal-head');
@@ -1608,6 +1654,13 @@
     const body = cfgEl('div', 'cfg-body');
     wrap.appendChild(body);
 
+    const syncNavFade = () => nav.classList.toggle('no-fim', nav.scrollLeft + nav.clientWidth >= nav.scrollWidth - 2);
+    const centerNavChip = (c) => {
+      if (!c) return;
+      nav.scrollLeft = Math.max(0, c.offsetLeft - (nav.clientWidth - c.offsetWidth) / 2);
+      syncNavFade();
+    };
+
     const addSection = (id, title, icon, navLabel) => {
       const s = cfgSection(id, title, icon);
       body.appendChild(s.sec);
@@ -1617,6 +1670,7 @@
       chip.addEventListener('click', () => {
         s.sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
         nav.querySelectorAll('.cfg-nav-chip').forEach(c => c.classList.toggle('ativo', c === chip));
+        centerNavChip(chip);
       });
       nav.appendChild(chip);
       return s.card;
@@ -1717,9 +1771,9 @@
 
     // 5. Treino prático
     const cTr = addSection('treino', 'Treino prático', 'checar', 'Treino');
-    const trainingChanged = (restart) => {
+    const trainingChanged = (restart, startOpts) => {
       saveTrainingPrefs();
-      if (modState.activeViewType === 'training') rerenderActiveView(restart);
+      if (modState.activeViewType === 'training') rerenderActiveView(restart, startOpts);
     };
     cTr.appendChild(cfgRow('Itens por sessão', null, cfgSelect('Quantidade de itens na sessão', SESSION_LENGTHS, t.sessionLength, (v) => {
       t.sessionLength = v === 'unlimited' ? 'unlimited' : parseInt(v, 10);
@@ -1728,7 +1782,9 @@
     cTr.appendChild(cfgEl('p', 'cfg-sub', 'Leitura de notas (modos Teclado e Escrita)'));
     cTr.appendChild(cfgRow('Clave', null, cfgSelect('Selecionar clave', TRAINING_CLEFS, t.clef, (v) => {
       t.clef = v;
-      trainingChanged(true);
+      t.savedClef = null;
+      if (t.focusErrors) t.manualDrillClef = true;
+      trainingChanged(true, { preserveClef: true });
     })));
     const keyOpts = [{ id: 'random', label: 'Aleatória' }].concat(TONALITIES.map(k => ({
       id: k.id, label: `${k.name} (${k.accCount === 0 ? 'sem acidentes' : k.accCount + k.accType})`
@@ -1781,6 +1837,38 @@
       t.flowMode = v;
       trainingChanged(false);
     })));
+    const timedVal = cfgEl('span', 'cfg-range-val', `${t.timedSeconds} s`);
+    timedVal.dataset.role = 'timed-seconds-val';
+    const rngTimed = document.createElement('input');
+    rngTimed.id = 'rngTimedSeconds';
+    rngTimed.type = 'range';
+    rngTimed.min = '1';
+    rngTimed.max = '10';
+    rngTimed.step = '1';
+    rngTimed.value = String(t.timedSeconds);
+    rngTimed.className = 'cfg-range';
+    rngTimed.setAttribute('aria-label', 'Tempo limite por nota em segundos');
+    rngTimed.addEventListener('input', (e) => {
+      const raw = parseInt(e.target.value, 10);
+      const clamped = Math.max(1, Math.min(10, Number.isFinite(raw) ? raw : 5));
+      t.timedSeconds = clamped;
+      timedVal.textContent = `${clamped} s`;
+    });
+    rngTimed.addEventListener('change', () => {
+      trainingChanged(false);
+    });
+    const timedCtrl = cfgEl('div', 'cfg-range-wrap');
+    timedCtrl.appendChild(rngTimed);
+    timedCtrl.appendChild(timedVal);
+    const timedSecRow = cfgRow('Tempo por nota', null, timedCtrl, true);
+    timedSecRow.hidden = !t.timedTraining;
+    cTr.appendChild(cfgRow('Treino temporizado', 'Avança automaticamente quando o tempo acabar e registra a nota como lenta.', cfgSwitch('chkTimedTraining', 'Ativar treino temporizado', t.timedTraining, (v) => {
+      t.timedTraining = v;
+      timedSecRow.hidden = !v;
+      if (!v) stopPromptTimer();
+      trainingChanged(false);
+    })));
+    cTr.appendChild(timedSecRow);
     cTr.appendChild(cfgEl('p', 'cfg-sub', 'Modo Armaduras'));
     const filterRow = cfgRow('Tonalidades', null, cfgSelect('Filtrar tonalidades maiores ou menores', ARM_FILTERS, t.armaduraFilter, (v) => {
       t.armaduraFilter = v;
@@ -1797,6 +1885,7 @@
     drill.type = 'button';
     drill.addEventListener('click', () => {
       closeSettingsDialog();
+      t.manualDrillClef = false;
       if (modState.activeViewType === 'training' && modState.activeTrainingRoot && modState.activeTrainingRoot.isConnected) {
         startTrainingSession({ focusErrors: true });
       } else if (typeof window.ir === 'function') {
@@ -1833,18 +1922,26 @@
 
     // Destaca a seção visível na barra de atalhos
     body.addEventListener('scroll', () => {
-      const top = body.getBoundingClientRect().top + 24;
+      const bodyRect = body.getBoundingClientRect();
+      const top = bodyRect.top + Math.min(110, Math.max(40, bodyRect.height * 0.25));
+      const secs = Array.from(body.querySelectorAll('.cfg-sec'));
       let atual = null;
-      body.querySelectorAll('.cfg-sec').forEach(sec => { if (sec.getBoundingClientRect().top <= top) atual = sec.dataset.sec; });
-      if (!atual) atual = body.querySelector('.cfg-sec').dataset.sec;
+      secs.forEach(sec => { if (sec.getBoundingClientRect().top <= top) atual = sec.dataset.sec; });
+      if (body.scrollTop + body.clientHeight >= body.scrollHeight - 4) {
+        const lastSec = secs[secs.length - 1];
+        if (lastSec && lastSec.getBoundingClientRect().top < bodyRect.bottom) {
+          atual = lastSec.dataset.sec;
+        }
+      }
+      if (!atual && secs[0]) atual = secs[0].dataset.sec;
       nav.querySelectorAll('.cfg-nav-chip').forEach(c => {
         const on = c.dataset.sec === atual;
-        if (on && !c.classList.contains('ativo') && c.scrollIntoView) c.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        const wasOn = c.classList.contains('ativo');
         c.classList.toggle('ativo', on);
+        if (on && !wasOn) centerNavChip(c);
       });
     }, { passive: true });
     // A faixa de abas esmaece na borda enquanto houver abas escondidas à direita
-    const syncNavFade = () => nav.classList.toggle('no-fim', nav.scrollLeft + nav.clientWidth >= nav.scrollWidth - 2);
     nav.addEventListener('scroll', syncNavFade, { passive: true });
     requestAnimationFrame(syncNavFade);
 
@@ -1854,14 +1951,36 @@
     dlg.appendChild(wrap);
     if (!modState._cfgCloseWired) {
       modState._cfgCloseWired = true;
-      dlg.addEventListener('close', () => { dlg.classList.remove('cfg-sheet'); });
+      dlg.addEventListener('close', () => {
+        dlg.classList.remove('cfg-sheet');
+        const tr = modState.training;
+        if (
+          modState.activeViewType === 'training' &&
+          modState.activeTrainingRoot &&
+          modState.activeTrainingRoot.isConnected &&
+          tr.timedTraining &&
+          !tr.ended &&
+          !tr.isAdvancing &&
+          tr.currentPrompt
+        ) {
+          tr.promptStartedAt = Date.now();
+          startPromptTimer();
+        }
+      });
     }
     if (dlg.showModal) { if (!dlg.open) dlg.showModal(); } else dlg.setAttribute('open', '');
 
     const alvo = section && body.querySelector('#cfg-sec-' + section);
     const chipAlvo = nav.querySelector(`.cfg-nav-chip[data-sec="${section || 'aparencia'}"]`) || nav.querySelector('.cfg-nav-chip');
     if (chipAlvo) chipAlvo.classList.add('ativo');
-    if (alvo) requestAnimationFrame(() => { body.scrollTop = alvo.offsetTop - body.offsetTop - 8; });
+    if (alvo) {
+      requestAnimationFrame(() => {
+        body.scrollTop = alvo.offsetTop - body.offsetTop - 8;
+        centerNavChip(chipAlvo);
+      });
+    } else {
+      requestAnimationFrame(() => centerNavChip(chipAlvo));
+    }
   }
 
   function refreshAllMidiBars() {
@@ -3398,6 +3517,7 @@
 
   function renderTool(container, toolId) {
     if (!container) return;
+    stopPromptTimer();
     if (modState.training.advanceTimer) {
       clearTimeout(modState.training.advanceTimer);
       modState.training.advanceTimer = null;
@@ -3507,7 +3627,8 @@
   }
 
   function parseItemKeyToNotePrompt(itemKey, clef, activeKey, keySigAffectsNotes) {
-    const m = splitRecordKey(itemKey).note.match(/^([A-G])([#b]?)(-?\d+)$/);
+    const sp = splitRecordKey(itemKey);
+    const m = sp.note.match(/^([A-G])([#b]?)(-?\d+)$/);
     if (!m) return null;
     const letter = m[1];
     const acc = m[2] || 'natural';
@@ -3544,6 +3665,7 @@
       solfegeName: formatSolfegeNote(letter, acc, octave),
       freq: keyObj ? keyObj.freq : 440 * Math.pow(2, (midi - 69) / 12),
       clef,
+      sourceClef: sp.clef,
       keySigId: activeKey.id,
       accType: keySigAffectsNotes ? activeKey.accType : 'none',
       accCount: keySigAffectsNotes ? activeKey.accCount : 0,
@@ -3571,7 +3693,7 @@
 
   /** Chave do registro no caderno: separa a mesma nota lida em claves diferentes. */
   function noteRecordKey(p) {
-    const c = readingClefOf(p.clef, p.step);
+    const c = p.sourceClef || readingClefOf(p.clef, p.step);
     return (c === 'bass' ? 'fa:' : 'sol:') + p.itemKey;
   }
 
@@ -3603,7 +3725,7 @@
   function drawStepFromBag(t, bounds, prevStep) {
     const sig = [t.clef, bounds.minStep, bounds.maxStep, t.includeLedgerLines ? t.ledgerWeight : 0].join('|');
     if (!t.stepBag || t.stepBag.sig !== sig) {
-      t.stepBag = { sig, bags: { normal: [], below: [], above: [] }, credit: 0, side: Math.random() < 0.5 ? 'below' : 'above' };
+      t.stepBag = { sig, bags: { normal: [], below: [], above: [] }, credit: 0, sideCredit: Math.random() < 0.5 ? 0.5 : 0 };
     }
     const bag = t.stepBag;
     const all = [];
@@ -3624,25 +3746,6 @@
       bag.bags[name] = shuffleInPlace(cats[name].concat(extra));
     };
 
-    // Escolhe a categoria
-    let cat = 'normal';
-    const hasLedger = cats.below.length + cats.above.length > 0;
-    if (t.includeLedgerLines && hasLedger && cats.normal.length > 0) {
-      bag.credit += (t.ledgerWeight || 50) / 100;
-      if (bag.credit >= 1) {
-        bag.credit -= 1;
-        cat = 'ledger';
-      }
-    } else if (cats.normal.length === 0) {
-      cat = 'ledger';
-    }
-    if (cat === 'ledger') {
-      let side = bag.side;
-      if (cats[side].length === 0) side = side === 'below' ? 'above' : 'below';
-      bag.side = side === 'below' ? 'above' : 'below';
-      cat = side;
-    }
-
     const motionOk = (s) => {
       if (typeof prevStep !== 'number') return true;
       const d = Math.abs(s - prevStep);
@@ -3652,28 +3755,72 @@
       return true;
     };
 
-    if (t.motionMode && t.motionMode !== 'livre' && typeof prevStep === 'number') {
-      // Leitura por intervalos: busca no saco uma altura alcançável; se não houver, sorteia na vizinhança
-      for (const name of [cat, 'normal', 'below', 'above']) {
-        if (!bag.bags[name] || bag.bags[name].length === 0) refill(name);
-        const i = bag.bags[name].findIndex(motionOk);
-        if (i >= 0) return bag.bags[name].splice(i, 1)[0];
+    const normalOk = cats.normal.some(motionOk);
+    const belowOk = cats.below.some(motionOk);
+    const aboveOk = cats.above.some(motionOk);
+    const ledgerOk = belowOk || aboveOk;
+
+    const pickLedgerSide = () => {
+      if (belowOk && aboveOk) {
+        const total = cats.below.length + cats.above.length;
+        const belowRatio = total > 0 ? cats.below.length / total : 0.5;
+        bag.sideCredit = (typeof bag.sideCredit === 'number' ? bag.sideCredit : 0) + belowRatio;
+        if (bag.sideCredit >= 1) {
+          bag.sideCredit -= 1;
+          return 'below';
+        }
+        return 'above';
       }
-      const near = all.filter(motionOk);
-      if (near.length) return near[Math.floor(Math.random() * near.length)];
+      return belowOk ? 'below' : 'above';
+    };
+
+    // Escolhe a categoria validando reachability antes de consumir o crédito
+    let cat = 'normal';
+    const hasLedger = cats.below.length + cats.above.length > 0;
+    if (t.includeLedgerLines && hasLedger && cats.normal.length > 0) {
+      if (ledgerOk) {
+        bag.credit += (t.ledgerWeight || 50) / 100;
+        if (bag.credit >= 1 || !normalOk) {
+          cat = pickLedgerSide();
+        }
+      }
+    } else if (cats.normal.length === 0 && ledgerOk) {
+      cat = pickLedgerSide();
+    } else if (!normalOk && ledgerOk) {
+      cat = pickLedgerSide();
     }
 
-    if (!bag.bags[cat] || bag.bags[cat].length === 0) refill(cat);
-    let i = bag.bags[cat].findIndex(s => s !== prevStep);
-    if (i < 0) {
-      // Só sobrou a mesma nota da vez anterior: recarrega e tenta de novo
-      const left = bag.bags[cat];
-      refill(cat);
-      bag.bags[cat] = bag.bags[cat].concat(left);
-      i = bag.bags[cat].findIndex(s => s !== prevStep);
-      if (i < 0) i = 0;
+    const drawFrom = (name) => {
+      if (!cats[name].some(motionOk)) return null;
+      if (!bag.bags[name] || bag.bags[name].length === 0) refill(name);
+      let idx = bag.bags[name].findIndex(motionOk);
+      if (idx < 0) {
+        const left = bag.bags[name];
+        refill(name);
+        bag.bags[name] = bag.bags[name].concat(left);
+        idx = bag.bags[name].findIndex(motionOk);
+      }
+      if (idx >= 0) {
+        if (name === 'below' || name === 'above') {
+          bag.credit = Math.max(0, bag.credit - 1);
+        }
+        return bag.bags[name].splice(idx, 1)[0];
+      }
+      return null;
+    };
+
+    const chosen = drawFrom(cat);
+    if (chosen !== null) return chosen;
+
+    for (const name of ['normal', 'below', 'above']) {
+      if (name === cat) continue;
+      const alt = drawFrom(name);
+      if (alt !== null) return alt;
     }
-    return bag.bags[cat].splice(i, 1)[0];
+
+    const near = all.filter(motionOk);
+    if (near.length) return near[Math.floor(Math.random() * near.length)];
+    return all.length ? all[0] : bounds.minStep;
   }
 
   function generateNextNotePrompt(opts = {}) {
@@ -3763,11 +3910,15 @@
     };
   }
 
+  function tonalityAngloPt(k) {
+    return `${k.scale[0]} ${k.type === 'minor' ? 'menor' : 'Maior'}`;
+  }
+
   /** Nome da tonalidade no formato escolhido em Configurações › Teclado. */
   function tonalityDisplayName(k, format) {
     if (format === 'solfege') return k.name;
-    if (format === 'complete') return `${k.name} · ${k.nameEn}`;
-    return k.nameEn;
+    if (format === 'complete') return `${k.name} · ${tonalityAngloPt(k)}`;
+    return tonalityAngloPt(k);
   }
 
   function generateNextArmaduraPrompt() {
@@ -3848,15 +3999,119 @@
     }
   }
 
+  function stopPromptTimer() {
+    const t = modState.training;
+    if (t.promptTimerId) {
+      clearTimeout(t.promptTimerId);
+      t.promptTimerId = null;
+    }
+    if (t.promptTimerRaf) {
+      cancelAnimationFrame(t.promptTimerRaf);
+      t.promptTimerRaf = null;
+    }
+    t.promptTimerEndsAt = 0;
+  }
+
+  function startPromptTimer(durationMsOverride) {
+    stopPromptTimer();
+    const t = modState.training;
+    const root = modState.activeTrainingRoot;
+    const bar = root ? root.querySelector('[data-role="timed-bar"]') : null;
+    const fill = root ? root.querySelector('[data-role="timer-fill"]') : null;
+    if (!t.timedTraining || t.ended || t.isAdvancing || !t.currentPrompt) {
+      if (bar && !t.timedTraining) bar.hidden = true;
+      return;
+    }
+    const totalMs = Math.max(1000, (t.timedSeconds || 5) * 1000);
+    const durMs = Math.max(1, typeof durationMsOverride === 'number' && isFinite(durationMsOverride) ? durationMsOverride : totalMs);
+    t.promptTimerEndsAt = Date.now() + durMs;
+
+    if (bar) {
+      bar.hidden = false;
+      bar.setAttribute('aria-valuenow', String(Math.round((durMs / totalMs) * 100)));
+    }
+    if (fill) {
+      fill.style.width = ((durMs / totalMs) * 100).toFixed(2) + '%';
+    }
+
+    const tick = () => {
+      if (!t.timedTraining || t.ended || t.isAdvancing || !t.currentPrompt || !t.promptTimerEndsAt) {
+        t.promptTimerRaf = null;
+        return;
+      }
+      const rem = Math.max(0, t.promptTimerEndsAt - Date.now());
+      const pct = Math.max(0, Math.min(100, (rem / totalMs) * 100));
+      const curRoot = modState.activeTrainingRoot;
+      const curBar = curRoot ? curRoot.querySelector('[data-role="timed-bar"]') : null;
+      const curFill = curRoot ? curRoot.querySelector('[data-role="timer-fill"]') : null;
+      if (curFill) curFill.style.width = pct.toFixed(2) + '%';
+      if (curBar) curBar.setAttribute('aria-valuenow', String(Math.round(pct)));
+      if (rem > 0) {
+        t.promptTimerRaf = requestAnimationFrame(tick);
+      } else {
+        t.promptTimerRaf = null;
+      }
+    };
+    t.promptTimerRaf = requestAnimationFrame(tick);
+    t.promptTimerId = setTimeout(handlePromptTimeout, durMs);
+  }
+
+  function handlePromptTimeout() {
+    const t = modState.training;
+    if (!t.timedTraining || t.isAdvancing || t.ended || !t.currentPrompt) return;
+    stopPromptTimer();
+    const root = modState.activeTrainingRoot;
+    const fill = root ? root.querySelector('[data-role="timer-fill"]') : null;
+    const bar = root ? root.querySelector('[data-role="timed-bar"]') : null;
+    if (fill) fill.style.width = '0%';
+    if (bar) bar.setAttribute('aria-valuenow', '0');
+
+    t.isAdvancing = true;
+    const p = t.currentPrompt;
+    const elapsedMs = (t.timedSeconds || 5) * 1000;
+
+    if (p.kind === 'nota') {
+      recordTrainingAttempt(noteRecordKey(p), p.asciiName, 'nota', false, p, {
+        timedOut: true,
+        slow: true,
+        elapsedMs
+      });
+      t.lastFeedback = {
+        ok: false,
+        text: 'Tempo esgotado: ' + promptDisplayName(p, t.labelFormat) + ' registrada como lenta.'
+      };
+      if (t.mode === 'teclado') {
+        const tk = getTecladoStage();
+        if (tk) setTrainerHint(tk, t.lastFeedback.text, 'erro');
+      }
+    } else if (p.kind === 'armadura') {
+      const k = p.tonality;
+      recordTrainingAttempt(p.itemKey, `${k.name} (${k.accCount === 0 ? '0' : k.accCount + k.accType})`, 'armadura', false, p, {
+        timedOut: true,
+        slow: true,
+        elapsedMs
+      });
+      t.lastFeedback = {
+        ok: false,
+        text: 'Tempo esgotado: ' + k.name + ' registrada como lenta.'
+      };
+    }
+
+    loadNextTrainingPrompt({ keepHint: true, keepFeedback: true });
+  }
+
   function loadNextTrainingPrompt(opts) {
     const t = modState.training;
     const leaving = opts && opts.leaving ? opts.leaving : null;
+    const keepFeedback = !!(opts && opts.keepFeedback);
+    const keepHint = !!(opts && opts.keepHint);
+    stopPromptTimer();
     if (t.advanceTimer) {
       clearTimeout(t.advanceTimer);
       t.advanceTimer = null;
     }
     t.isAdvancing = false;
-    t.lastFeedback = null;
+    if (!keepFeedback) t.lastFeedback = null;
     t.lastPlayed = null;
 
     if (t.sessionLength !== 'unlimited' && t.respondidas >= t.sessionLength) {
@@ -3882,14 +4137,19 @@
     t.promptStartedAt = Date.now();
     const tk = t.mode === 'teclado' ? getTecladoStage() : null;
     if (tk && tk.sig === trainerStageSig(t)) {
-      updateTecladoStage(tk, { leaving });
+      updateTecladoStage(tk, { leaving, keepHint });
     } else {
       renderTrainingActiveDOM();
+    }
+    const dlg = typeof document !== 'undefined' ? document.getElementById('dialogo') : null;
+    if (t.timedTraining && !t.ended && !(dlg && dlg.open)) {
+      startPromptTimer();
     }
   }
 
   function startTrainingSession(opts = {}) {
     const t = modState.training;
+    stopPromptTimer();
     if (t.advanceTimer) {
       clearTimeout(t.advanceTimer);
       t.advanceTimer = null;
@@ -3897,9 +4157,13 @@
     if (typeof opts.focusErrors === 'boolean') t.focusErrors = opts.focusErrors;
     t.sessionItems = Array.isArray(opts.sessionItems) && opts.sessionItems.length ? opts.sessionItems.slice() : null;
     if (Object.prototype.hasOwnProperty.call(opts, 'drillItem')) t.drillItem = opts.drillItem || null;
-    if (!t.focusErrors) { t.drillItem = null; t.sessionItems = null; }
+    if (!t.focusErrors) {
+      t.drillItem = null;
+      t.sessionItems = null;
+      t.manualDrillClef = false;
+    }
     // Sai de uma revisão: volta para a clave escolhida pelo usuário
-    if (t.savedClef) {
+    if (!opts.preserveClef && t.savedClef) {
       t.clef = t.savedClef;
       t.savedClef = null;
     }
@@ -3924,7 +4188,7 @@
       : [];
 
     if (t.focusErrors && t.mode !== 'armaduras' && t.errorDrillQueue.length > 0) {
-      // Revisa na clave em que o erro aconteceu: escolhe a clave com mais itens fracos
+      // Revisa na clave em que o erro aconteceu; se houver erros em ambas, usa pauta dupla
       const votes = { treble: 0, bass: 0 };
       // Registros antigos não guardam a clave: abaixo do Dó central contam como Fá
       const clefOfEntry = (key) => {
@@ -3933,20 +4197,16 @@
         const m = sp.note.match(/(-?\d+)$/);
         return m && parseInt(m[1], 10) < 4 ? 'bass' : 'treble';
       };
-      t.errorDrillQueue.slice(0, 10).forEach((e, i) => {
-        votes[clefOfEntry(e.key)] += 10 - i;
+      t.errorDrillQueue.forEach((e, i) => {
+        votes[clefOfEntry(e.key)] += Math.max(1, 10 - i);
       });
       let drillClef = null;
-      if (votes.treble + votes.bass > 0) drillClef = votes.treble >= votes.bass ? 'treble' : 'bass';
-      if (drillClef) {
-        t.errorDrillQueue = t.errorDrillQueue.filter(e => {
-          const c = splitRecordKey(e.key).clef;
-          return !c || c === drillClef;
-        });
-        if (t.clef !== drillClef) {
-          t.savedClef = t.clef;
-          t.clef = drillClef;
-        }
+      if (votes.treble > 0 && votes.bass > 0) drillClef = 'grand';
+      else if (votes.treble > 0) drillClef = 'treble';
+      else if (votes.bass > 0) drillClef = 'bass';
+      if (!t.manualDrillClef && !opts.preserveClef && drillClef && t.clef !== drillClef) {
+        t.savedClef = t.clef;
+        t.clef = drillClef;
       }
 
       const bounds = getClefStepBounds(t.clef, t.mode === 'teclado' ? t.pianoRange : 'medium', true);
@@ -3969,7 +4229,7 @@
         else if (step < -7 || step > 13 || midi < 48 || midi > 83) needsMediumRange = true;
       });
 
-      if (needsGrand && t.clef !== 'grand' && !drillClef) {
+      if (needsGrand && t.clef !== 'grand' && !drillClef && !t.manualDrillClef && !opts.preserveClef) {
         if (!t.savedClef) t.savedClef = t.clef;
         t.clef = 'grand';
       }
@@ -3984,6 +4244,7 @@
 
   function finishTrainingSession() {
     const t = modState.training;
+    stopPromptTimer();
     if (t.advanceTimer) {
       clearTimeout(t.advanceTimer);
       t.advanceTimer = null;
@@ -4004,11 +4265,15 @@
     renderTrainingActiveDOM();
   }
 
-  function recordTrainingAttempt(itemKey, label, tipo, ok, prompt) {
+  function recordTrainingAttempt(itemKey, label, tipo, ok, prompt, opts = {}) {
     const t = modState.training;
     t.respondidas += 1;
     let ms = null;
-    if (t.promptStartedAt > 0) {
+    if (typeof opts.elapsedMs === 'number' && isFinite(opts.elapsedMs) && opts.elapsedMs > 0) {
+      ms = Math.round(opts.elapsedMs);
+      t.totalReactionMs += ms;
+      t.reactionSamples += 1;
+    } else if (t.promptStartedAt > 0) {
       const dt = Date.now() - t.promptStartedAt;
       if (dt > 50 && dt < 20000) {
         ms = dt;
@@ -4025,16 +4290,21 @@
       t.streak = 0;
       t.missedItems.push({ itemKey, label, tipo });
     }
-    const clef = prompt && tipo === 'nota' ? readingClefOf(prompt.clef, prompt.step) : null;
+    const clef = prompt && tipo === 'nota' ? (prompt.sourceClef || readingClefOf(prompt.clef, prompt.step)) : null;
     if (!Array.isArray(t.sessionLog)) t.sessionLog = [];
     t.sessionLog.push({
       itemKey, label, tipo, ok, ms,
       step: prompt && typeof prompt.step === 'number' ? prompt.step : null,
       accidental: prompt ? prompt.drawAccidental : null,
-      clef
+      clef,
+      timedOut: !!opts.timedOut
     });
     if (typeof window !== 'undefined' && typeof window.registrarTreinoResultado === 'function') {
-      window.registrarTreinoResultado({ itemKey, label, tipo, ok, ms, clef });
+      window.registrarTreinoResultado({
+        itemKey, label, tipo, ok, ms, clef,
+        slow: !!opts.slow,
+        timedOut: !!opts.timedOut
+      });
     }
   }
 
@@ -4337,7 +4607,10 @@
   function trainingHudMarkup(t) {
     const focusLabel = t.sessionItems ? 'Revisão desta sessão' : (t.drillItem ? 'Revisão de um item' : 'Revisão do caderno');
     return `
-      <div class="tk-hud">
+      <div class="tk-hud${t.timedTraining ? ' has-timer' : ''}">
+        <div class="tk-timer-track" data-role="timed-bar"${t.timedTraining ? '' : ' hidden'} role="progressbar" aria-label="Tempo restante da nota" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+          <span class="tk-timer-fill" data-role="timer-fill"></span>
+        </div>
         <button type="button" class="tk-exit" data-role="tk-exit" aria-label="Sair do modo foco" title="Sair do modo foco"><svg class="ic" aria-hidden="true"><use href="#i-fechar"/></svg></button>
         <div class="treino-progress-track tk-progress"><span data-role="hud-bar"></span></div>
         <div class="tk-hud-stats">
@@ -4446,8 +4719,10 @@
     if (!tk || !p) return;
     renderTrainingFeedbackAndHud();
     paintTrainerStaff(tk, t, p, { leaving: opts.leaving || null });
-    if (t.respondidas === 0 && !opts.leaving) {
+    if (t.respondidas === 0 && !opts.leaving && !opts.keepHint) {
       setTrainerHint(tk, 'Toque no teclado a nota destacada na pauta.', 'neutro');
+    } else if (t.lastFeedback && !opts.keepHint) {
+      setTrainerHint(tk, t.lastFeedback.text, t.lastFeedback.ok ? 'ok' : 'erro');
     }
   }
 
@@ -4474,6 +4749,7 @@
     if (!t.currentPrompt || t.currentPrompt.kind !== 'nota' || t.isAdvancing || t.ended) return;
 
     const target = t.currentPrompt;
+    stopPromptTimer();
     t.isAdvancing = true;
 
     const ok = pressedMidi === target.midi;
@@ -4552,6 +4828,7 @@
     if (!t.currentPrompt || t.currentPrompt.kind !== 'nota' || t.isAdvancing || t.ended) return;
 
     const target = t.currentPrompt;
+    stopPromptTimer();
     t.isAdvancing = true;
 
     const placed = resolveNoteFromStepAndKey(
@@ -4588,6 +4865,7 @@
     if (!t.currentPrompt || t.currentPrompt.kind !== 'armadura' || t.isAdvancing || t.ended) return;
 
     const p = t.currentPrompt;
+    stopPromptTimer();
     t.isAdvancing = true;
 
     let ok = false;
@@ -4597,7 +4875,7 @@
 
     if (p.subMode === 'armadura_para_tonalidade') {
       ok = (choiceId === k.id);
-      correctText = `${k.name} (${k.nameEn}) — ${accDetails}.`;
+      correctText = `${k.name} (${tonalityAngloPt(k)}) — ${accDetails}.`;
     } else if (p.subMode === 'contagem') {
       const targetCode = k.accCount === 0 ? '0' : `${k.accCount}${k.accType}`;
       ok = (choiceId === targetCode);
@@ -4623,6 +4901,7 @@
     if (!t.currentPrompt || t.currentPrompt.kind !== 'armadura' || t.isAdvancing || t.ended) return;
 
     const k = t.currentPrompt.tonality;
+    stopPromptTimer();
     t.isAdvancing = true;
 
     const ok = (t.builderType === k.accType && t.builderCount === k.accCount);
@@ -4772,7 +5051,10 @@
       btnDrill.type = 'button';
       btnDrill.className = 'btn fantasma';
       btnDrill.textContent = 'Treinar Notas Mais Erradas';
-      btnDrill.addEventListener('click', () => startTrainingSession({ focusErrors: true }));
+      btnDrill.addEventListener('click', () => {
+        t.manualDrillClef = false;
+        startTrainingSession({ focusErrors: true });
+      });
 
       const btnNotebook = document.createElement('a');
       btnNotebook.href = '#/erros';
@@ -4797,6 +5079,7 @@
               if (j > 0) { const tmp = itens[i]; itens[i] = itens[j]; itens[j] = tmp; }
             }
           }
+          t.manualDrillClef = false;
           startTrainingSession({ focusErrors: true, sessionItems: itens });
         });
         actions.appendChild(btnThese);
@@ -5150,6 +5433,7 @@
 
   function renderTraining(container, options = {}) {
     if (!container) return;
+    stopPromptTimer();
     if (modState.training.advanceTimer) {
       clearTimeout(modState.training.advanceTimer);
       modState.training.advanceTimer = null;
@@ -5160,6 +5444,7 @@
 
     applyStoredPrefs();
     const t = modState.training;
+    t.manualDrillClef = false;
     t.showKeyLabels = getCfgFlag('showKeyLabels', false);
     t.showMiddleCMarker = getCfgFlag('showMiddleCMarker', false);
     if (options.initialMode) t.mode = options.initialMode;
@@ -5277,6 +5562,9 @@
         armaduraSubMode: t.armaduraSubMode,
         armaduraFilter: t.armaduraFilter,
         sessionLength: t.sessionLength,
+        flowMode: t.flowMode,
+        timedTraining: t.timedTraining,
+        timedSeconds: t.timedSeconds,
         focusErrors: t.focusErrors,
         respondidas: t.respondidas,
         acertos: t.acertos,
@@ -5306,6 +5594,7 @@
 
   function cleanup() {
     audio.cancelSequences();
+    stopPromptTimer();
     if (modState.training.advanceTimer) {
       clearTimeout(modState.training.advanceTimer);
       modState.training.advanceTimer = null;
@@ -5324,6 +5613,7 @@
     renderStaffFigure,
     renderNoteRow,
     openSettingsDialog,
+    applyStoredPrefs,
     initMidi,
     handleMidiMessage,
     getMidiStatus,

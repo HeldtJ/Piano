@@ -1154,13 +1154,13 @@ def test_7_persistence_export_clear_and_error_drill(browser, runner: TestRunner)
     )
     close_settings(page)
 
-    # Regression: Error drill picks the clef of the weakest notes (bass F#3 misses:8 + treble E4 misses:2 -> bass & serves F#3)
+    # Regression: Dual-clef error drill uses grand staff (fa:F#3 misses:8 + sol:E4 misses:2 -> grand, preserves both clefs, allows Settings clef change)
     page.evaluate("""(k) => {
         const s = JSON.parse(localStorage.getItem(k) || '{}');
         s.treino = s.treino || { totalRespondidas: 10, totalAcertos: 0, sessoesConcluidas: 0, erros: {}, historico: [] };
         s.treino.erros = {
-            'F#3': { label: 'F#3', tipo: 'nota', hits: 0, misses: 8, lastMiss: '2026-12-04T12:00:00.000Z' },
-            'E4':  { label: 'E4',  tipo: 'nota', hits: 0, misses: 2, lastMiss: '2026-12-04T12:00:00.000Z' }
+            'fa:F#3': { label: 'F#3', tipo: 'nota', clef: 'bass', hits: 0, misses: 8, recent: '00000000', lastMiss: '2026-12-04T12:00:00.000Z' },
+            'sol:E4': { label: 'E4',  tipo: 'nota', clef: 'treble', hits: 0, misses: 2, recent: '00', lastMiss: '2026-12-04T12:00:00.000Z' }
         };
         localStorage.setItem(k, JSON.stringify(s));
     }""", STORAGE_KEY)
@@ -1169,14 +1169,41 @@ def test_7_persistence_export_clear_and_error_drill(browser, runner: TestRunner)
     goto_hash(page, "#/erros", 300)
     page.locator("button:has-text('Treinar Notas Mais Erradas'), a:has-text('Treinar Notas Mais Erradas')").first.click()
     page.wait_for_timeout(350)
+    wait_not_advancing(page)
     cross_state = get_train_state(page)
     runner.check(
-        "Error drill reviews in the reading clef (bass) and serves highest-miss bass note F#3 first",
+        "Dual-clef error drill activates grand staff and serves highest-miss bass note F#3 first",
         cross_state.get("focusErrors") is True
-        and cross_state.get("clef") == "bass"
+        and cross_state.get("clef") == "grand"
         and (cross_state.get("currentPrompt") or {}).get("itemKey") == "F#3"
         and (cross_state.get("currentPrompt") or {}).get("midi") == 54,
         str(cross_state),
+    )
+    # Answer F#3 (MIDI 54) -> next prompt must be E4 (MIDI 64), proving treble note was not discarded
+    fsharp_key = page.locator(".piano-key[data-midi='54']").first
+    fsharp_key.scroll_into_view_if_needed()
+    fsharp_key.click()
+    wait_not_advancing(page)
+    next_cross_state = get_train_state(page)
+    runner.check(
+        "Dual-clef error drill preserves treble note E4 in queue alongside bass F#3",
+        next_cross_state.get("focusErrors") is True
+        and next_cross_state.get("clef") == "grand"
+        and (next_cross_state.get("currentPrompt") or {}).get("itemKey") == "E4"
+        and (next_cross_state.get("currentPrompt") or {}).get("midi") == 64,
+        str(next_cross_state),
+    )
+    # Changing Selecionar clave in Settings during focusErrors updates and persists the chosen clef
+    cfg_select(page, "Selecionar clave", "treble", 200)
+    wait_not_advancing(page)
+    clef_changed_state = get_train_state(page)
+    saved_treino_clef = get_storage(page).get("cfg", {}).get("treino", {}).get("clef")
+    runner.check(
+        "Changing clef in Settings during focusErrors updates active clef and persists it",
+        clef_changed_state.get("focusErrors") is True
+        and clef_changed_state.get("clef") == "treble"
+        and saved_treino_clef == "treble",
+        f"state_clef={clef_changed_state.get('clef')}, saved_clef={saved_treino_clef}",
     )
 
     # Regression: JSON Import (valid backup, __proto__/constructor rejection, invalid JSON handling)
@@ -2644,6 +2671,508 @@ def test_14_balanced_draw_and_weakness_notebook(browser, runner: TestRunner):
     ctx.close()
 
 
+def test_15_bugfixes_ux_and_timed_training(browser, runner: TestRunner):
+    print("\n[15] R1 Bugfixes, R1.5 UX Polish, R2 Latency, R3 Timed Training & R4 Build/Docs")
+    url = file_url(HTML_PATH)
+
+    # ---- Desktop checks (R1.1, R1.2, R1.3, R1.4, R1.5a/c, R3, R4) ----
+    ctx = browser.new_context(viewport={"width": 1280, "height": 850})
+    page = ctx.new_page()
+    errors, ext_reqs = attach_monitors(page)
+    page.goto(url)
+    page.wait_for_timeout(350)
+
+    # R1.1: Limpar Dados resets all training prefs immediately in memory without reload (even from #/ and #/erros)
+    goto_hash(page, "#/treino", 300)
+    page.locator("button[data-tmode='teclado']").first.click()
+    page.wait_for_timeout(200)
+    cfg_check(page, "chkIncludeLedgerLines", True, 120)
+    cfg_select(page, "Proporção de notas em linhas suplementares", "75", 120)
+    cfg_select(page, "Frequência de notas com acidente", "50", 120)
+    cfg_check(page, "chkAvoidWhiteEnh", False, 120)
+    cfg_select(page, "Movimento entre notas seguidas", "conjunto", 120)
+    cfg_select(page, "Extensão do teclado", "full", 120)
+    cfg_select(page, "Rótulo sobre as teclas", "solfege", 120)
+    cfg_select(page, "Selecionar clave", "bass", 120)
+    open_settings(page, "treino")
+    chk_timed = page.locator("#dialogo #chkTimedTraining")
+    runner.check("R3: #chkTimedTraining exists inside #cfg-sec-treino", page.locator("#cfg-sec-treino #chkTimedTraining").count() == 1)
+    runner.check("R3: #rngTimedSeconds exists inside #cfg-sec-treino", page.locator("#cfg-sec-treino #rngTimedSeconds").count() == 1)
+    runner.check("R3: no separate timed-training section created", page.locator("#dialogo .cfg-sec").count() == 7)
+    if not chk_timed.is_checked():
+        chk_timed.click()
+        page.wait_for_timeout(120)
+    page.evaluate("""() => {
+        const r = document.getElementById('rngTimedSeconds');
+        r.value = '8';
+        r.dispatchEvent(new Event('input', { bubbles: true }));
+        r.dispatchEvent(new Event('change', { bubbles: true }));
+    }""")
+    page.wait_for_timeout(150)
+    close_settings(page)
+
+    # Trigger Limpar Dados while on Home (#/) — without reload
+    goto_hash(page, "#/", 250)
+    open_settings(page, "dados")
+    page.locator("#dialogo button:has-text('Limpar Dados')").first.click()
+    page.wait_for_timeout(150)
+    page.locator("#dialogo[open] button.perigo").first.click()
+    page.wait_for_timeout(250)
+
+    st_after_home_clear = page.evaluate("() => window.PianoModules.getState()")
+    tr_clr = st_after_home_clear["training"]
+    runner.check(
+        "R1.1: Limpar Dados from #/ resets all training & tool prefs immediately in memory without reload",
+        tr_clr.get("ledgerWeight") == 50
+        and tr_clr.get("accidentalRate") == 25
+        and tr_clr.get("avoidWhiteEnharmonics") is True
+        and tr_clr.get("motionMode") == "livre"
+        and tr_clr.get("timedTraining") is False
+        and tr_clr.get("timedSeconds") == 5
+        and tr_clr.get("includeLedgerLines") is False
+        and tr_clr.get("clef") == "treble"
+        and st_after_home_clear.get("tool", {}).get("pianoRange") == "medium",
+        str(st_after_home_clear),
+    )
+
+    # Repeat Limpar Dados from #/erros after mutating motionMode & timedTraining
+    cfg_select(page, "Movimento entre notas seguidas", "saltos", 120)
+    cfg_check(page, "chkTimedTraining", True, 120)
+    goto_hash(page, "#/erros", 250)
+    open_settings(page, "dados")
+    page.locator("#dialogo button:has-text('Limpar Dados')").first.click()
+    page.wait_for_timeout(150)
+    page.locator("#dialogo[open] button.perigo").first.click()
+    page.wait_for_timeout(250)
+    tr_erros_clr = get_train_state(page)
+    runner.check(
+        "R1.1: Limpar Dados from #/erros resets motionMode='livre' and timedTraining=False immediately without reload",
+        tr_erros_clr.get("motionMode") == "livre" and tr_erros_clr.get("timedTraining") is False,
+        str(tr_erros_clr),
+    )
+
+    # R1.2 & R1.5a: Dual-clef error review (grand) + weakness map .mapa-pautas + painelGeral before .mapa-inicio
+    page.evaluate("""(k) => {
+        const s = JSON.parse(localStorage.getItem(k) || '{}');
+        s.treino = s.treino || { totalRespondidas: 10, totalAcertos: 0, sessoesConcluidas: 0, erros: {}, historico: [] };
+        s.treino.erros = {
+            'sol:G5': { label: 'G5', tipo: 'nota', clef: 'treble', hits: 0, misses: 4, recent: '0000', lastMiss: '2026-12-18T12:00:00.000Z' },
+            'fa:D3':  { label: 'D3', tipo: 'nota', clef: 'bass',   hits: 0, misses: 3, recent: '000',  lastMiss: '2026-12-18T12:00:00.000Z' }
+        };
+        localStorage.setItem(k, JSON.stringify(s));
+    }""", STORAGE_KEY)
+    page.reload()
+    page.wait_for_timeout(350)
+
+    # R1.5a on Home: painelGeral appears BEFORE .mapa-inicio, and .mapa-pautas grid is present
+    goto_hash(page, "#/", 300)
+    home_layout = page.evaluate("""() => {
+        const prog = document.querySelector('.painel-prog');
+        const mapa = document.querySelector('.mapa-inicio');
+        const pautas = document.querySelector('.mapa-inicio .mapa-pautas');
+        const svg = document.querySelector('.mapa-inicio .nota-linha-svg');
+        if (!prog || !mapa) return null;
+        return {
+            progBeforeMapa: !!(prog.compareDocumentPosition(mapa) & Node.DOCUMENT_POSITION_FOLLOWING),
+            progTop: prog.getBoundingClientRect().top,
+            mapaTop: mapa.getBoundingClientRect().top,
+            hasPautas: !!pautas,
+            pautaCount: pautas ? pautas.querySelectorAll('.mapa-pauta').length : 0,
+            svgHeight: svg ? Math.round(svg.getBoundingClientRect().height) : 0
+        };
+    }""")
+    runner.check(
+        "R1.5a: Home renders painelGeral before .mapa-inicio and wraps staves in .mapa-pautas",
+        home_layout is not None
+        and home_layout["progBeforeMapa"]
+        and home_layout["progTop"] < home_layout["mapaTop"]
+        and home_layout["hasPautas"]
+        and home_layout["pautaCount"] == 2
+        and home_layout["svgHeight"] <= 125,
+        str(home_layout),
+    )
+
+    # R1.5a on #/erros: readable note-row labels with stroke halo
+    goto_hash(page, "#/erros", 300)
+    erros_map_ok = page.evaluate("""() => {
+        const pautas = document.querySelector('.mapa-fraquezas .mapa-pautas');
+        const lbl = document.querySelector('.mapa-fraquezas .nota-linha-svg text[paint-order="stroke"]');
+        return {
+            hasPautas: !!pautas,
+            hasStrokeLabel: !!lbl,
+            fontSize: lbl ? parseFloat(lbl.getAttribute('font-size') || '0') : 0
+        };
+    }""")
+    runner.check(
+        "R1.5a: Error notebook uses .mapa-pautas and legible >=12px stroke-outlined labels",
+        erros_map_ok["hasPautas"] and erros_map_ok["hasStrokeLabel"] and erros_map_ok["fontSize"] >= 12,
+        str(erros_map_ok),
+    )
+
+    # R1.2: Dual-clef error drill preserves sourceClef in grand staff and allows clef change in Settings
+    page.locator("button:has-text('Treinar Notas Mais Erradas'), a:has-text('Treinar Notas Mais Erradas')").first.click()
+    page.wait_for_timeout(350)
+    wait_not_advancing(page)
+    st_dual = get_train_state(page)
+    runner.check(
+        "R1.2: Dual-clef drill opens in grand staff with sol:G5 first",
+        st_dual.get("focusErrors") is True
+        and st_dual.get("clef") == "grand"
+        and (st_dual.get("currentPrompt") or {}).get("itemKey") == "G5",
+        str(st_dual),
+    )
+    k_g5 = page.locator(".piano-key[data-midi='79']").first
+    k_g5.scroll_into_view_if_needed()
+    k_g5.click()
+    wait_not_advancing(page)
+    st_dual2 = get_train_state(page)
+    runner.check(
+        "R1.2: Dual-clef drill serves fa:D3 next without discarding bass clef",
+        (st_dual2.get("currentPrompt") or {}).get("itemKey") == "D3"
+        and (st_dual2.get("currentPrompt") or {}).get("midi") == 50,
+        str(st_dual2),
+    )
+    k_d3 = page.locator(".piano-key[data-midi='50']").first
+    k_d3.scroll_into_view_if_needed()
+    k_d3.click()
+    wait_not_advancing(page)
+    page.wait_for_timeout(120)
+    erros_dual = get_storage(page).get("treino", {}).get("erros", {})
+    runner.check(
+        "R1.2: Grand drill credits original sourceClef keys (sol:G5 & fa:D3)",
+        erros_dual.get("sol:G5", {}).get("hits", 0) >= 1 and erros_dual.get("fa:D3", {}).get("hits", 0) >= 1,
+        str(erros_dual),
+    )
+    cfg_select(page, "Selecionar clave", "bass", 180)
+    cfg_select(page, "Quantidade de itens na sessão", "20", 180)
+    st_clef_persist = get_train_state(page)
+    runner.check(
+        "R1.2: Changing clef in Settings during focusErrors persists even after changing another setting",
+        st_clef_persist.get("clef") == "bass" and get_storage(page).get("cfg", {}).get("treino", {}).get("clef") == "bass",
+        str(st_clef_persist),
+    )
+
+    # R1.5c: 3 fast hits (< 3000ms) remove an item from treinoErrosOrdenados() even after high initial avgMs
+    page.evaluate("""() => {
+        window.registrarTreinoResultado({ itemKey: 'sol:A4', label: 'A4', tipo: 'nota', ok: true, ms: 15000, clef: 'treble' });
+        window.registrarTreinoResultado({ itemKey: 'sol:A4', label: 'A4', tipo: 'nota', ok: true, ms: 15000, clef: 'treble' });
+    }""")
+    page.wait_for_timeout(120)
+    in_notebook_before = page.evaluate("() => window.treinoErrosOrdenados().some(it => it.itemKey === 'sol:A4')")
+    page.evaluate("""() => {
+        for (let i = 0; i < 3; i++) {
+            window.registrarTreinoResultado({ itemKey: 'sol:A4', label: 'A4', tipo: 'nota', ok: true, ms: 1200, clef: 'treble' });
+        }
+    }""")
+    page.wait_for_timeout(120)
+    fast_check = page.evaluate("""(k) => {
+        const listed = window.treinoErrosOrdenados().some(it => it.itemKey === 'sol:A4');
+        const raw = (JSON.parse(localStorage.getItem(k) || '{}').treino || {}).erros || {};
+        return { listed, entry: raw['sol:A4'] || null };
+    }""", STORAGE_KEY)
+    runner.check(
+        "R1.5c: 3 fast hits (<3000ms) remove item with high initial avgMs from treinoErrosOrdenados() and clear slow",
+        in_notebook_before is True
+        and fast_check["listed"] is False
+        and fast_check["entry"] is not None
+        and fast_check["entry"].get("slow") is False
+        and fast_check["entry"].get("avgMs", 9999) < 3000,
+        str(fast_check),
+    )
+
+    # R1.3: Armaduras with labelFormat === 'anglo' displays Portuguese tonality names (zero Major/Minor)
+    goto_hash(page, "#/treino", 250)
+    cfg_select(page, "Rótulo sobre as teclas", "anglo", 150)
+    cfg_select(page, "Quantidade de itens na sessão", "unlimited", 150)
+    page.locator("button[data-tmode='armaduras']").first.click()
+    page.wait_for_timeout(250)
+    cfg_select(page, "Vertente do treino de armaduras", "armadura_para_tonalidade", 150)
+    arm_labels = []
+    arm_feedbacks = []
+    for _ in range(8):
+        wait_not_advancing(page)
+        btns = page.locator(".armadura-choice-btn")
+        arm_labels.extend(btns.all_inner_texts())
+        btns.first.click()
+        page.wait_for_timeout(200)
+        fb = page.locator("[data-role='training-feedback']").first
+        if fb.count() > 0:
+            arm_feedbacks.append(fb.inner_text())
+        wait_not_advancing(page)
+    all_arm_txt = " | ".join(arm_labels + arm_feedbacks)
+    runner.check(
+        "R1.3: Armaduras (anglo) uses Portuguese 'Maior'/'menor' and zero 'Major'/'Minor'",
+        len(arm_labels) >= 32
+        and ("Major" not in all_arm_txt and "Minor" not in all_arm_txt)
+        and all(re.search(r"\b(Maior|menor)\b", lbl) for lbl in arm_labels),
+        all_arm_txt[:400],
+    )
+    cfg_select(page, "Rótulo sobre as teclas", "complete", 150)
+    complete_labels = page.locator(".armadura-choice-btn").all_inner_texts()
+    runner.check(
+        "R1.3: Armaduras (complete) also avoids 'Major'/'Minor' and keeps Portuguese 'Maior'/'menor'",
+        len(complete_labels) >= 4
+        and all("Major" not in l and "Minor" not in l and ("Maior" in l or "menor" in l) for l in complete_labels),
+        str(complete_labels),
+    )
+    cfg_select(page, "Rótulo sobre as teclas", "anglo", 150)
+
+    # R1.4: grand + mobile with ledgerWeight=50 does not spike C4 at ~25%; conjunto preserves ledger credit
+    page.locator("button[data-tmode='teclado']").first.click()
+    page.wait_for_timeout(200)
+    cfg_select(page, "Extensão do teclado", "mobile", 150)
+    cfg_select(page, "Selecionar clave", "grand", 150)
+    cfg_check(page, "chkIncludeLedgerLines", True, 150)
+    cfg_select(page, "Proporção de notas em linhas suplementares", "50", 150)
+    cfg_select(page, "Movimento entre notas seguidas", "livre", 150)
+    cfg_check(page, "chkIncludeAccidentals", False, 150)
+    seq_gm = _prompt_seq(page, 180)
+    c4_count = sum(1 for x in seq_gm if x["step"] == 0)
+    a5_b5_count = sum(1 for x in seq_gm if x["step"] in (12, 13))
+    c4_share = c4_count / len(seq_gm)
+    runner.check(
+        "R1.4: grand + mobile (ledgerWeight=50) avoids 25% C4 spike (share <= 0.22, balanced with A5/B5)",
+        0.09 <= c4_share <= 0.22 and a5_b5_count >= 30,
+        f"C4={c4_count}/{len(seq_gm)} ({c4_share:.3f}), A5+B5={a5_b5_count}/{len(seq_gm)}",
+    )
+
+    cfg_select(page, "Extensão do teclado", "medium", 150)
+    cfg_select(page, "Selecionar clave", "treble", 150)
+    cfg_select(page, "Movimento entre notas seguidas", "conjunto", 150)
+    seq_conj = _prompt_seq(page, 160)
+    conj_jumps = [abs(seq_conj[i]["step"] - seq_conj[i - 1]["step"]) for i in range(1, len(seq_conj))]
+    conj_ledgers = sum(1 for x in seq_conj if _is_ledger_step(x["step"], "treble"))
+    runner.check(
+        "R1.4: motionMode='conjunto' with ledger lines keeps steps 1-2 and draws healthy ledger share (>= 0.18)",
+        conj_jumps and min(conj_jumps) >= 1 and max(conj_jumps) <= 2 and (conj_ledgers / len(seq_conj)) >= 0.18,
+        f"ledgers={conj_ledgers}/{len(seq_conj)}, max_jump={max(conj_jumps) if conj_jumps else None}",
+    )
+    cfg_select(page, "Movimento entre notas seguidas", "livre", 150)
+    cfg_check(page, "chkIncludeLedgerLines", False, 150)
+
+    # R3: Timed Training disabled vs enabled (armaduras + escrita + teclado, pause on Settings, persistence)
+    runner.check(
+        "R3: timed bar is hidden when timedTraining is disabled",
+        page.locator("[data-role='timed-bar']").first.is_hidden(),
+    )
+    open_settings(page, "treino")
+    page.locator("#dialogo #chkTimedTraining").click()
+    page.wait_for_timeout(120)
+    page.evaluate("""() => {
+        const r = document.getElementById('rngTimedSeconds');
+        r.value = '1';
+        r.dispatchEvent(new Event('input', { bubbles: true }));
+        r.dispatchEvent(new Event('change', { bubbles: true }));
+    }""")
+    page.wait_for_timeout(120)
+    val_txt = page.locator("#dialogo [data-role='timed-seconds-val']").inner_text().strip()
+    runner.check("R3: slider live label displays '1 s'", val_txt == "1 s", val_txt)
+    close_settings(page)
+
+    # Verify timedTraining & timedSeconds persisted across reload
+    page.reload()
+    page.wait_for_timeout(350)
+    goto_hash(page, "#/treino", 120)
+    st_timed = get_train_state(page)
+    runner.check(
+        "R3: timedTraining=True and timedSeconds=1 persist across reload",
+        st_timed.get("timedTraining") is True and st_timed.get("timedSeconds") == 1,
+        str(st_timed),
+    )
+
+    # Verify timer pauses while Settings dialog is open and resumes cleanly on close
+    open_settings(page, "treino")
+    resp_while_open = get_train_state(page).get("respondidas", 0)
+    page.wait_for_timeout(1300)
+    runner.check(
+        "R3: timer does NOT expire while Settings dialog is open",
+        get_train_state(page).get("respondidas", 0) == resp_while_open,
+    )
+    close_settings(page)
+    page.wait_for_timeout(1150)
+    runner.check(
+        "R3: timer resumes after closing Settings and expires after 1s",
+        get_train_state(page).get("respondidas", 0) == resp_while_open + 1,
+    )
+
+    # Also verify expiry in Escrita and Armaduras modes shows 'Tempo esgotado' and advances
+    page.locator("button[data-tmode='escrita']").first.click()
+    page.wait_for_timeout(150)
+    esc_r0 = get_train_state(page).get("respondidas", 0)
+    page.wait_for_timeout(1200)
+    esc_r1 = get_train_state(page).get("respondidas", 0)
+    esc_fb = page.locator("[data-role='training-feedback']").first.inner_text()
+    runner.check(
+        "R3: Timed expiry works in Escrita mode and displays 'Tempo esgotado'",
+        esc_r1 >= esc_r0 + 1 and "Tempo esgotado" in esc_fb,
+        f"resp {esc_r0}->{esc_r1}, fb={esc_fb}",
+    )
+
+    page.locator("button[data-tmode='armaduras']").first.click()
+    page.wait_for_timeout(150)
+    arm_r0 = get_train_state(page).get("respondidas", 0)
+    page.wait_for_timeout(1200)
+    arm_r1 = get_train_state(page).get("respondidas", 0)
+    arm_fb = page.locator("[data-role='training-feedback']").first.inner_text()
+    runner.check(
+        "R3: Timed expiry works in Armaduras mode and displays 'Tempo esgotado'",
+        arm_r1 >= arm_r0 + 1 and "Tempo esgotado" in arm_fb,
+        f"resp {arm_r0}->{arm_r1}, fb={arm_fb}",
+    )
+
+    runner.check("Section 15 (desktop): zero console/page errors", not errors, "; ".join(errors[:5]))
+    runner.check("Section 15 (desktop): zero external requests", not ext_reqs, "; ".join(ext_reqs[:5]))
+    ctx.close()
+
+    # ---- Mobile 390x844 checks (R1.5b Settings chip scroll, R3 layout lock/delta=0/slow error, reduced motion) ----
+    mctx = browser.new_context(
+        viewport={"width": 390, "height": 844},
+        is_mobile=True,
+        has_touch=True,
+        reduced_motion="reduce",
+    )
+    mpage = mctx.new_page()
+    m_errs, m_ext = attach_monitors(mpage)
+    mpage.goto(url)
+    mpage.wait_for_timeout(350)
+
+    # R1.5b: Scrolling Settings modal on mobile 390x844 highlights 'Treino' chip visibly inside .cfg-nav
+    open_settings(mpage)
+    mpage.evaluate("""() => {
+        const body = document.querySelector('#dialogo .cfg-body');
+        const sec = document.querySelector('#cfg-sec-treino');
+        body.scrollTop = sec.offsetTop - body.offsetTop - 40;
+    }""")
+    mpage.wait_for_timeout(200)
+    chip_vis = mpage.evaluate("""() => {
+        const nav = document.querySelector('#dialogo .cfg-nav');
+        const chip = document.querySelector('#dialogo .cfg-nav-chip[data-sec="treino"]');
+        if (!nav || !chip) return null;
+        const nr = nav.getBoundingClientRect();
+        const cr = chip.getBoundingClientRect();
+        return {
+            active: chip.classList.contains('ativo'),
+            leftOk: cr.left >= nr.left - 1,
+            rightOk: cr.right <= nr.right + 1,
+            nrLeft: Math.round(nr.left), nrRight: Math.round(nr.right),
+            crLeft: Math.round(cr.left), crRight: Math.round(cr.right)
+        };
+    }""")
+    runner.check(
+        "R1.5b: Mobile 390x844 Settings scroll highlights 'Treino' chip cleanly inside .cfg-nav",
+        chip_vis is not None and chip_vis["active"] and chip_vis["leftOk"] and chip_vis["rightOk"],
+        str(chip_vis),
+    )
+    close_settings(mpage)
+
+    # R3 on Mobile 390x844: Timed bar color, empty animation under reduced-motion, slow notebook log, Delta kbTop=0 & Delta scrollLeft=0
+    goto_hash(mpage, "#/treino", 300)
+    mpage.locator("button[data-tmode='teclado']").first.click()
+    mpage.wait_for_timeout(200)
+    cfg_select(mpage, "Quantidade de itens na sessão", "unlimited", 150)
+    open_settings(mpage, "treino")
+    if not mpage.locator("#dialogo #chkTimedTraining").is_checked():
+        mpage.locator("#dialogo #chkTimedTraining").click()
+        mpage.wait_for_timeout(120)
+    mpage.evaluate("""() => {
+        const r = document.getElementById('rngTimedSeconds');
+        r.value = '1';
+        r.dispatchEvent(new Event('input', { bubbles: true }));
+        r.dispatchEvent(new Event('change', { bubbles: true }));
+    }""")
+    mpage.wait_for_timeout(120)
+    close_settings(mpage)
+
+    assert_no_horizontal_overflow(mpage, "390x844 timed training", runner)
+    bar_info = mpage.evaluate("""() => {
+        const hud = document.querySelector('.tk-hud');
+        const track = document.querySelector('[data-role="timed-bar"]');
+        const fill = document.querySelector('[data-role="timer-fill"]');
+        const w = document.querySelector('.tk-scroll');
+        w.scrollLeft = 20;
+        const kb = document.querySelector('.tk-keyboard');
+        const acProbe = document.createElement('span');
+        acProbe.style.backgroundColor = 'var(--ac)';
+        document.body.appendChild(acProbe);
+        const expectedBg = getComputedStyle(acProbe).backgroundColor;
+        acProbe.remove();
+        return {
+            hasTimerClass: hud ? hud.classList.contains('has-timer') : false,
+            trackVisible: track ? !track.hidden && track.getBoundingClientRect().height >= 4 : false,
+            fillBg: fill ? getComputedStyle(fill).backgroundColor : '',
+            expectedBg,
+            startWidth: fill ? fill.getBoundingClientRect().width : 0,
+            kbTop: kb ? kb.getBoundingClientRect().top : 0,
+            scrollLeft: w ? w.scrollLeft : 0
+        };
+    }""")
+    runner.check(
+        "R3: Timed bar visible with thematic --ac fill color",
+        bar_info["hasTimerClass"] and bar_info["trackVisible"] and bar_info["fillBg"] == bar_info["expectedBg"],
+        str(bar_info),
+    )
+
+    first_prompt = get_train_state(mpage)["currentPrompt"]
+    resp_start = get_train_state(mpage).get("respondidas", 0)
+    mpage.wait_for_timeout(350)
+    mid_width = mpage.evaluate("() => document.querySelector('[data-role=\"timer-fill\"]').getBoundingClientRect().width")
+    runner.check(
+        "R3: Timer fill shrinks during countdown even under prefers-reduced-motion",
+        mid_width < bar_info["startWidth"],
+        f"start={bar_info['startWidth']}, mid={mid_width}",
+    )
+
+    mpage.wait_for_timeout(1050)
+    after_exp = mpage.evaluate("""() => {
+        const w = document.querySelector('.tk-scroll');
+        const kb = document.querySelector('.tk-keyboard');
+        const hint = document.querySelector('.tk-hint');
+        return {
+            kbTop: kb ? kb.getBoundingClientRect().top : 0,
+            scrollLeft: w ? w.scrollLeft : 0,
+            hintText: hint ? hint.textContent : '',
+            weakList: window.treinoErrosOrdenados()
+        };
+    }""")
+    st_after_exp = get_train_state(mpage)
+    exp_prefix = "fa:" if (first_prompt["clef"] == "bass" or (first_prompt["clef"] == "grand" and first_prompt["step"] < 0)) else "sol:"
+    exp_key = exp_prefix + first_prompt["itemKey"]
+    exp_entry = next((it for it in after_exp["weakList"] if it["itemKey"] == exp_key), None)
+    runner.check(
+        "R3: Expiry auto-advances, shows 'Tempo esgotado', logs slow error, and keeps Delta kbTop=0 & Delta scrollLeft=0",
+        st_after_exp.get("respondidas", 0) >= resp_start + 1
+        and st_after_exp.get("errosCount", 0) >= 1
+        and "Tempo esgotado" in after_exp["hintText"]
+        and abs(after_exp["kbTop"] - bar_info["kbTop"]) == 0
+        and after_exp["scrollLeft"] == bar_info["scrollLeft"]
+        and exp_entry is not None
+        and exp_entry.get("slow") is True,
+        f"exp_entry={exp_entry}, after={after_exp['kbTop']}/{after_exp['scrollLeft']}/{after_exp['hintText']}",
+    )
+
+    runner.check("Section 15 (mobile): zero console/page errors", not m_errs, "; ".join(m_errs[:5]))
+    runner.check("Section 15 (mobile): zero external requests", not m_ext, "; ".join(m_ext[:5]))
+    mctx.close()
+
+    # ---- R4: sw.js CACHE_VERSION >= v13 & README.md documentation ----
+    with open(SW_PATH, "r", encoding="utf-8") as f:
+        sw_src = f.read()
+    m_sw = re.search(r"CACHE_VERSION\s*=\s*['\"]v(\d+)['\"]", sw_src)
+    runner.check(
+        "R4: sw.js CACHE_VERSION is v13 or higher",
+        m_sw is not None and int(m_sw.group(1)) >= 13,
+        sw_src[:120],
+    )
+    with open(README_PATH, "r", encoding="utf-8") as f:
+        readme_src = f.read()
+    readme_low = readme_src.lower()
+    runner.check(
+        "R4: README.md documents timed training, v13 cache, and R1 bugfixes",
+        ("treino temporizado" in readme_low) and ("v13" in readme_low) and ("limpar dados" in readme_low),
+        "Missing R4 documentation in README.md",
+    )
+
+
 def main():
     runner = TestRunner()
     test_1_integrity_and_backup(runner)
@@ -2664,6 +3193,7 @@ def main():
             test_12_staff_vertical_lock_focus_touch_and_targets(browser, runner)
             test_13_ledger_lines_settings_layout_and_frequency(browser, runner)
             test_14_balanced_draw_and_weakness_notebook(browser, runner)
+            test_15_bugfixes_ux_and_timed_training(browser, runner)
         finally:
             browser.close()
 
