@@ -91,3 +91,9 @@ Esta seção documenta todos os problemas diagnosticados na auditoria do código
 | **Botão `Centralizar C4` no treino prático** | Adicionado o botão discreto `[data-role="tk-center-c4"]` (`≥ 44×44 px`) ao lado de `Pular` em `.tk-actions` para centralizar manualmente o teclado no Dó central (`C4`) sem disparar áudio nem registrar resposta. |
 | **Cartão inicial sem ícone ornamental de fundo** | Removido o bloco decorativo `.hero-arte` (HTML e CSS) do cartão principal da página inicial. |
 | **Sombreado de extensão da clave na régua de oitavas** | Adicionada a faixa sutil `.tk-oct-range` dentro de `.tk-oct-strip` no treino prático indicando a região de leitura da clave ativa (Sol, Fá ou pauta dupla), sem revelar a posição da nota sorteada. |
+
+### 8. Linhas suplementares opcionais no treino prático
+
+| Item | Funcionalidade implementada |
+|---|---|
+| **Opção *Incluir linhas suplementares* em Configurações → Treino prático** | Adicionado o controle persistido `chkIncludeLedgerLines` (desativado por padrão) exclusivamente no diálogo de configurações (`#dialogo`), sob a seção de leitura de notas dos modos Teclado e Escrita. Quando desativada, preserva integralmente a extensão padrão anterior (`C4` a `A5` na clave de Sol, `E2` a `C4` na clave de Fá e `E2` a `A5` na pauta dupla). Quando ativada, amplia a extensão em até três linhas suplementares acima e abaixo de cada clave (clave de Sol de `F3` a `E6`, clave de Fá de `A1` a `G4` e pauta dupla de `A1` a `E6`, respeitando a extensão de teclado selecionada) e aplica sorteio estratificado em duas etapas (50% de probabilidade para notas em linhas suplementares e 50% para notas normais da pauta), mantendo o `viewBox` da pauta travado e a guarda de limites musicais no teclado. |

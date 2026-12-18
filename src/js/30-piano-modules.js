@@ -399,6 +399,7 @@
       keySigMode: 'c-major', // 'c-major' | 'random' | <tonalityId>
       keySigAffectsNotes: false,
       includeAccidentals: true,
+      includeLedgerLines: false,
       armaduraSubMode: 'armadura_para_tonalidade', // 'armadura_para_tonalidade' | 'tonalidade_para_armadura' | 'contagem'
       armaduraFilter: 'all', // 'all' | 'major' | 'minor'
       sessionLength: 10, // 5 | 10 | 20 | 50 | 100 | 'unlimited'
@@ -1348,7 +1349,11 @@
     { id: 'major', label: 'Apenas maiores' },
     { id: 'minor', label: 'Apenas menores' }
   ];
-  const TRAINING_PREF_KEYS = ['clef', 'keySigMode', 'keySigAffectsNotes', 'includeAccidentals', 'armaduraSubMode', 'armaduraFilter', 'sessionLength', 'flowMode'];
+  const TRAINING_PREF_KEYS = [
+    'clef', 'keySigMode', 'keySigAffectsNotes', 'includeAccidentals',
+    'includeLedgerLines', 'armaduraSubMode', 'armaduraFilter',
+    'sessionLength', 'flowMode'
+  ];
 
   function hasId(list, id) { return list.some(o => o.id === id); }
   function validTrainingPref(key, v) {
@@ -1387,6 +1392,7 @@
     modState.training.showKeyLabels = modState.tool.showKeyLabels;
     modState.tool.showMiddleCMarker = getCfgFlag('showMiddleCMarker', false);
     modState.training.showMiddleCMarker = modState.tool.showMiddleCMarker;
+    modState.training.includeLedgerLines = false;
     const tp = cfg.treino;
     if (tp && typeof tp === 'object' && !Array.isArray(tp)) {
       TRAINING_PREF_KEYS.forEach(k => {
@@ -1665,6 +1671,14 @@
       t.includeAccidentals = v;
       trainingChanged(true);
     })));
+    cTr.appendChild(cfgRow(
+      'Incluir linhas suplementares',
+      'Sorteia notas acima e abaixo do pentagrama com a mesma frequência das notas normais.',
+      cfgSwitch('chkIncludeLedgerLines', 'Incluir notas em linhas suplementares', t.includeLedgerLines, (v) => {
+        t.includeLedgerLines = v;
+        trainingChanged(true);
+      })
+    ));
     cTr.appendChild(cfgRow('Leitura em fluxo', 'Mostra uma fila de 5 notas na pauta (modo Teclado).', cfgSwitch('chkFlowMode', 'Leitura em fluxo contínuo', t.flowMode, (v) => {
       t.flowMode = v;
       trainingChanged(false);
@@ -3303,15 +3317,42 @@
   /* ==========================================================================
      11. PRACTICAL TRAINING MODULE (teclado, escrita -> pauta, armaduras)
      ========================================================================== */
-  function getClefStepBounds(clef, pianoRange) {
-    let minStep = -12; // E2
-    let maxStep = 12;  // A5
-    if (clef === 'treble') {
-      minStep = 0;   // C4 (Dó central)
-      maxStep = 12;  // A5
-    } else if (clef === 'bass') {
+  function isLedgerStep(step, clef) {
+    if (clef === 'treble') return step <= 0 || step >= 12;
+    if (clef === 'bass') return step <= -12 || step >= 0;
+    return step === 0 || step <= -12 || step >= 12;
+  }
+
+  function getPianoRangeMidiBounds(pianoRange) {
+    if (pianoRange === 'mobile') return { minMidi: 48, maxMidi: 83 };
+    if (pianoRange === 'medium') return { minMidi: 36, maxMidi: 96 };
+    return { minMidi: 21, maxMidi: 108 };
+  }
+
+  function getClefStepBounds(clef, pianoRange, includeLedgerLines = modState.training.includeLedgerLines) {
+    let minStep;
+    let maxStep;
+    if (includeLedgerLines) {
+      if (clef === 'treble') {
+        minStep = -4;  // F3 (3 linhas suplementares abaixo)
+        maxStep = 16;  // E6 (3 linhas suplementares acima)
+      } else if (clef === 'bass') {
+        minStep = -16; // A1 (3 linhas suplementares abaixo)
+        maxStep = 4;   // G4 (3 linhas suplementares acima)
+      } else {
+        minStep = -16; // A1
+        maxStep = 16;  // E6
+      }
+    } else {
       minStep = -12; // E2
-      maxStep = 0;   // C4 (Dó central)
+      maxStep = 12;  // A5
+      if (clef === 'treble') {
+        minStep = 0;   // C4 (Dó central)
+        maxStep = 12;  // A5
+      } else if (clef === 'bass') {
+        minStep = -12; // E2
+        maxStep = 0;   // C4 (Dó central)
+      }
     }
 
     if (pianoRange === 'mobile') {
@@ -3352,7 +3393,7 @@
     const acc = m[2] || 'natural';
     const octave = parseInt(m[3], 10);
     const step = (octave - 4) * 7 + (DIATONIC_OFFSETS[letter] ?? 0);
-    const bounds = getClefStepBounds(clef, modState.training.mode === 'teclado' ? modState.training.pianoRange : 'medium');
+    const bounds = getClefStepBounds(clef, modState.training.mode === 'teclado' ? modState.training.pianoRange : 'medium', true);
     if (step < bounds.minStep || step > bounds.maxStep) return null;
 
     const naturalMidi = (octave + 1) * 12 + NATURAL_SEMITONES[letter];
@@ -3433,25 +3474,59 @@
     const filteredSteps = (typeof opts.avoidStep === 'number' && stepRange.length > 1)
       ? stepRange.filter(s => s !== opts.avoidStep)
       : stepRange;
-    const chosenStep = filteredSteps[Math.floor(Math.random() * filteredSteps.length)];
+
+    let chosenStep;
+    if (t.includeLedgerLines) {
+      const ledgerSteps = filteredSteps.filter(s => isLedgerStep(s, t.clef));
+      const normalSteps = filteredSteps.filter(s => !isLedgerStep(s, t.clef));
+      if (ledgerSteps.length > 0 && normalSteps.length > 0) {
+        const bucket = Math.random() < 0.5 ? ledgerSteps : normalSteps;
+        chosenStep = bucket[Math.floor(Math.random() * bucket.length)];
+      } else {
+        chosenStep = filteredSteps[Math.floor(Math.random() * filteredSteps.length)];
+      }
+    } else {
+      chosenStep = filteredSteps[Math.floor(Math.random() * filteredSteps.length)];
+    }
+
     const stepInOctave = ((chosenStep % 7) + 7) % 7;
     const octave = 4 + Math.floor(chosenStep / 7);
     const letter = LETTERS[stepInOctave];
 
+    const naturalMidi = (octave + 1) * 12 + NATURAL_SEMITONES[letter];
+    const midiBounds = t.mode === 'teclado'
+      ? getPianoRangeMidiBounds(t.pianoRange)
+      : { minMidi: 21, maxMidi: 108 };
+
     const keyAlt = t.keySigAffectsNotes ? (getKeySignatureAlterations(activeKey.id)[letter] || 0) : 0;
+    const drawAccFor = (effAcc) => {
+      const s = effAcc === '#' ? 1 : (effAcc === 'b' ? -1 : 0);
+      if (s === keyAlt) return null;
+      if (s === 1) return '#';
+      if (s === -1) return 'b';
+      return keyAlt !== 0 ? 'natural-explicit' : null;
+    };
+
     let effectiveAcc = keyAlt === 1 ? '#' : (keyAlt === -1 ? 'b' : 'natural');
     let drawAccidental = null;
 
-    if (t.includeAccidentals && Math.random() < 0.35) {
-      const pool = ['natural', '#', 'b'];
-      const picked = pool[Math.floor(Math.random() * pool.length)];
-      effectiveAcc = picked;
-      const pickedShift = picked === '#' ? 1 : (picked === 'b' ? -1 : 0);
-      if (pickedShift !== keyAlt) {
-        if (pickedShift === 1) drawAccidental = '#';
-        else if (pickedShift === -1) drawAccidental = 'b';
-        else if (keyAlt !== 0) drawAccidental = 'natural-explicit';
+    if (t.mode === 'teclado' && keyAlt !== 0) {
+      const keyMidi = naturalMidi + keyAlt;
+      if (keyMidi < midiBounds.minMidi || keyMidi > midiBounds.maxMidi) {
+        effectiveAcc = 'natural';
+        drawAccidental = 'natural-explicit';
       }
+    }
+
+    if (t.includeAccidentals && Math.random() < 0.35) {
+      const candidates = ['natural', '#', 'b'].filter(acc => {
+        const shift = acc === '#' ? 1 : (acc === 'b' ? -1 : 0);
+        const m = naturalMidi + shift;
+        return m >= midiBounds.minMidi && m <= midiBounds.maxMidi;
+      });
+      const pool = candidates.length > 0 ? candidates : ['natural'];
+      effectiveAcc = pool[Math.floor(Math.random() * pool.length)];
+      drawAccidental = drawAccFor(effectiveAcc);
     }
 
     const resolved = resolveNoteFromStepAndKey(chosenStep, effectiveAcc, activeKey.id, false);
@@ -3627,12 +3702,16 @@
       t.errorDrillQueue.forEach(entry => {
         const m = String(entry.key || entry.label || '').match(/^([A-G])([#b]?)(-?\d+)$/);
         if (!m) return;
-        const step = (parseInt(m[3], 10) - 4) * 7 + (DIATONIC_OFFSETS[m[1]] ?? 0);
+        const letter = m[1];
+        const accShift = m[2] === '#' ? 1 : (m[2] === 'b' ? -1 : 0);
+        const octave = parseInt(m[3], 10);
+        const step = (octave - 4) * 7 + (DIATONIC_OFFSETS[letter] ?? 0);
+        const midi = (octave + 1) * 12 + (NATURAL_SEMITONES[letter] ?? 0) + accShift;
         if (step < bounds.minStep || step > bounds.maxStep) {
           needsGrand = true;
         }
-        if (step < -14 || step > 21) needsFullRange = true;
-        else if (step < -7 || step > 13) needsMediumRange = true;
+        if (step < -14 || step > 21 || midi < 36 || midi > 96) needsFullRange = true;
+        else if (step < -7 || step > 13 || midi < 48 || midi > 83) needsMediumRange = true;
       });
 
       if (needsGrand && t.clef !== 'grand') {
@@ -3710,7 +3789,7 @@
   };
 
   function trainerStageSig(t) {
-    return [t.mode, t.clef, t.pianoRange, t.labelFormat, t.showKeyLabels ? 1 : 0, t.showMiddleCMarker ? 1 : 0, t.flowMode ? 1 : 0, t.keySigMode].join('|');
+    return [t.mode, t.clef, t.pianoRange, t.labelFormat, t.showKeyLabels ? 1 : 0, t.showMiddleCMarker ? 1 : 0, t.flowMode ? 1 : 0, t.includeLedgerLines ? 1 : 0, t.keySigMode].join('|');
   }
 
   function trainerFlowOn(t) {
@@ -3727,7 +3806,24 @@
     const clef = p.clef || t.clef;
     const sp = 15;
     const bounds = getClefStepBounds(clef, t.pianoRange);
-    const win = staffWindow(clef, [bounds.minStep, bounds.maxStep]);
+    const noteSteps = [bounds.minStep, bounds.maxStep];
+    if (t.focusErrors) {
+      if (p && typeof p.step === 'number') noteSteps.push(p.step);
+      if (Array.isArray(t.flowQueue)) {
+        t.flowQueue.forEach(u => {
+          if (u && typeof u.step === 'number') noteSteps.push(u.step);
+        });
+      }
+      if (Array.isArray(t.errorDrillQueue)) {
+        t.errorDrillQueue.forEach(entry => {
+          const m = String((entry && (entry.key || entry.label)) || '').match(/^([A-G])([#b]?)(-?\d+)$/);
+          if (!m) return;
+          const step = (parseInt(m[3], 10) - 4) * 7 + (DIATONIC_OFFSETS[m[1]] ?? 0);
+          if (typeof step === 'number' && isFinite(step)) noteSteps.push(step);
+        });
+      }
+    }
+    const win = staffWindow(clef, noteSteps);
     const xStart = clef === 'grand' ? 36 : 20;
     const clefEnd = xStart + sp * 0.72 + Math.max(glyphWidthPx('gClef', sp), glyphWidthPx('fClef', sp));
     const keyStart = clefEnd + sp * 0.55;
@@ -4848,6 +4944,7 @@
         keySigMode: t.keySigMode,
         keySigAffectsNotes: t.keySigAffectsNotes,
         includeAccidentals: t.includeAccidentals,
+        includeLedgerLines: t.includeLedgerLines,
         armaduraSubMode: t.armaduraSubMode,
         armaduraFilter: t.armaduraFilter,
         sessionLength: t.sessionLength,

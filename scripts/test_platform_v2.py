@@ -2071,6 +2071,417 @@ def test_12_staff_vertical_lock_focus_touch_and_targets(browser, runner: TestRun
     ctx.close()
 
 
+def _is_ledger_step(step: int, clef: str) -> bool:
+    if clef == "treble":
+        return step <= 0 or step >= 12
+    if clef == "bass":
+        return step <= -12 or step >= 0
+    return step == 0 or step <= -12 or step >= 12
+
+
+def _collect_note_prompts(page, mode: str, clef: str, count: int) -> list:
+    skip_sel = "[data-role='tk-skip']" if mode == "teclado" else "[data-role='esc-next']"
+    cfg_select(page, "Selecionar clave", clef, 150)
+    wait_not_advancing(page)
+    return page.evaluate(
+        """({ mode, skipSel, count }) => {
+            const out = [];
+            for (let i = 0; i < count; i++) {
+                const st = window.PianoModules.getState().training;
+                const p = st && st.currentPrompt;
+                if (!p) break;
+                const keyExists = mode !== 'teclado'
+                    ? true
+                    : !!document.querySelector('.piano-key[data-midi="' + p.midi + '"]');
+                out.push({ step: p.step, midi: p.midi, itemKey: p.itemKey, keyExists });
+                const btn = document.querySelector(skipSel);
+                if (!btn) break;
+                btn.click();
+            }
+            return out;
+        }""",
+        {"mode": mode, "skipSel": skip_sel, "count": count},
+    )
+
+
+def test_13_ledger_lines_settings_layout_and_frequency(browser, runner: TestRunner):
+    print("\n[13] Ledger Lines Option, Persistence, Error Drill, Layout Stability & 50/50 Frequency")
+    url = file_url(HTML_PATH)
+
+    # 1. Settings default, location, persistence & Limpar Dados immediate reset
+    ctx = browser.new_context(viewport={"width": 1280, "height": 850})
+    page = ctx.new_page()
+    errors, ext_reqs = attach_monitors(page)
+    page.goto(url)
+    page.wait_for_timeout(350)
+
+    goto_hash(page, "#/treino", 300)
+    page.locator("button[data-tmode='teclado']").first.click()
+    page.wait_for_timeout(200)
+    wait_not_advancing(page)
+
+    runner.check(
+        "includeLedgerLines defaults to False in training state",
+        get_train_state(page).get("includeLedgerLines") is False,
+        str(get_train_state(page)),
+    )
+    leaked_outside = page.evaluate("""() => {
+        const areas = ['.treino-top-bar', '.piano-panel', '.tk-actions'];
+        return areas.some(sel => {
+            const el = document.querySelector(sel);
+            if (!el) return false;
+            if (el.querySelector('#chkIncludeLedgerLines')) return true;
+            return /linhas suplementares/i.test(el.textContent || '');
+        });
+    }""")
+    runner.check("No ledger-line control exists outside Settings #dialogo", not leaked_outside)
+
+    open_settings(page, "treino")
+    chk_ledger = page.locator("#dialogo #chkIncludeLedgerLines")
+    runner.check(
+        "#chkIncludeLedgerLines exists inside #dialogo and is unchecked by default",
+        chk_ledger.count() == 1 and not chk_ledger.is_checked(),
+    )
+    close_settings(page)
+
+    # Enable, verify state + localStorage + reload persistence
+    cfg_check(page, "chkIncludeLedgerLines", True, 200)
+    runner.check(
+        "Enabling #chkIncludeLedgerLines updates training.includeLedgerLines to True",
+        get_train_state(page).get("includeLedgerLines") is True,
+    )
+    ls_cfg_treino = get_storage(page).get("cfg", {}).get("treino", {})
+    runner.check(
+        "includeLedgerLines=True persisted under localStorage cfg.treino",
+        ls_cfg_treino.get("includeLedgerLines") is True,
+        str(ls_cfg_treino),
+    )
+
+    page.reload()
+    page.wait_for_timeout(350)
+    goto_hash(page, "#/treino", 300)
+    runner.check(
+        "includeLedgerLines=True persists across reload",
+        get_train_state(page).get("includeLedgerLines") is True,
+    )
+
+    # Toggle back to False and verify reload persistence
+    cfg_check(page, "chkIncludeLedgerLines", False, 200)
+    page.reload()
+    page.wait_for_timeout(350)
+    goto_hash(page, "#/treino", 300)
+    runner.check(
+        "includeLedgerLines=False persists across reload",
+        get_train_state(page).get("includeLedgerLines") is False,
+    )
+
+    # Limpar Dados immediately resets includeLedgerLines to False in memory without reload
+    cfg_check(page, "chkIncludeLedgerLines", True, 200)
+    runner.check(
+        "Pre-clear: includeLedgerLines is True",
+        get_train_state(page).get("includeLedgerLines") is True,
+    )
+    open_settings(page, "dados")
+    page.locator("#dialogo button:has-text('Limpar Dados')").first.click()
+    page.wait_for_timeout(200)
+    confirm_dlg = page.locator("#dialogo[open] button:has-text('Sim,'), #dialogo[open] button.perigo").first
+    runner.check("Limpar Dados opens confirmation dialog", confirm_dlg.count() == 1)
+    confirm_dlg.click()
+    page.wait_for_timeout(300)
+    runner.check(
+        "Limpar Dados immediately resets training.includeLedgerLines to False in memory without reload",
+        get_train_state(page).get("includeLedgerLines") is False,
+        str(get_train_state(page)),
+    )
+
+    # 2. Error Drill (focusErrors) edge cases with ledger-line and boundary-MIDI notes
+    # (a) Missed E6 (step=16) while includeLedgerLines=True remains drillable after toggling OFF, with locked viewBox
+    cfg_check(page, "chkIncludeLedgerLines", True, 200)
+    page.evaluate("""(k) => {
+        const s = JSON.parse(localStorage.getItem(k) || '{}');
+        s.treino = s.treino || { totalRespondidas: 5, totalAcertos: 0, sessoesConcluidas: 0, erros: {}, historico: [] };
+        s.treino.erros = {
+            'E6': { label: 'E6', tipo: 'nota', hits: 0, misses: 6, lastMiss: '2026-12-18T12:00:00.000Z' },
+            'C4': { label: 'C4', tipo: 'nota', hits: 0, misses: 2, lastMiss: '2026-12-18T12:00:00.000Z' }
+        };
+        localStorage.setItem(k, JSON.stringify(s));
+    }""", STORAGE_KEY)
+    page.reload()
+    page.wait_for_timeout(350)
+    goto_hash(page, "#/treino", 300)
+    cfg_check(page, "chkIncludeLedgerLines", False, 200)
+    cfg_select(page, "Selecionar clave", "treble", 150)
+
+    goto_hash(page, "#/erros", 300)
+    page.locator("button:has-text('Treinar Notas Mais Erradas'), a:has-text('Treinar Notas Mais Erradas')").first.click()
+    page.wait_for_timeout(350)
+    wait_not_advancing(page)
+
+    e6_state = get_train_state(page)
+    runner.check(
+        "focusErrors serves missed ledger-line note E6 even after includeLedgerLines toggled OFF",
+        e6_state.get("focusErrors") is True
+        and (e6_state.get("currentPrompt") or {}).get("itemKey") == "E6"
+        and (e6_state.get("currentPrompt") or {}).get("step") == 16,
+        str(e6_state),
+    )
+    snap_e6_before = page.evaluate("""() => {
+        const svg = document.querySelector('[data-role="trainer-staff-svg"]');
+        const kb = document.querySelector('.tk-keyboard');
+        return { vb: svg.getAttribute('viewBox'), kbTop: kb.getBoundingClientRect().top };
+    }""")
+    e6_key = page.locator(".piano-key[data-midi='88']").first
+    e6_key.dispatch_event("pointerdown", {"pointerId": 1, "pointerType": "mouse", "button": 0, "bubbles": True})
+    e6_key.dispatch_event("pointerup", {"pointerId": 1, "pointerType": "mouse", "button": 0, "bubbles": True})
+    wait_not_advancing(page)
+    page.wait_for_timeout(120)
+    snap_e6_after = page.evaluate("""() => {
+        const svg = document.querySelector('[data-role="trainer-staff-svg"]');
+        const kb = document.querySelector('.tk-keyboard');
+        return { vb: svg.getAttribute('viewBox'), kbTop: kb.getBoundingClientRect().top };
+    }""")
+    runner.check(
+        "focusErrors E6 drill keeps viewBox locked and Delta kbTop === 0px",
+        snap_e6_after["vb"] == snap_e6_before["vb"] and abs(snap_e6_after["kbTop"] - snap_e6_before["kbTop"]) == 0,
+        f"before={snap_e6_before}, after={snap_e6_after}",
+    )
+
+    # (b) Boundary-MIDI error Cb2 (step=-14, midi=35) auto-widens keyboard to 88 keys
+    page.evaluate("""(k) => {
+        const s = JSON.parse(localStorage.getItem(k) || '{}');
+        s.treino = s.treino || { totalRespondidas: 5, totalAcertos: 0, sessoesConcluidas: 0, erros: {}, historico: [] };
+        s.treino.erros = {
+            'Cb2': { label: 'Cb2', tipo: 'nota', hits: 0, misses: 9, lastMiss: '2026-12-18T12:00:00.000Z' }
+        };
+        localStorage.setItem(k, JSON.stringify(s));
+    }""", STORAGE_KEY)
+    page.reload()
+    page.wait_for_timeout(350)
+    goto_hash(page, "#/treino", 300)
+    page.locator("button[data-tmode='teclado']").first.click()
+    page.wait_for_timeout(200)
+    cfg_select(page, "Extensão do teclado", "medium", 150)
+
+    goto_hash(page, "#/erros", 300)
+    page.locator("button:has-text('Treinar Notas Mais Erradas'), a:has-text('Treinar Notas Mais Erradas')").first.click()
+    page.wait_for_timeout(350)
+    wait_not_advancing(page)
+
+    cb2_state = get_train_state(page)
+    cb2_keys = page.locator(".piano-key").count()
+    cb2_key_35 = page.locator(".piano-key[data-midi='35']")
+    runner.check(
+        "focusErrors Cb2 (midi=35) auto-widens keyboard to 88 keys and renders midi=35",
+        cb2_state.get("focusErrors") is True
+        and (cb2_state.get("currentPrompt") or {}).get("itemKey") == "Cb2"
+        and (cb2_state.get("currentPrompt") or {}).get("midi") == 35
+        and cb2_keys == 88
+        and cb2_key_35.count() == 1,
+        f"keys={cb2_keys}, state={cb2_state}",
+    )
+    ac_cb2_before = cb2_state.get("acertos", 0)
+    cb2_key_35.first.scroll_into_view_if_needed()
+    cb2_key_35.first.click()
+    wait_not_advancing(page)
+    runner.check(
+        "focusErrors Cb2 (midi=35) is playable and graded CORRECT",
+        get_train_state(page).get("acertos", 0) == ac_cb2_before + 1,
+    )
+
+    # Restore clean medium range and exit focusErrors for disabled/enabled sampling
+    goto_hash(page, "#/treino", 300)
+    page.locator("#btnRestartSession").first.click()
+    page.wait_for_timeout(200)
+    cfg_select(page, "Extensão do teclado", "medium", 150)
+    cfg_check(page, "chkIncludeLedgerLines", False, 150)
+    cfg_select(page, "Armadura de clave ativa no treino", "g-major", 150)
+    cfg_select(page, "Quantidade de itens na sessão", "unlimited", 150)
+
+    # 3. Default (disabled) behavior preservation
+    for mode_name, n_prompts in (("teclado", 60), ("escrita", 40)):
+        page.locator(f"button[data-tmode='{mode_name}']").first.click()
+        page.wait_for_timeout(200)
+        for clef_name, lo, hi in (("treble", 0, 12), ("bass", -12, 0)):
+            samples = _collect_note_prompts(page, mode_name, clef_name, n_prompts)
+            steps = [s["step"] for s in samples]
+            runner.check(
+                f"Disabled ({mode_name} {clef_name}): {n_prompts} prompts stay strictly within [{lo}, {hi}]",
+                len(steps) == n_prompts and all(lo <= st <= hi for st in steps),
+                f"count={len(steps)}, min={min(steps) if steps else None}, max={max(steps) if steps else None}",
+            )
+
+    # 5. Statistical frequency & range verification (includeLedgerLines = True)
+    cfg_check(page, "chkIncludeLedgerLines", True, 200)
+
+    teclado_specs = (
+        ("treble", 200, lambda steps: any(s > 12 for s in steps) and max(steps) >= 14 and any(s < 0 for s in steps), "above (>12, max>=14) & below (<0)"),
+        ("bass", 200, lambda steps: any(s < -12 for s in steps) and any(s > 0 for s in steps), "below (<-12) & above (>0)"),
+        ("grand", 240, lambda steps: any(s <= -12 for s in steps) and any(s >= 12 for s in steps), "below bass (<=-12) & above treble (>=12)"),
+    )
+    page.locator("button[data-tmode='teclado']").first.click()
+    page.wait_for_timeout(200)
+    for clef_name, n_prompts, range_pred, desc in teclado_specs:
+        samples = _collect_note_prompts(page, "teclado", clef_name, n_prompts)
+        steps = [s["step"] for s in samples]
+        k = sum(1 for st in steps if _is_ledger_step(st, clef_name))
+        share = k / len(steps) if steps else 0.0
+        all_keys_ok = len(samples) == n_prompts and all(s["keyExists"] for s in samples)
+        runner.check(
+            f"Enabled (teclado {clef_name}): all {n_prompts} prompts map to rendered .piano-key[data-midi]",
+            all_keys_ok,
+            f"count={len(samples)}, missing={[s for s in samples if not s['keyExists']][:3]}",
+        )
+        runner.check(
+            f"Enabled (teclado {clef_name}): draws ledger lines {desc}",
+            range_pred(steps),
+            f"min={min(steps) if steps else None}, max={max(steps) if steps else None}",
+        )
+        runner.check(
+            f"Enabled (teclado {clef_name}): ledger share {k}/{len(steps)}={share:.3f} in [0.38, 0.62]",
+            0.38 <= share <= 0.62,
+            f"{k}/{len(steps)} = {share:.3f}",
+        )
+
+    escrita_specs = (
+        ("treble", 160, lambda steps: any(s > 12 for s in steps) and any(s < 0 for s in steps), "above (>12) & below (<0)"),
+        ("bass", 160, lambda steps: any(s < -12 for s in steps) and any(s > 0 for s in steps), "below (<-12) & above (>0)"),
+        ("grand", 200, lambda steps: any(s <= -12 for s in steps) and any(s >= 12 for s in steps), "below bass (<=-12) & above treble (>=12)"),
+    )
+    page.locator("button[data-tmode='escrita']").first.click()
+    page.wait_for_timeout(200)
+    for clef_name, n_prompts, range_pred, desc in escrita_specs:
+        samples = _collect_note_prompts(page, "escrita", clef_name, n_prompts)
+        steps = [s["step"] for s in samples]
+        k = sum(1 for st in steps if _is_ledger_step(st, clef_name))
+        share = k / len(steps) if steps else 0.0
+        runner.check(
+            f"Enabled (escrita {clef_name}): draws ledger lines {desc}",
+            len(steps) == n_prompts and range_pred(steps),
+            f"count={len(steps)}, min={min(steps) if steps else None}, max={max(steps) if steps else None}",
+        )
+        runner.check(
+            f"Enabled (escrita {clef_name}): ledger share {k}/{len(steps)}={share:.3f} in [0.37, 0.63]",
+            0.37 <= share <= 0.63,
+            f"{k}/{len(steps)} = {share:.3f}",
+        )
+
+    runner.check("Section 13 (desktop): zero console/page errors", not errors, "; ".join(errors[:5]))
+    runner.check("Section 13 (desktop): zero external requests", not ext_reqs, "; ".join(ext_reqs[:5]))
+    ctx.close()
+
+    # 4. Mobile 390x844 layout stability, viewBox lock, zero auto-scroll & zero overflow with ledger lines enabled
+    mctx = browser.new_context(
+        viewport={"width": 390, "height": 844},
+        is_mobile=True,
+        has_touch=True,
+    )
+    mpage = mctx.new_page()
+    m_errs, m_ext = attach_monitors(mpage)
+    mpage.goto(url)
+    mpage.wait_for_timeout(350)
+
+    goto_hash(mpage, "#/treino", 300)
+    mpage.locator("button[data-tmode='teclado']").first.click()
+    mpage.wait_for_timeout(200)
+    cfg_check(mpage, "chkIncludeLedgerLines", True, 200)
+    cfg_select(mpage, "Quantidade de itens na sessão", "unlimited", 150)
+
+    for clef_name, wrong_midi in (("treble", 36), ("bass", 84), ("grand", 36)):
+        cfg_select(mpage, "Selecionar clave", clef_name, 200)
+        wait_not_advancing(mpage)
+        assert_no_horizontal_overflow(mpage, f"390x844 ledger {clef_name} teclado", runner)
+
+        first_snap = mpage.evaluate("""() => {
+            const w = document.querySelector('.tk-scroll');
+            w.scrollLeft = 24;
+            const svg = document.querySelector('[data-role="trainer-staff-svg"]');
+            const kb = document.querySelector('.tk-keyboard');
+            return {
+                vb: svg.getAttribute('viewBox'),
+                kbTop: kb.getBoundingClientRect().top,
+                scroll: w.scrollLeft
+            };
+        }""")
+        snaps = []
+        skip_btn = mpage.locator("[data-role='tk-skip']").first
+        for _ in range(30):
+            skip_btn.click()
+            snaps.append(mpage.evaluate("""() => {
+                const svg = document.querySelector('[data-role="trainer-staff-svg"]');
+                const kb = document.querySelector('.tk-keyboard');
+                const w = document.querySelector('.tk-scroll');
+                return { vb: svg.getAttribute('viewBox'), kbTop: kb.getBoundingClientRect().top, scroll: w.scrollLeft };
+            }"""))
+
+        # Also trigger an octave error via pointerdown/pointerup (no Playwright scroll)
+        wkey = mpage.locator(f".piano-key[data-midi='{wrong_midi}']").first
+        wkey.dispatch_event("pointerdown", {"pointerId": 1, "pointerType": "mouse", "button": 0, "bubbles": True})
+        wkey.dispatch_event("pointerup", {"pointerId": 1, "pointerType": "mouse", "button": 0, "bubbles": True})
+        mpage.wait_for_timeout(120)
+        err_snap = mpage.evaluate("""() => {
+            const svg = document.querySelector('[data-role="trainer-staff-svg"]');
+            const kb = document.querySelector('.tk-keyboard');
+            const w = document.querySelector('.tk-scroll');
+            return {
+                vb: svg.getAttribute('viewBox'),
+                kbTop: kb.getBoundingClientRect().top,
+                scroll: w.scrollLeft,
+                hasPlayed: !!svg.querySelector('.tk-played')
+            };
+        }""")
+        snaps.append(err_snap)
+        wait_not_advancing(mpage)
+
+        runner.check(
+            f"[390x844 ledger {clef_name} teclado] viewBox locked, Delta kbTop === 0px & Delta scrollLeft === 0px across 30 skips + octave error",
+            first_snap["scroll"] > 0
+            and err_snap["hasPlayed"]
+            and all(
+                sn["vb"] == first_snap["vb"]
+                and abs(sn["kbTop"] - first_snap["kbTop"]) == 0
+                and sn["scroll"] == first_snap["scroll"]
+                for sn in snaps
+            ),
+            f"first={first_snap}, err={err_snap}",
+        )
+
+    # Escrita mode at 390x844 across treble, bass, grand
+    mpage.locator("button[data-tmode='escrita']").first.click()
+    mpage.wait_for_timeout(200)
+    for clef_name in ("treble", "bass", "grand"):
+        cfg_select(mpage, "Selecionar clave", clef_name, 200)
+        assert_no_horizontal_overflow(mpage, f"390x844 ledger {clef_name} escrita", runner)
+
+        # Verify ▲ Subir and ▼ Descer reach ledger-line steps
+        up_btn = mpage.locator("button[data-role='esc-up']").first
+        down_btn = mpage.locator("button[data-role='esc-down']").first
+        mpage.evaluate("""() => {
+            const up = document.querySelector("button[data-role='esc-up']");
+            for (let i = 0; i < 45; i++) up.click();
+        }""")
+        max_placed = get_train_state(mpage).get("placedStep")
+        mpage.evaluate("""() => {
+            const down = document.querySelector("button[data-role='esc-down']");
+            for (let i = 0; i < 45; i++) down.click();
+        }""")
+        min_placed = get_train_state(mpage).get("placedStep")
+        if clef_name == "treble":
+            reached_ledger = max_placed >= 12 and min_placed < 0
+        elif clef_name == "bass":
+            reached_ledger = max_placed > 0 and min_placed <= -12
+        else:
+            reached_ledger = max_placed >= 12 and min_placed <= -12
+        runner.check(
+            f"[390x844 ledger {clef_name} escrita] ▲ Subir / ▼ Descer reach ledger-line steps",
+            up_btn.count() == 1 and down_btn.count() == 1 and reached_ledger,
+            f"max_placed={max_placed}, min_placed={min_placed}",
+        )
+
+    runner.check("Section 13 (mobile 390x844): zero console/page errors", not m_errs, "; ".join(m_errs[:5]))
+    runner.check("Section 13 (mobile 390x844): zero external requests", not m_ext, "; ".join(m_ext[:5]))
+    mctx.close()
+
+
 def main():
     runner = TestRunner()
     test_1_integrity_and_backup(runner)
@@ -2089,6 +2500,7 @@ def main():
             test_10_r2_no_autoscroll_and_octave_ruler(browser, runner)
             test_11_audio_latency_and_async_persist(browser, runner)
             test_12_staff_vertical_lock_focus_touch_and_targets(browser, runner)
+            test_13_ledger_lines_settings_layout_and_frequency(browser, runner)
         finally:
             browser.close()
 
