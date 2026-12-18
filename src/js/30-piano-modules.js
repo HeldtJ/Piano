@@ -400,6 +400,10 @@
       keySigAffectsNotes: false,
       includeAccidentals: true,
       includeLedgerLines: false,
+      ledgerWeight: 50, // % das notas sorteadas em linhas suplementares (25 | 50 | 75)
+      accidentalRate: 25, // % das notas com acidente local (10 | 25 | 50)
+      avoidWhiteEnharmonics: true, // evita Mi♯, Si♯, Fá♭ e Dó♭
+      motionMode: 'livre', // 'livre' | 'conjunto' | 'saltos'
       armaduraSubMode: 'armadura_para_tonalidade', // 'armadura_para_tonalidade' | 'tonalidade_para_armadura' | 'contagem'
       armaduraFilter: 'all', // 'all' | 'major' | 'minor'
       sessionLength: 10, // 5 | 10 | 20 | 50 | 100 | 'unlimited'
@@ -425,6 +429,11 @@
       missedItems: [],
       errorDrillQueue: [],
       flowQueue: [],
+      stepBag: null, // saco embaralhado de alturas (cobertura uniforme)
+      sessionLog: [], // tentativas da sessão: { itemKey, label, ms, ok, step, clef }
+      drillItem: null, // revisão de um único item do caderno
+      sessionItems: null, // revisão só das notas desta sessão
+      savedClef: null, // clave escolhida pelo usuário enquanto a revisão usa outra
       currentPrompt: null,
 
       // Interactive state for 'escrita' mode
@@ -828,6 +837,50 @@
     if (!m) return null;
     const letter = m[1].toUpperCase();
     return { step: (parseInt(m[3], 10) - 4) * 7 + DIATONIC_OFFSETS[letter], acc: m[2] || null };
+  }
+
+  /**
+   * Uma pauta com várias notas lado a lado e um rótulo curto embaixo de cada uma.
+   * spec: { clave: 'treble'|'bass', notas: [{ nota: 'F#4', cor: 'no'|'warn'|'ok'|'ac', rotulo }], legenda }
+   * Usada no caderno de erros (mapa de fraquezas), no início e no fim da sessão.
+   */
+  function renderNoteRow(spec) {
+    const clef = spec && spec.clave === 'bass' ? 'bass' : (spec && spec.clave === 'grand' ? 'grand' : 'treble');
+    const sp = 15;
+    const notas = (spec && Array.isArray(spec.notas) ? spec.notas : []).map(n => {
+      const pn = parseNoteName(n.nota);
+      return pn ? { ...pn, cor: n.cor, rotulo: n.rotulo } : null;
+    }).filter(Boolean);
+    const steps = notas.map(n => n.step);
+    const win = staffWindow(clef, steps, []);
+    const labelH = notas.some(n => n.rotulo) ? sp * 1.6 : 0;
+    const staffH = (win.hi - win.lo) * sp / 2;
+    const height = staffH + labelH;
+    const middleCY = win.hi * sp / 2;
+    const xStart = clef === 'grand' ? 36 : 20;
+    const gap = sp * 3.6;
+    const sysProbe = staffSystemMarkup({ clef, xStart, xEnd: xStart + 100, middleCY, sp });
+    const firstX = sysProbe.clefEndX + sp * 2.8;
+    const xEnd = Math.max(firstX + Math.max(0, notas.length - 1) * gap + sp * 2.4, 200);
+    const width = xEnd + 14;
+    const sys = staffSystemMarkup({ clef, xStart, xEnd, middleCY, sp, midCGuide: clef === 'grand' });
+    let html = sys.html;
+    notas.forEach((n, i) => {
+      const x = firstX + i * gap;
+      const col = `var(--${['ac', 'warn', 'ok', 'no', 'tx'].indexOf(n.cor) >= 0 ? n.cor : 'ac'})`;
+      html += noteMarkup({ x, step: n.step, clef, middleCY, sp, fill: col, stroke: col, accidental: n.acc, stem: false });
+      if (n.rotulo) {
+        html += `<text x="${x.toFixed(1)}" y="${(staffH + labelH * 0.72).toFixed(1)}" text-anchor="middle" font-size="${Math.round(sp * 0.72)}" font-weight="700" fill="${col}" font-family="var(--sans)">${String(n.rotulo).replace(/[<>&]/g, '')}</text>`;
+      }
+    });
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', `0 0 ${width.toFixed(1)} ${height.toFixed(1)}`);
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', (spec && spec.legenda) || 'Notas na pauta');
+    svg.setAttribute('class', 'nota-linha-svg');
+    svg.innerHTML = html;
+    capStaffScale(svg, width);
+    return svg;
   }
 
   function renderStaffFigure(spec) {
@@ -1351,8 +1404,24 @@
   ];
   const TRAINING_PREF_KEYS = [
     'clef', 'keySigMode', 'keySigAffectsNotes', 'includeAccidentals',
-    'includeLedgerLines', 'armaduraSubMode', 'armaduraFilter',
+    'includeLedgerLines', 'ledgerWeight', 'accidentalRate', 'avoidWhiteEnharmonics',
+    'motionMode', 'armaduraSubMode', 'armaduraFilter',
     'sessionLength', 'flowMode'
+  ];
+  const LEDGER_WEIGHTS = [
+    { id: '25', label: 'Poucas (25%)' },
+    { id: '50', label: 'Metade (50%)' },
+    { id: '75', label: 'Maioria (75%)' }
+  ];
+  const ACCIDENTAL_RATES = [
+    { id: '10', label: 'Poucos (10%)' },
+    { id: '25', label: 'Alguns (25%)' },
+    { id: '50', label: 'Muitos (50%)' }
+  ];
+  const MOTION_MODES = [
+    { id: 'livre', label: 'Livre (qualquer altura)' },
+    { id: 'conjunto', label: 'Graus conjuntos e terças' },
+    { id: 'saltos', label: 'Saltos (quarta até oitava)' }
   ];
 
   function hasId(list, id) { return list.some(o => o.id === id); }
@@ -1363,6 +1432,9 @@
       case 'armaduraSubMode': return hasId(ARM_SUBMODES, v);
       case 'armaduraFilter': return hasId(ARM_FILTERS, v);
       case 'sessionLength': return v === 'unlimited' || [5, 10, 20, 50, 100].indexOf(v) >= 0;
+      case 'ledgerWeight': return [25, 50, 75].indexOf(v) >= 0;
+      case 'accidentalRate': return [10, 25, 50].indexOf(v) >= 0;
+      case 'motionMode': return hasId(MOTION_MODES, v);
       default: return typeof v === 'boolean';
     }
   }
@@ -1411,6 +1483,8 @@
   function saveTrainingPrefs() {
     const out = {};
     TRAINING_PREF_KEYS.forEach(k => { out[k] = modState.training[k]; });
+    // Durante a revisão do caderno a clave pode ser trocada só para a sessão
+    if (modState.training.savedClef) out.clef = modState.training.savedClef;
     savePref('treino', out);
   }
 
@@ -1669,16 +1743,40 @@
     })));
     cTr.appendChild(cfgRow('Incluir acidentes (♯ / ♭)', null, cfgSwitch('chkIncludeAccidentals', 'Incluir acidentes cromáticos', t.includeAccidentals, (v) => {
       t.includeAccidentals = v;
+      if (typeof accRateRow !== 'undefined') { accRateRow.hidden = !v; enhRow.hidden = !v; }
       trainingChanged(true);
     })));
+    const accRateRow = cfgRow('Frequência dos acidentes', null, cfgSelect('Frequência de notas com acidente', ACCIDENTAL_RATES, String(t.accidentalRate), (v) => {
+      t.accidentalRate = parseInt(v, 10);
+      trainingChanged(true);
+    }));
+    const enhRow = cfgRow('Evitar Mi♯, Si♯, Fá♭ e Dó♭', 'Enarmonias de teclas brancas. Desligue para um nível avançado.', cfgSwitch('chkAvoidWhiteEnh', 'Evitar enarmonias de teclas brancas', t.avoidWhiteEnharmonics, (v) => {
+      t.avoidWhiteEnharmonics = v;
+      trainingChanged(true);
+    }));
+    accRateRow.hidden = !t.includeAccidentals;
+    enhRow.hidden = !t.includeAccidentals;
+    cTr.appendChild(accRateRow);
+    cTr.appendChild(enhRow);
     cTr.appendChild(cfgRow(
       'Incluir linhas suplementares',
-      'Sorteia notas acima e abaixo do pentagrama com a mesma frequência das notas normais.',
+      'Desligado: só a pauta, mais o Dó central e o Lá agudo (Sol) ou o Mi grave e o Dó central (Fá). Ligado: até 3 linhas acima e abaixo.',
       cfgSwitch('chkIncludeLedgerLines', 'Incluir notas em linhas suplementares', t.includeLedgerLines, (v) => {
         t.includeLedgerLines = v;
+        ledgerWRow.hidden = !v;
         trainingChanged(true);
       })
     ));
+    const ledgerWRow = cfgRow('Notas em linhas suplementares', 'Parte das notas sorteadas fora da pauta, alternando acima e abaixo.', cfgSelect('Proporção de notas em linhas suplementares', LEDGER_WEIGHTS, String(t.ledgerWeight), (v) => {
+      t.ledgerWeight = parseInt(v, 10);
+      trainingChanged(true);
+    }));
+    ledgerWRow.hidden = !t.includeLedgerLines;
+    cTr.appendChild(ledgerWRow);
+    cTr.appendChild(cfgRow('Movimento entre notas', 'Livre mede a posição absoluta; os outros treinam a leitura por intervalos.', cfgSelect('Movimento entre notas seguidas', MOTION_MODES, t.motionMode, (v) => {
+      t.motionMode = v;
+      trainingChanged(true);
+    })));
     cTr.appendChild(cfgRow('Leitura em fluxo', 'Mostra uma fila de 5 notas na pauta (modo Teclado).', cfgSwitch('chkFlowMode', 'Leitura em fluxo contínuo', t.flowMode, (v) => {
       t.flowMode = v;
       trainingChanged(false);
@@ -1739,8 +1837,16 @@
       let atual = null;
       body.querySelectorAll('.cfg-sec').forEach(sec => { if (sec.getBoundingClientRect().top <= top) atual = sec.dataset.sec; });
       if (!atual) atual = body.querySelector('.cfg-sec').dataset.sec;
-      nav.querySelectorAll('.cfg-nav-chip').forEach(c => c.classList.toggle('ativo', c.dataset.sec === atual));
+      nav.querySelectorAll('.cfg-nav-chip').forEach(c => {
+        const on = c.dataset.sec === atual;
+        if (on && !c.classList.contains('ativo') && c.scrollIntoView) c.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        c.classList.toggle('ativo', on);
+      });
     }, { passive: true });
+    // A faixa de abas esmaece na borda enquanto houver abas escondidas à direita
+    const syncNavFade = () => nav.classList.toggle('no-fim', nav.scrollLeft + nav.clientWidth >= nav.scrollWidth - 2);
+    nav.addEventListener('scroll', syncNavFade, { passive: true });
+    requestAnimationFrame(syncNavFade);
 
     dlg.textContent = '';
     dlg.className = 'cfg-sheet';
@@ -3376,18 +3482,32 @@
     return TONALITIES.find(t => t.id === mode) || TONALITIES[0];
   }
 
+  /**
+   * Fila da revisão: itens do caderno ordenados pela fraqueza atual (precisão recente e tempo).
+   * t.drillItem limita a um item; t.sessionItems usa só as notas de uma sessão.
+   */
   function buildTargetedErrorQueue(tipo) {
-    const s = getShellState();
-    const erros = (s && s.treino && s.treino.erros) ? s.treino.erros : {};
-    const entries = Object.keys(erros)
-      .map(k => ({ key: k, ...erros[k] }))
-      .filter(e => e.tipo === tipo && (e.misses || 0) > 0)
-      .sort((a, b) => (b.misses || 0) - (a.misses || 0));
-    return entries;
+    const t = modState.training;
+    if (Array.isArray(t.sessionItems) && t.sessionItems.length) {
+      return t.sessionItems.map(k => ({ key: k, tipo }));
+    }
+    let ranked = [];
+    if (typeof window !== 'undefined' && typeof window.treinoErrosOrdenados === 'function') {
+      ranked = window.treinoErrosOrdenados().map(it => ({ key: it.itemKey, ...it }));
+    } else {
+      const s = getShellState();
+      const erros = (s && s.treino && s.treino.erros) ? s.treino.erros : {};
+      ranked = Object.keys(erros).map(k => ({ key: k, ...erros[k] }))
+        .filter(e => (e.misses || 0) > 0)
+        .sort((x, y) => (y.misses || 0) - (x.misses || 0));
+    }
+    ranked = ranked.filter(e => e.tipo === tipo);
+    if (t.drillItem) ranked = ranked.filter(e => e.key === t.drillItem);
+    return ranked;
   }
 
   function parseItemKeyToNotePrompt(itemKey, clef, activeKey, keySigAffectsNotes) {
-    const m = String(itemKey || '').match(/^([A-G])([#b]?)(-?\d+)$/);
+    const m = splitRecordKey(itemKey).note.match(/^([A-G])([#b]?)(-?\d+)$/);
     if (!m) return null;
     const letter = m[1];
     const acc = m[2] || 'natural';
@@ -3431,6 +3551,131 @@
     };
   }
 
+  function isWhiteKeyEnharmonic(letter, acc) {
+    return (acc === '#' && (letter === 'E' || letter === 'B')) || (acc === 'b' && (letter === 'F' || letter === 'C'));
+  }
+
+  function shuffleInPlace(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+    }
+    return arr;
+  }
+
+  /** Clave em que a nota é lida: na pauta dupla, Dó central e acima contam como Sol. */
+  function readingClefOf(clef, step) {
+    if (clef === 'treble' || clef === 'bass') return clef;
+    return step >= 0 ? 'treble' : 'bass';
+  }
+
+  /** Chave do registro no caderno: separa a mesma nota lida em claves diferentes. */
+  function noteRecordKey(p) {
+    const c = readingClefOf(p.clef, p.step);
+    return (c === 'bass' ? 'fa:' : 'sol:') + p.itemKey;
+  }
+
+  function splitRecordKey(key) {
+    const m = String(key || '').match(/^(sol|fa):(.+)$/);
+    if (!m) return { clef: null, note: String(key || '') };
+    return { clef: m[1] === 'fa' ? 'bass' : 'treble', note: m[2] };
+  }
+
+  function weakStepsForClef(clef) {
+    const out = [];
+    const list = (typeof window !== 'undefined' && typeof window.treinoErrosOrdenados === 'function') ? window.treinoErrosOrdenados() : [];
+    list.slice(0, 8).forEach(it => {
+      if (it.tipo !== 'nota') return;
+      const k = splitRecordKey(it.itemKey);
+      if (k.clef && clef !== 'grand' && k.clef !== clef) return;
+      const m = k.note.match(/^([A-G])([#b]?)(-?\d+)$/);
+      if (!m) return;
+      out.push((parseInt(m[3], 10) - 4) * 7 + (DIATONIC_OFFSETS[m[1]] ?? 0));
+    });
+    return out;
+  }
+
+  /**
+   * Saco embaralhado por categoria (dentro da pauta / suplementares abaixo / acima).
+   * A proporção de suplementares segue t.ledgerWeight de forma exata (acumulador),
+   * alternando abaixo e acima; as notas mais fracas do caderno ganham uma cópia extra.
+   */
+  function drawStepFromBag(t, bounds, prevStep) {
+    const sig = [t.clef, bounds.minStep, bounds.maxStep, t.includeLedgerLines ? t.ledgerWeight : 0].join('|');
+    if (!t.stepBag || t.stepBag.sig !== sig) {
+      t.stepBag = { sig, bags: { normal: [], below: [], above: [] }, credit: 0, side: Math.random() < 0.5 ? 'below' : 'above' };
+    }
+    const bag = t.stepBag;
+    const all = [];
+    for (let s = bounds.minStep; s <= bounds.maxStep; s++) all.push(s);
+    const ledgerSide = (s) => {
+      // Abaixo / acima da pauta (pauta dupla: Dó central conta como "entre as pautas" = abaixo da de Sol)
+      if (t.clef === 'treble') return s <= 0 ? 'below' : 'above';
+      if (t.clef === 'bass') return s <= -12 ? 'below' : 'above';
+      return s >= 12 ? 'above' : 'below';
+    };
+    const cats = { normal: [], below: [], above: [] };
+    all.forEach(s => {
+      if (t.includeLedgerLines && isLedgerStep(s, t.clef)) cats[ledgerSide(s)].push(s);
+      else cats.normal.push(s);
+    });
+    const refill = (name) => {
+      const extra = weakStepsForClef(t.clef).filter(s => cats[name].indexOf(s) >= 0);
+      bag.bags[name] = shuffleInPlace(cats[name].concat(extra));
+    };
+
+    // Escolhe a categoria
+    let cat = 'normal';
+    const hasLedger = cats.below.length + cats.above.length > 0;
+    if (t.includeLedgerLines && hasLedger && cats.normal.length > 0) {
+      bag.credit += (t.ledgerWeight || 50) / 100;
+      if (bag.credit >= 1) {
+        bag.credit -= 1;
+        cat = 'ledger';
+      }
+    } else if (cats.normal.length === 0) {
+      cat = 'ledger';
+    }
+    if (cat === 'ledger') {
+      let side = bag.side;
+      if (cats[side].length === 0) side = side === 'below' ? 'above' : 'below';
+      bag.side = side === 'below' ? 'above' : 'below';
+      cat = side;
+    }
+
+    const motionOk = (s) => {
+      if (typeof prevStep !== 'number') return true;
+      const d = Math.abs(s - prevStep);
+      if (d === 0) return all.length <= 1;
+      if (t.motionMode === 'conjunto') return d <= 2;
+      if (t.motionMode === 'saltos') return d >= 3 && d <= 7;
+      return true;
+    };
+
+    if (t.motionMode && t.motionMode !== 'livre' && typeof prevStep === 'number') {
+      // Leitura por intervalos: busca no saco uma altura alcançável; se não houver, sorteia na vizinhança
+      for (const name of [cat, 'normal', 'below', 'above']) {
+        if (!bag.bags[name] || bag.bags[name].length === 0) refill(name);
+        const i = bag.bags[name].findIndex(motionOk);
+        if (i >= 0) return bag.bags[name].splice(i, 1)[0];
+      }
+      const near = all.filter(motionOk);
+      if (near.length) return near[Math.floor(Math.random() * near.length)];
+    }
+
+    if (!bag.bags[cat] || bag.bags[cat].length === 0) refill(cat);
+    let i = bag.bags[cat].findIndex(s => s !== prevStep);
+    if (i < 0) {
+      // Só sobrou a mesma nota da vez anterior: recarrega e tenta de novo
+      const left = bag.bags[cat];
+      refill(cat);
+      bag.bags[cat] = bag.bags[cat].concat(left);
+      i = bag.bags[cat].findIndex(s => s !== prevStep);
+      if (i < 0) i = 0;
+    }
+    return bag.bags[cat].splice(i, 1)[0];
+  }
+
   function generateNextNotePrompt(opts = {}) {
     const t = modState.training;
     const activeKey = getActiveTrainingTonality();
@@ -3445,49 +3690,11 @@
       }
     }
 
-    // First prompt of a clean C Major session anchors strictly on C4 = MIDI 60 (Dó central)
-    if (opts.allowInitialAnchor !== false && t.respondidas === 0 && !t.focusErrors && t.keySigMode === 'c-major') {
-      const c4Obj = ALL_KEYS.find(k => k.midi === 60);
-      return {
-        kind: 'nota',
-        itemKey: 'C4',
-        letter: 'C',
-        octave: 4,
-        step: 0,
-        midi: 60,
-        effectiveAccidental: 'natural',
-        drawAccidental: null,
-        asciiName: 'C4',
-        prettyName: 'C4',
-        solfegeName: 'Dó 4',
-        freq: c4Obj ? c4Obj.freq : 261.625565,
-        clef: t.clef,
-        keySigId: activeKey.id,
-        accType: t.keySigAffectsNotes ? activeKey.accType : 'none',
-        accCount: t.keySigAffectsNotes ? activeKey.accCount : 0,
-        keySigAffectsNotes: t.keySigAffectsNotes
-      };
-    }
-
-    const stepRange = [];
-    for (let s = bounds.minStep; s <= bounds.maxStep; s++) stepRange.push(s);
-    const filteredSteps = (typeof opts.avoidStep === 'number' && stepRange.length > 1)
-      ? stepRange.filter(s => s !== opts.avoidStep)
-      : stepRange;
-
-    let chosenStep;
-    if (t.includeLedgerLines) {
-      const ledgerSteps = filteredSteps.filter(s => isLedgerStep(s, t.clef));
-      const normalSteps = filteredSteps.filter(s => !isLedgerStep(s, t.clef));
-      if (ledgerSteps.length > 0 && normalSteps.length > 0) {
-        const bucket = Math.random() < 0.5 ? ledgerSteps : normalSteps;
-        chosenStep = bucket[Math.floor(Math.random() * bucket.length)];
-      } else {
-        chosenStep = filteredSteps[Math.floor(Math.random() * filteredSteps.length)];
-      }
-    } else {
-      chosenStep = filteredSteps[Math.floor(Math.random() * filteredSteps.length)];
-    }
+    // Cada nota sai de um "saco embaralhado": todas as alturas da faixa aparecem antes de repetir
+    const prevStep = typeof opts.avoidStep === 'number'
+      ? opts.avoidStep
+      : (t.currentPrompt && t.currentPrompt.kind === 'nota' ? t.currentPrompt.step : null);
+    const chosenStep = drawStepFromBag(t, bounds, prevStep);
 
     const stepInOctave = ((chosenStep % 7) + 7) % 7;
     const octave = 4 + Math.floor(chosenStep / 7);
@@ -3518,15 +3725,20 @@
       }
     }
 
-    if (t.includeAccidentals && Math.random() < 0.35) {
+    const accRate = (typeof t.accidentalRate === 'number' ? t.accidentalRate : 25) / 100;
+    if (t.includeAccidentals && Math.random() < accRate) {
+      // Sempre um acidente visível: sustenido, bemol ou bequadro que cancela a armadura
       const candidates = ['natural', '#', 'b'].filter(acc => {
         const shift = acc === '#' ? 1 : (acc === 'b' ? -1 : 0);
+        if (shift === keyAlt) return false;
+        if (t.avoidWhiteEnharmonics && isWhiteKeyEnharmonic(letter, acc)) return false;
         const m = naturalMidi + shift;
         return m >= midiBounds.minMidi && m <= midiBounds.maxMidi;
       });
-      const pool = candidates.length > 0 ? candidates : ['natural'];
-      effectiveAcc = pool[Math.floor(Math.random() * pool.length)];
-      drawAccidental = drawAccFor(effectiveAcc);
+      if (candidates.length > 0) {
+        effectiveAcc = candidates[Math.floor(Math.random() * candidates.length)];
+        drawAccidental = drawAccFor(effectiveAcc);
+      }
     }
 
     const resolved = resolveNoteFromStepAndKey(chosenStep, effectiveAcc, activeKey.id, false);
@@ -3549,6 +3761,13 @@
       accCount: t.keySigAffectsNotes ? activeKey.accCount : 0,
       keySigAffectsNotes: t.keySigAffectsNotes
     };
+  }
+
+  /** Nome da tonalidade no formato escolhido em Configurações › Teclado. */
+  function tonalityDisplayName(k, format) {
+    if (format === 'solfege') return k.name;
+    if (format === 'complete') return `${k.name} · ${k.nameEn}`;
+    return k.nameEn;
   }
 
   function generateNextArmaduraPrompt() {
@@ -3576,7 +3795,7 @@
       const shuffled = [...sameModePool].sort(() => Math.random() - 0.5).slice(0, 3);
       choices = [target, ...shuffled].sort(() => Math.random() - 0.5).map(k => ({
         id: k.id,
-        label: `${k.name} (${k.nameEn})`
+        label: tonalityDisplayName(k, t.labelFormat)
       }));
     } else if (t.armaduraSubMode === 'contagem') {
       const targetCode = target.accCount === 0 ? '0' : `${target.accCount}${target.accType}`;
@@ -3676,6 +3895,14 @@
       t.advanceTimer = null;
     }
     if (typeof opts.focusErrors === 'boolean') t.focusErrors = opts.focusErrors;
+    t.sessionItems = Array.isArray(opts.sessionItems) && opts.sessionItems.length ? opts.sessionItems.slice() : null;
+    if (Object.prototype.hasOwnProperty.call(opts, 'drillItem')) t.drillItem = opts.drillItem || null;
+    if (!t.focusErrors) { t.drillItem = null; t.sessionItems = null; }
+    // Sai de uma revisão: volta para a clave escolhida pelo usuário
+    if (t.savedClef) {
+      t.clef = t.savedClef;
+      t.savedClef = null;
+    }
 
     t.respondidas = 0;
     t.acertos = 0;
@@ -3687,20 +3914,48 @@
     t.ended = false;
     t.isAdvancing = false;
     t.missedItems = [];
+    t.sessionLog = [];
     t.flowQueue = [];
+    t.stepBag = null;
+    t.currentPrompt = null;
     t.lastFeedback = null;
     t.errorDrillQueue = t.focusErrors
       ? buildTargetedErrorQueue(t.mode === 'armaduras' ? 'armadura' : 'nota')
       : [];
 
     if (t.focusErrors && t.mode !== 'armaduras' && t.errorDrillQueue.length > 0) {
-      const bounds = getClefStepBounds(t.clef, t.mode === 'teclado' ? t.pianoRange : 'medium');
+      // Revisa na clave em que o erro aconteceu: escolhe a clave com mais itens fracos
+      const votes = { treble: 0, bass: 0 };
+      // Registros antigos não guardam a clave: abaixo do Dó central contam como Fá
+      const clefOfEntry = (key) => {
+        const sp = splitRecordKey(key);
+        if (sp.clef) return sp.clef;
+        const m = sp.note.match(/(-?\d+)$/);
+        return m && parseInt(m[1], 10) < 4 ? 'bass' : 'treble';
+      };
+      t.errorDrillQueue.slice(0, 10).forEach((e, i) => {
+        votes[clefOfEntry(e.key)] += 10 - i;
+      });
+      let drillClef = null;
+      if (votes.treble + votes.bass > 0) drillClef = votes.treble >= votes.bass ? 'treble' : 'bass';
+      if (drillClef) {
+        t.errorDrillQueue = t.errorDrillQueue.filter(e => {
+          const c = splitRecordKey(e.key).clef;
+          return !c || c === drillClef;
+        });
+        if (t.clef !== drillClef) {
+          t.savedClef = t.clef;
+          t.clef = drillClef;
+        }
+      }
+
+      const bounds = getClefStepBounds(t.clef, t.mode === 'teclado' ? t.pianoRange : 'medium', true);
       let needsGrand = false;
       let needsFullRange = false;
       let needsMediumRange = false;
 
       t.errorDrillQueue.forEach(entry => {
-        const m = String(entry.key || entry.label || '').match(/^([A-G])([#b]?)(-?\d+)$/);
+        const m = splitRecordKey(entry.key || entry.label).note.match(/^([A-G])([#b]?)(-?\d+)$/);
         if (!m) return;
         const letter = m[1];
         const accShift = m[2] === '#' ? 1 : (m[2] === 'b' ? -1 : 0);
@@ -3714,12 +3969,9 @@
         else if (step < -7 || step > 13 || midi < 48 || midi > 83) needsMediumRange = true;
       });
 
-      if (needsGrand && t.clef !== 'grand') {
+      if (needsGrand && t.clef !== 'grand' && !drillClef) {
+        if (!t.savedClef) t.savedClef = t.clef;
         t.clef = 'grand';
-        if (modState.activeTrainingRoot) {
-          const clefEl = modState.activeTrainingRoot.querySelector('select[aria-label="Selecionar clave"]');
-          if (clefEl) clefEl.value = 'grand';
-        }
       }
       if (t.mode === 'teclado') {
         if (needsFullRange) t.pianoRange = 'full';
@@ -3752,12 +4004,14 @@
     renderTrainingActiveDOM();
   }
 
-  function recordTrainingAttempt(itemKey, label, tipo, ok) {
+  function recordTrainingAttempt(itemKey, label, tipo, ok, prompt) {
     const t = modState.training;
     t.respondidas += 1;
+    let ms = null;
     if (t.promptStartedAt > 0) {
       const dt = Date.now() - t.promptStartedAt;
       if (dt > 50 && dt < 20000) {
+        ms = dt;
         t.totalReactionMs += dt;
         t.reactionSamples += 1;
       }
@@ -3771,8 +4025,16 @@
       t.streak = 0;
       t.missedItems.push({ itemKey, label, tipo });
     }
+    const clef = prompt && tipo === 'nota' ? readingClefOf(prompt.clef, prompt.step) : null;
+    if (!Array.isArray(t.sessionLog)) t.sessionLog = [];
+    t.sessionLog.push({
+      itemKey, label, tipo, ok, ms,
+      step: prompt && typeof prompt.step === 'number' ? prompt.step : null,
+      accidental: prompt ? prompt.drawAccidental : null,
+      clef
+    });
     if (typeof window !== 'undefined' && typeof window.registrarTreinoResultado === 'function') {
-      window.registrarTreinoResultado({ itemKey, label, tipo, ok });
+      window.registrarTreinoResultado({ itemKey, label, tipo, ok, ms, clef });
     }
   }
 
@@ -3816,7 +4078,7 @@
       }
       if (Array.isArray(t.errorDrillQueue)) {
         t.errorDrillQueue.forEach(entry => {
-          const m = String((entry && (entry.key || entry.label)) || '').match(/^([A-G])([#b]?)(-?\d+)$/);
+          const m = splitRecordKey((entry && (entry.key || entry.label)) || '').note.match(/^([A-G])([#b]?)(-?\d+)$/);
           if (!m) return;
           const step = (parseInt(m[3], 10) - 4) * 7 + (DIATONIC_OFFSETS[m[1]] ?? 0);
           if (typeof step === 'number' && isFinite(step)) noteSteps.push(step);
@@ -3868,6 +4130,9 @@
     const bandTop = (clef === 'bass' ? sys.bTop : sys.tTop) - sp * 1.6;
     const bandBot = (clef === 'treble' ? sys.tBot : sys.bBot) + sp * 1.6;
     stat += `<rect class="tk-band" x="${(noteX - sp * 2.1).toFixed(1)}" y="${bandTop.toFixed(1)}" width="${(sp * 4.2).toFixed(1)}" height="${(bandBot - bandTop).toFixed(1)}" rx="${(sp * 0.6).toFixed(1)}"/>`;
+    // Segundo sinal da nota atual, além da cor: uma seta acima da faixa
+    const cy = bandTop - sp * 0.15;
+    stat += `<path class="tk-caret" d="M${(noteX - sp * 0.5).toFixed(1)} ${(cy - sp * 0.55).toFixed(1)} L${(noteX + sp * 0.5).toFixed(1)} ${(cy - sp * 0.55).toFixed(1)} L${noteX.toFixed(1)} ${cy.toFixed(1)} Z"/>`;
     const statKey = stat.length + '|' + p.accType + p.accCount + '|' + clef;
     if (tk.statKey !== statKey) {
       tk.staticG.innerHTML = stat;
@@ -4068,11 +4333,10 @@
     wireOctaveStripScroll(tk.strip, tk.scrollWrap);
   }
 
-  function mountTecladoStage(stage) {
-    const t = modState.training;
-    const el = document.createElement('div');
-    el.className = 'tk-stage';
-    el.innerHTML = `
+  /** Cabeçalho único dos três modos: progresso, placar, sequência e Encerrar. */
+  function trainingHudMarkup(t) {
+    const focusLabel = t.sessionItems ? 'Revisão desta sessão' : (t.drillItem ? 'Revisão de um item' : 'Revisão do caderno');
+    return `
       <div class="tk-hud">
         <button type="button" class="tk-exit" data-role="tk-exit" aria-label="Sair do modo foco" title="Sair do modo foco"><svg class="ic" aria-hidden="true"><use href="#i-fechar"/></svg></button>
         <div class="treino-progress-track tk-progress"><span data-role="hud-bar"></span></div>
@@ -4081,11 +4345,25 @@
           <span class="hud-pill hud-ok" title="Acertos">✓ <strong data-role="hud-hits"></strong></span>
           <span class="hud-pill hud-err" title="Erros">✗ <strong data-role="hud-errors"></strong></span>
           <span class="hud-pill hud-streak" title="Sequência de acertos"><svg class="ic" aria-hidden="true"><use href="#i-fogo"/></svg> <strong data-role="hud-streak"></strong></span>
-          ${t.focusErrors ? '<span class="chip chip-erro">Foco nos mais errados</span>' : ''}
+          ${t.focusErrors ? `<span class="chip chip-erro">${focusLabel}</span>` : ''}
         </div>
         <button id="btnEndTrainingSession" type="button" class="btn-mini btn-mini-danger tk-end">Encerrar</button>
         <button id="btnFocusCfg" type="button" class="tk-cfg" aria-label="Configurações" title="Configurações"><svg class="ic" aria-hidden="true"><use href="#i-config"/></svg></button>
-      </div>
+      </div>`;
+  }
+
+  function wireTrainingHud(el, cfgSection) {
+    el.querySelector('#btnEndTrainingSession').addEventListener('click', finishTrainingSession);
+    el.querySelector('#btnFocusCfg').addEventListener('click', () => openSettingsDialog(cfgSection || 'treino'));
+    el.querySelector('[data-role="tk-exit"]').addEventListener('click', () => setFocusMode(false));
+  }
+
+  function mountTecladoStage(stage) {
+    const t = modState.training;
+    const el = document.createElement('div');
+    el.className = 'tk-stage';
+    el.innerHTML = `
+      ${trainingHudMarkup(t)}
       <div class="tk-staff">
         <svg data-role="trainer-staff-svg" role="img" aria-label="Nota para identificar e tocar no teclado" preserveAspectRatio="xMidYMid meet"><g data-role="tk-static"></g><g data-role="tk-notes" class="tk-notes"></g></svg>
       </div>
@@ -4123,9 +4401,7 @@
     };
     stage._tk = tk;
 
-    el.querySelector('#btnEndTrainingSession').addEventListener('click', finishTrainingSession);
-    el.querySelector('#btnFocusCfg').addEventListener('click', () => openSettingsDialog('teclado'));
-    el.querySelector('[data-role="tk-exit"]').addEventListener('click', () => setFocusMode(false));
+    wireTrainingHud(el, 'teclado');
     el.querySelector('[data-role="tk-center-c4"]').addEventListener('click', () => {
       centerKeyboardOnC4(tk.scrollWrap, tk.track, false);
     });
@@ -4206,7 +4482,7 @@
     const fmt = t.labelFormat;
     const targetName = promptDisplayName(target, fmt);
 
-    recordTrainingAttempt(target.itemKey, target.asciiName, 'nota', ok);
+    recordTrainingAttempt(noteRecordKey(target), target.asciiName, 'nota', ok, target);
 
     if (keyElOrNull) {
       keyElOrNull.classList.add(ok ? 'key-correct-flash' : 'key-wrong-flash');
@@ -4286,7 +4562,7 @@
     );
 
     const ok = (placed.midi === target.midi && placed.step === target.step);
-    recordTrainingAttempt(target.itemKey, target.asciiName, 'nota', ok);
+    recordTrainingAttempt(noteRecordKey(target), target.asciiName, 'nota', ok, target);
     audio.playNote(target.freq, 1.1);
 
     if (ok) {
@@ -4431,7 +4707,40 @@
         </div>
       `;
 
-      if (t.missedItems.length > 0) {
+      // Notas erradas e mais lentas desta sessão, desenhadas na pauta em que foram lidas
+      const log = Array.isArray(t.sessionLog) ? t.sessionLog : [];
+      const notasLog = log.filter(e => e.tipo === 'nota');
+      const erradas = [];
+      notasLog.filter(e => !e.ok).forEach(e => { if (erradas.indexOf(e.itemKey) < 0) erradas.push(e.itemKey); });
+      const lentas = notasLog.filter(e => e.ok && typeof e.ms === 'number' && erradas.indexOf(e.itemKey) < 0)
+        .sort((x, y) => y.ms - x.ms)
+        .filter((e, i, arr) => arr.findIndex(o => o.itemKey === e.itemKey) === i)
+        .slice(0, 3);
+      const revisar = erradas.concat(lentas.map(e => e.itemKey));
+
+      if (notasLog.length && revisar.length) {
+        const rev = document.createElement('div');
+        rev.className = 'treino-revisao';
+        const porClave = { treble: [], bass: [] };
+        erradas.forEach(k => {
+          const sp = splitRecordKey(k);
+          const n = notasLog.filter(e => e.itemKey === k);
+          porClave[sp.clef === 'bass' ? 'bass' : 'treble'].push({ nota: sp.note, cor: 'no', rotulo: n.length > 1 ? `${n.filter(e => !e.ok).length}×` : 'errou' });
+        });
+        lentas.forEach(e => {
+          const sp = splitRecordKey(e.itemKey);
+          porClave[sp.clef === 'bass' ? 'bass' : 'treble'].push({ nota: sp.note, cor: 'warn', rotulo: `${(e.ms / 1000).toFixed(1).replace('.', ',')} s` });
+        });
+        const tit = document.createElement('p');
+        tit.className = 'treino-revisao-tit';
+        tit.textContent = erradas.length ? 'Para revisar: notas erradas (vermelho) e as mais lentas (âmbar)' : 'Suas notas mais lentas nesta sessão';
+        rev.appendChild(tit);
+        ['treble', 'bass'].forEach(c => {
+          if (!porClave[c].length) return;
+          rev.appendChild(renderNoteRow({ clave: c, notas: porClave[c], legenda: 'Notas para revisar na ' + (c === 'bass' ? 'clave de Fá' : 'clave de Sol') }));
+        });
+        summary.appendChild(rev);
+      } else if (t.missedItems.length > 0) {
         const missedWrap = document.createElement('div');
         missedWrap.className = 'treino-missed-list';
         const counts = {};
@@ -4470,6 +4779,29 @@
       btnNotebook.className = 'btn fantasma';
       btnNotebook.textContent = 'Ver Caderno de Erros';
 
+      if (revisar.length && t.mode !== 'armaduras') {
+        const btnThese = document.createElement('button');
+        btnThese.type = 'button';
+        btnThese.className = 'btn primario';
+        btnThese.dataset.role = 'treinar-estas';
+        btnThese.textContent = 'Treinar estas agora';
+        btnThese.addEventListener('click', () => {
+          const lim = Math.max(revisar.length, 5);
+          // Repete cada nota algumas vezes: a revisão fecha com a nota fixada
+          const itens = [];
+          for (let r = 0; itens.length < lim * 2 && r < 4; r++) revisar.forEach(k => itens.push(k));
+          shuffleInPlace(itens);
+          for (let i = 1; i < itens.length; i++) {
+            if (itens[i] === itens[i - 1]) {
+              const j = itens.findIndex((k, idx) => idx > i && k !== itens[i]);
+              if (j > 0) { const tmp = itens[i]; itens[i] = itens[j]; itens[j] = tmp; }
+            }
+          }
+          startTrainingSession({ focusErrors: true, sessionItems: itens });
+        });
+        actions.appendChild(btnThese);
+        btnNew.className = 'btn fantasma';
+      }
       actions.appendChild(btnNew);
       actions.appendChild(btnDrill);
       actions.appendChild(btnNotebook);
@@ -4485,35 +4817,13 @@
       return;
     }
 
-    // 3. Escrita / Armaduras: HUD compacto + cartão da pergunta
-    const pct = t.respondidas > 0 ? Math.round((t.acertos / t.respondidas) * 100) : 0;
-    const progressLabel = t.sessionLength === 'unlimited'
-      ? `Nota ${t.respondidas + 1} (Ilimitada)`
-      : `${Math.min(t.respondidas + 1, t.sessionLength)} / ${t.sessionLength}`;
-    const barPct = t.sessionLength === 'unlimited'
-      ? Math.min(100, (t.respondidas % 20) * 5)
-      : Math.min(100, Math.round((t.respondidas / t.sessionLength) * 100));
-    const avgPace = t.reactionSamples > 0 ? `${(t.totalReactionMs / t.reactionSamples / 1000).toFixed(1)}s` : '—';
-
+    // 3. Escrita / Armaduras: mesmo cabeçalho do Teclado + cartão da pergunta
     const hud = document.createElement('div');
-    hud.className = 'treino-hud treino-hud-strip';
-    hud.innerHTML = `
-      <div class="treino-progress-track"><span data-role="hud-bar" style="width:${barPct}%"></span></div>
-      <div class="treino-hud-row">
-        <div class="treino-hud-stats">
-          <span class="hud-pill"><strong data-role="hud-progress">${progressLabel}</strong></span>
-          <span class="hud-pill hud-ok">✓ <strong data-role="hud-hits">${t.acertos}</strong></span>
-          <span class="hud-pill hud-err">✗ <strong data-role="hud-errors">${t.errosCount}</strong></span>
-          <span class="hud-pill"><strong data-role="hud-pct">${pct}%</strong></span>
-          <span class="hud-pill hud-streak" title="Sequência de acertos"><svg class="ic" aria-hidden="true"><use href="#i-fogo"/></svg> <strong data-role="hud-streak">${t.streak}</strong></span>
-          <span class="hud-pill hud-pace" title="Tempo médio por nota"><svg class="ic" aria-hidden="true"><use href="#i-relogio"/></svg> <strong data-role="hud-pace">${avgPace}</strong></span>
-          ${t.focusErrors ? `<span class="chip chip-erro">Foco nos mais errados</span>` : ''}
-        </div>
-        <button id="btnEndTrainingSession" type="button" class="btn-mini btn-mini-danger">Encerrar</button>
-      </div>
-    `;
-    hud.querySelector('#btnEndTrainingSession').addEventListener('click', finishTrainingSession);
+    hud.className = 'tk-hud-wrap';
+    hud.innerHTML = trainingHudMarkup(t);
+    wireTrainingHud(hud, 'treino');
     stage.appendChild(hud);
+    renderTrainingFeedbackAndHud();
 
     const p = t.currentPrompt;
     if (!p) return;
@@ -4533,9 +4843,9 @@
       card.innerHTML = `
         <p style="font-weight:700;text-align:center;margin:0;">Posicione na pauta (${clefLabel}${hasActiveKeySig && keyInfo ? ` · ${keyInfo.name}` : ''}) a nota escrita:</p>
         ${inactiveKeyNote}
-        <div class="treino-target-note">${p.asciiName} <span class="nota" style="font-size:1rem;">(${p.solfegeName})</span></div>
-        <div class="treino-staff-box">
-          <svg data-role="escrita-staff-svg" role="img" aria-label="Pauta interativa para posicionar a nota"></svg>
+        <div class="treino-target-note">${p.asciiName} <span class="treino-target-sub">${p.solfegeName}</span></div>
+        <div class="treino-staff-box treino-staff-box-lg">
+          <svg data-role="escrita-staff-svg" role="img" aria-label="Pauta interativa: toque ou arraste para posicionar a nota"></svg>
         </div>
         <div class="linha-botoes" style="justify-content:center;margin:.3rem 0;">
           <button class="btn pequeno fantasma" data-role="esc-down" type="button">▼ Descer</button>
@@ -4595,23 +4905,37 @@
         });
 
         svg.setAttribute('viewBox', `0 0 ${built.width} ${built.height.toFixed(1)}`);
-
-        capStaffScale(svg, built.width);
+        svg.style.maxWidth = '100%';
         svg.innerHTML = built.html;
+        svg._built = built;
 
-        if (!t.isAdvancing) {
-          const catcher = svg.querySelector('.compact-staff-catcher');
-          if (catcher) {
-            catcher.addEventListener('click', (e) => {
-              const rect = svg.getBoundingClientRect();
-              if (!rect.height) return;
-              const viewY = ((e.clientY - rect.top) / rect.height) * built.height;
-              const rawStep = Math.round((built.middleCY - viewY) / (built.spacing / 2));
-              const bounds = getClefStepBounds(p.clef, 'medium');
-              t.placedStep = Math.max(bounds.minStep - 3, Math.min(bounds.maxStep + 3, rawStep));
+        // Toque ou arraste na pauta para posicionar a nota (Descer/Subir continuam disponíveis)
+        if (!svg._wired) {
+          svg._wired = true;
+          let dragging = false;
+          const placeAt = (clientY) => {
+            const b = svg._built;
+            const rect = svg.getBoundingClientRect();
+            if (!b || !rect.height || t.isAdvancing) return;
+            const viewY = ((clientY - rect.top) / rect.height) * b.height;
+            const rawStep = Math.round((b.middleCY - viewY) / (b.spacing / 2));
+            const bounds = getClefStepBounds(p.clef, 'medium');
+            const next = Math.max(bounds.minStep - 3, Math.min(bounds.maxStep + 3, rawStep));
+            if (next !== t.placedStep) {
+              t.placedStep = next;
               renderEscritaStaff();
-            });
-          }
+            }
+          };
+          svg.addEventListener('pointerdown', (e) => {
+            if (t.isAdvancing) return;
+            dragging = true;
+            try { svg.setPointerCapture(e.pointerId); } catch (err) {}
+            placeAt(e.clientY);
+          });
+          svg.addEventListener('pointermove', (e) => { if (dragging) placeAt(e.clientY); });
+          const stop = () => { dragging = false; };
+          svg.addEventListener('pointerup', stop);
+          svg.addEventListener('pointercancel', stop);
         }
       };
 
@@ -4694,7 +5018,7 @@
       } else if (p.subMode === 'tonalidade_para_armadura') {
         card.innerHTML = `
           <p style="font-weight:700;text-align:center;margin:0;">Monte a armadura de clave para a tonalidade:</p>
-          <div class="treino-target-note" style="font-size:clamp(1.4rem,4.5vw,2rem);">${k.name} <span class="nota">(${k.nameEn})</span></div>
+          <div class="treino-target-note treino-target-key">${tonalityDisplayName(k, t.labelFormat)}</div>
           <div class="treino-staff-box">
             <svg data-role="builder-staff-svg" role="img" aria-label="Pré-visualização da armadura montada"></svg>
           </div>
@@ -4769,7 +5093,7 @@
         const targetCode = k.accCount === 0 ? '0' : `${k.accCount}${k.accType}`;
         card.innerHTML = `
           <p style="font-weight:700;text-align:center;margin:0;">Quantos sustenidos ou bemóis possui a tonalidade:</p>
-          <div class="treino-target-note" style="font-size:clamp(1.4rem,4.5vw,2rem);">${k.name} <span class="nota">(${k.nameEn})</span></div>
+          <div class="treino-target-note treino-target-key">${tonalityDisplayName(k, t.labelFormat)}</div>
           <div class="armadura-choices" data-role="arm-choices"></div>
           <div class="treino-feedback" data-role="training-feedback" hidden></div>
         `;
@@ -4856,7 +5180,7 @@
     modeTabs.className = 'treino-mode-tabs';
     [
       { id: 'teclado', label: 'Teclado' },
-      { id: 'escrita', label: 'Escrita → Pauta' },
+      { id: 'escrita', label: 'Escrita' },
       { id: 'armaduras', label: 'Armaduras' }
     ].forEach(m => {
       const b = document.createElement('button');
@@ -4918,7 +5242,7 @@
     }
 
     syncConfigVisibility();
-    startTrainingSession({ focusErrors: t.focusErrors });
+    startTrainingSession({ focusErrors: t.focusErrors, drillItem: options.drillItem || null });
   }
 
   /* ==========================================================================
@@ -4945,6 +5269,11 @@
         keySigAffectsNotes: t.keySigAffectsNotes,
         includeAccidentals: t.includeAccidentals,
         includeLedgerLines: t.includeLedgerLines,
+        ledgerWeight: t.ledgerWeight,
+        accidentalRate: t.accidentalRate,
+        avoidWhiteEnharmonics: t.avoidWhiteEnharmonics,
+        motionMode: t.motionMode,
+        drillItem: t.drillItem,
         armaduraSubMode: t.armaduraSubMode,
         armaduraFilter: t.armaduraFilter,
         sessionLength: t.sessionLength,
@@ -4993,6 +5322,7 @@
     renderTraining,
     renderFlashcardStaffSvg,
     renderStaffFigure,
+    renderNoteRow,
     openSettingsDialog,
     initMidi,
     handleMidiMessage,

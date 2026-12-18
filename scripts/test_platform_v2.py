@@ -1154,7 +1154,7 @@ def test_7_persistence_export_clear_and_error_drill(browser, runner: TestRunner)
     )
     close_settings(page)
 
-    # Regression: Cross-clef Error Drill preservation (bass F#3 misses:8 + treble E4 misses:2 -> auto-widens to grand & serves F#3)
+    # Regression: Error drill picks the clef of the weakest notes (bass F#3 misses:8 + treble E4 misses:2 -> bass & serves F#3)
     page.evaluate("""(k) => {
         const s = JSON.parse(localStorage.getItem(k) || '{}');
         s.treino = s.treino || { totalRespondidas: 10, totalAcertos: 0, sessoesConcluidas: 0, erros: {}, historico: [] };
@@ -1171,9 +1171,9 @@ def test_7_persistence_export_clear_and_error_drill(browser, runner: TestRunner)
     page.wait_for_timeout(350)
     cross_state = get_train_state(page)
     runner.check(
-        "Cross-clef error drill widens to 'grand' and serves highest-miss bass note F#3 first",
+        "Error drill reviews in the reading clef (bass) and serves highest-miss bass note F#3 first",
         cross_state.get("focusErrors") is True
-        and cross_state.get("clef") == "grand"
+        and cross_state.get("clef") == "bass"
         and (cross_state.get("currentPrompt") or {}).get("itemKey") == "F#3"
         and (cross_state.get("currentPrompt") or {}).get("midi") == 54,
         str(cross_state),
@@ -2482,6 +2482,168 @@ def test_13_ledger_lines_settings_layout_and_frequency(browser, runner: TestRunn
     mctx.close()
 
 
+def _prompt_seq(page, count: int) -> list:
+    """Lê `count` notas seguidas do modo Teclado usando Pular (sem registrar tentativas)."""
+    wait_not_advancing(page)
+    return page.evaluate(
+        """(count) => {
+            const out = [];
+            for (let i = 0; i < count; i++) {
+                const p = window.PianoModules.getState().training.currentPrompt;
+                if (!p) break;
+                out.push({ step: p.step, itemKey: p.itemKey, acc: p.effectiveAccidental || 'natural' });
+                const btn = document.querySelector("[data-role='tk-skip']");
+                if (!btn) break;
+                btn.click();
+            }
+            return out;
+        }""",
+        count,
+    )
+
+
+def test_14_balanced_draw_and_weakness_notebook(browser, runner: TestRunner):
+    print("\n[14] Shuffle-bag draw, ledger weight, motion modes, clef-aware notebook & review UI")
+    url = file_url(HTML_PATH)
+    ctx = browser.new_context(viewport={"width": 1280, "height": 850})
+    page = ctx.new_page()
+    errors, ext_reqs = attach_monitors(page)
+    page.goto(url)
+    page.wait_for_timeout(350)
+    goto_hash(page, "#/treino", 300)
+    page.locator("button[data-tmode='teclado']").first.click()
+    page.wait_for_timeout(200)
+    cfg_select(page, "Quantidade de itens na sessão", "unlimited", 150)
+    cfg_select(page, "Selecionar clave", "treble", 150)
+    cfg_check(page, "chkIncludeAccidentals", False, 150)
+
+    # 1. A primeira nota da sessão não é mais sempre o Dó central
+    firsts = []
+    for _ in range(12):
+        page.locator("#btnRestartSession").first.click()
+        page.wait_for_timeout(60)
+        firsts.append((get_train_state(page).get("currentPrompt") or {}).get("step"))
+    runner.check("First note of a session is drawn, not always C4", len(set(firsts)) > 2, str(firsts))
+
+    # 2. Saco embaralhado: 13 notas seguidas cobrem as 13 alturas da clave de Sol (C4..A5)
+    page.locator("#btnRestartSession").first.click()
+    page.wait_for_timeout(80)
+    seq = _prompt_seq(page, 26)
+    first13 = {x["step"] for x in seq[:13]}
+    runner.check("Shuffle bag: 13 consecutive notes cover all 13 treble steps", first13 == set(range(0, 13)), str(sorted(first13)))
+    runner.check("Shuffle bag: never the same note twice in a row", all(seq[i]["step"] != seq[i - 1]["step"] for i in range(1, len(seq))), str([x["step"] for x in seq]))
+
+    # 3. Peso das linhas suplementares (25%) e alternância abaixo/acima
+    cfg_check(page, "chkIncludeLedgerLines", True, 150)
+    cfg_select(page, "Proporção de notas em linhas suplementares", "25", 150)
+    seq = _prompt_seq(page, 120)
+    ledger = [x for x in seq if x["step"] <= 0 or x["step"] >= 12]
+    share = len(ledger) / max(1, len(seq))
+    runner.check("Ledger weight 25%: share within [0.18, 0.32]", 0.18 <= share <= 0.32, f"{len(ledger)}/{len(seq)}")
+    below = sum(1 for x in ledger if x["step"] <= 0)
+    runner.check("Ledger notes alternate below and above the staff", abs(below - (len(ledger) - below)) <= 2, f"below={below}, above={len(ledger) - below}")
+    cfg_select(page, "Proporção de notas em linhas suplementares", "50", 150)
+    cfg_check(page, "chkIncludeLedgerLines", False, 150)
+
+    # 4. Leitura por intervalos: graus conjuntos e terças
+    cfg_select(page, "Movimento entre notas seguidas", "conjunto", 150)
+    seq = _prompt_seq(page, 40)
+    jumps = [abs(seq[i]["step"] - seq[i - 1]["step"]) for i in range(1, len(seq))]
+    runner.check("Motion 'conjunto': consecutive notes move 1-2 steps", jumps and max(jumps) <= 2 and min(jumps) >= 1, str(jumps))
+    cfg_select(page, "Movimento entre notas seguidas", "saltos", 150)
+    seq = _prompt_seq(page, 40)
+    jumps = [abs(seq[i]["step"] - seq[i - 1]["step"]) for i in range(1, len(seq))]
+    runner.check("Motion 'saltos': consecutive notes leap 3-7 steps", jumps and min(jumps) >= 3 and max(jumps) <= 7, str(jumps))
+    cfg_select(page, "Movimento entre notas seguidas", "livre", 150)
+
+    # 5. Acidentes: frequência configurável, sem Mi#, Si#, Fáb e Dób por padrão
+    cfg_check(page, "chkIncludeAccidentals", True, 150)
+    cfg_select(page, "Frequência de notas com acidente", "50", 150)
+    seq = _prompt_seq(page, 200)
+    with_acc = [x for x in seq if re.match(r"^[A-G][#b]", x["itemKey"] or "")]
+    bad = [x["itemKey"] for x in seq if re.match(r"^(E#|B#|Fb|Cb)", x["itemKey"])]
+    runner.check("Accidental rate 50%: share within [0.38, 0.62]", 0.38 <= len(with_acc) / len(seq) <= 0.62, f"{len(with_acc)}/{len(seq)}")
+    runner.check("White-key enharmonics (E#, B#, Fb, Cb) avoided by default", not bad, str(bad[:5]))
+    cfg_check(page, "chkIncludeAccidentals", False, 150)
+
+    # 6. Caderno: chave com a clave, precisão recente e saída após 3 acertos seguidos
+    page.locator("#btnRestartSession").first.click()
+    wait_not_advancing(page)
+    p0 = get_train_state(page)["currentPrompt"]
+    wrong = 61 if p0["midi"] != 61 else 63
+    page.wait_for_timeout(300)  # tempo de resposta mensurável (> 50 ms)
+    page.evaluate("(m) => document.querySelector('.piano-key[data-midi=\"' + m + '\"]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 7, button: 0, pointerType: 'mouse' }))", wrong)
+    page.wait_for_timeout(1500)
+    erros = get_storage(page).get("treino", {}).get("erros", {})
+    key = "sol:" + p0["itemKey"]
+    reg = erros.get(key) or {}
+    runner.check("Notebook record key carries the reading clef (sol:...)", key in erros and reg.get("clef") == "treble", str(list(erros.keys())))
+    runner.check("Notebook record keeps recent outcomes and streak", reg.get("recent") == "0" and reg.get("streak") == 0, str(reg))
+    runner.check("Notebook record stores response time", isinstance(reg.get("avgMs"), (int, float)) and reg.get("avgMs") > 0, str(reg))
+
+    goto_hash(page, "#/erros", 300)
+    runner.check("Notebook shows the weakness map on a staff", page.locator(".mapa-fraquezas .nota-linha-svg").count() >= 1)
+    runner.check("Notebook item shows its clef and recent accuracy", page.locator(".erro-treino-card:has-text('Clave de Sol'):has-text('Precisão recente')").count() >= 1)
+    item_href = page.locator(".erro-treino-card a:has-text('Treinar')").first.get_attribute("href") or ""
+    runner.check("Per-item Treinar link targets only that item", "item=" in item_href and "clef=grand" not in item_href, item_href)
+    goto_hash(page, "#/", 300)
+    runner.check("Home shows the weakest notes on a staff", page.locator(".mapa-inicio .nota-linha-svg").count() >= 1)
+
+    # Revisão de um item: só ele vem primeiro, na clave de Sol
+    page.goto(url + item_href)
+    page.wait_for_timeout(400)
+    st = get_train_state(page)
+    runner.check("Single-item review serves that note in its clef", (st.get("currentPrompt") or {}).get("itemKey") == p0["itemKey"] and st.get("clef") == "treble" and st.get("drillItem") == key, str(st.get("currentPrompt")))
+
+    # Três acertos seguidos tiram o item do caderno
+    page.evaluate("""(k) => {
+        for (let i = 0; i < 3; i++) window.registrarTreinoResultado({ itemKey: k, label: k, tipo: 'nota', ok: true, ms: 900, clef: 'treble' });
+    }""", key)
+    left = page.evaluate("(k) => window.treinoErrosOrdenados().some(it => it.itemKey === k)", key)
+    runner.check("Item leaves the notebook after 3 correct answers in a row", left is False)
+
+    # Notas lentas contam como fraqueza
+    page.evaluate("""() => {
+        for (let i = 0; i < 3; i++) window.registrarTreinoResultado({ itemKey: 'fa:G2', label: 'G2', tipo: 'nota', ok: true, ms: 5200, clef: 'bass' });
+    }""")
+    slow = page.evaluate("() => window.treinoErrosOrdenados().find(it => it.itemKey === 'fa:G2') || null")
+    runner.check("A correct but slow note (>3 s) is listed as weak", bool(slow) and slow.get("slow") is True, str(slow))
+
+    # 7. Fim de sessão: notas para revisar na pauta e 'Treinar estas agora'
+    goto_hash(page, "#/treino?mode=teclado", 300)
+    cfg_select(page, "Quantidade de itens na sessão", "5", 150)
+    wait_not_advancing(page)
+    for i in range(5):
+        wait_not_advancing(page)
+        p = get_train_state(page).get("currentPrompt")
+        if not p:
+            break
+        m = p["midi"] if i % 2 == 0 else (p["midi"] + 2)
+        page.evaluate("(m) => { const k = document.querySelector('.piano-key[data-midi=\"' + m + '\"]'); if (k) k.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 9, button: 0, pointerType: 'mouse' })); }", m)
+        page.wait_for_timeout(1400)
+    page.wait_for_timeout(300)
+    runner.check("Session summary draws notes to review on a staff", page.locator(".treino-revisao .nota-linha-svg").count() >= 1)
+    these = page.locator("[data-role='treinar-estas']")
+    runner.check("Session summary offers 'Treinar estas agora'", these.count() == 1)
+    if these.count():
+        these.first.click()
+        page.wait_for_timeout(300)
+        st = get_train_state(page)
+        runner.check("'Treinar estas agora' starts a review session", st.get("focusErrors") is True and not st.get("ended"), str(st.get("currentPrompt")))
+
+    # 8. Cabeçalho único nos três modos e abas curtas
+    for mode in ("teclado", "escrita", "armaduras"):
+        page.locator(f"button[data-tmode='{mode}']").first.click()
+        page.wait_for_timeout(200)
+        runner.check(f"Mode {mode} uses the shared header (progress, hits, errors, Encerrar)",
+                     page.locator(".tk-hud [data-role='hud-hits']").count() == 1 and page.locator(".tk-hud #btnEndTrainingSession").count() == 1)
+    runner.check("Mode tab reads 'Escrita' (short label)", page.locator("button[data-tmode='escrita']").first.inner_text().strip() == "Escrita")
+
+    runner.check("Section 14: zero console/page errors", not errors, "; ".join(errors[:5]))
+    runner.check("Section 14: zero external requests", not ext_reqs, "; ".join(ext_reqs[:5]))
+    ctx.close()
+
+
 def main():
     runner = TestRunner()
     test_1_integrity_and_backup(runner)
@@ -2501,6 +2663,7 @@ def main():
             test_11_audio_latency_and_async_persist(browser, runner)
             test_12_staff_vertical_lock_focus_touch_and_targets(browser, runner)
             test_13_ledger_lines_settings_layout_and_frequency(browser, runner)
+            test_14_balanced_draw_and_weakness_notebook(browser, runner)
         finally:
             browser.close()
 
