@@ -350,6 +350,9 @@
     }
   }
 
+  const TIMEOUT_REVEAL_MS = 1200; // pausa que mostra a resposta quando o tempo acaba
+  const MAX_REACTION_MS = 20000; // respostas mais demoradas contam como este tempo
+
   const DEFAULT_TRAINING_PREFS = {
     clef: 'treble',
     keySigMode: 'c-major',
@@ -1622,13 +1625,14 @@
     stopPromptTimer();
     const t = modState.training;
     const keepDrillClef = t.focusErrors
-      ? { clef: t.clef, savedClef: t.savedClef, manualDrillClef: t.manualDrillClef }
+      ? { clef: t.clef, savedClef: t.savedClef, manualDrillClef: t.manualDrillClef, pianoRange: t.pianoRange }
       : null;
     applyStoredPrefs();
     if (keepDrillClef) {
       t.clef = keepDrillClef.clef;
       t.savedClef = keepDrillClef.savedClef;
       t.manualDrillClef = keepDrillClef.manualDrillClef;
+      t.pianoRange = keepDrillClef.pianoRange; // a revisão pode ter ampliado o teclado
     }
     const shell = window.PianoShell || {};
 
@@ -1948,20 +1952,7 @@
       modState._cfgCloseWired = true;
       dlg.addEventListener('close', () => {
         dlg.classList.remove('cfg-sheet');
-        const tr = modState.training;
-        if (
-          modState.activeViewType === 'training' &&
-          modState.activeTrainingRoot &&
-          modState.activeTrainingRoot.isConnected &&
-          tr.timedTraining &&
-          !tr.waitingToStart &&
-          !tr.ended &&
-          !tr.isAdvancing &&
-          tr.currentPrompt
-        ) {
-          tr.promptStartedAt = Date.now();
-          startPromptTimer();
-        }
+        resumePromptClock();
       });
     }
     if (dlg.showModal) { if (!dlg.open) dlg.showModal(); } else dlg.setAttribute('open', '');
@@ -3620,6 +3611,10 @@
     const acc = m[2] || 'natural';
     const octave = parseInt(m[3], 10);
     const step = (octave - 4) * 7 + (DIATONIC_OFFSETS[letter] ?? 0);
+    // Na pauta dupla esta nota cairia na outra clave: mostra só a clave em que ela foi errada
+    if (crossesGrandStaff(clef, sp.clef, step)) clef = sp.clef;
+    // Só credita a clave de origem quando a nota é de fato lida nela
+    const sourceClef = clef === 'grand' || clef === sp.clef ? sp.clef : null;
     const bounds = getClefStepBounds(clef, modState.training.mode === 'teclado' ? modState.training.pianoRange : 'medium', true);
     if (step < bounds.minStep || step > bounds.maxStep) return null;
 
@@ -3651,7 +3646,7 @@
       solfegeName: formatSolfegeNote(letter, acc, octave),
       freq: keyObj ? keyObj.freq : 440 * Math.pow(2, (midi - 69) / 12),
       clef,
-      sourceClef: sp.clef,
+      sourceClef,
       keySigId: activeKey.id,
       accType: keySigAffectsNotes ? activeKey.accType : 'none',
       accCount: keySigAffectsNotes ? activeKey.accCount : 0,
@@ -3675,6 +3670,11 @@
   function readingClefOf(clef, step) {
     if (clef === 'treble' || clef === 'bass') return clef;
     return step >= 0 ? 'treble' : 'bass';
+  }
+
+  /** Nota de uma clave que, na pauta dupla, seria desenhada na outra (o Dó central é comum às duas). */
+  function crossesGrandStaff(sessionClef, sourceClef, step) {
+    return sessionClef === 'grand' && !!sourceClef && step !== 0 && readingClefOf('grand', step) !== sourceClef;
   }
 
   /** Chave do registro no caderno: separa a mesma nota lida em claves diferentes. */
@@ -3998,6 +3998,32 @@
     t.promptTimerEndsAt = 0;
   }
 
+  /** O tempo da nota não corre com as Configurações abertas nem com o app em segundo plano. */
+  function promptClockBlocked() {
+    if (typeof document === 'undefined') return false;
+    const dlg = document.getElementById('dialogo');
+    return document.hidden || !!(dlg && dlg.open);
+  }
+
+  /** Volta de uma pausa: a nota atual recomeça com o tempo inteiro e a ausência não conta como resposta lenta. */
+  function resumePromptClock() {
+    const t = modState.training;
+    if (
+      promptClockBlocked() ||
+      modState.activeViewType !== 'training' ||
+      !modState.activeTrainingRoot ||
+      !modState.activeTrainingRoot.isConnected ||
+      t.waitingToStart || t.ended || t.isAdvancing || !t.currentPrompt
+    ) return;
+    t.promptStartedAt = Date.now();
+    if (t.timedTraining) startPromptTimer();
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopPromptTimer();
+    else resumePromptClock();
+  });
+
   function startPromptTimer(durationMsOverride) {
     stopPromptTimer();
     const t = modState.training;
@@ -4072,10 +4098,6 @@
         ok: false,
         text: 'Tempo esgotado: ' + promptDisplayName(p, t.labelFormat) + ' registrada como lenta.'
       };
-      if (t.mode === 'teclado') {
-        const tk = getTecladoStage();
-        if (tk) setTrainerHint(tk, t.lastFeedback.text, 'erro');
-      }
     } else if (p.kind === 'armadura') {
       const k = p.tonality;
       recordTrainingAttempt(p.itemKey, `${k.name} (${k.accCount === 0 ? '0' : k.accCount + k.accType})`, 'armadura', false, p, {
@@ -4089,21 +4111,38 @@
       };
     }
 
-    loadNextTrainingPrompt({ keepHint: true, keepFeedback: true });
+    // Mostra a resposta certa por um instante antes de avançar, como no erro comum
+    const tk = t.mode === 'teclado' ? getTecladoStage() : null;
+    if (tk) {
+      setTrainerHint(tk, t.lastFeedback.text, 'erro');
+      renderTrainingFeedbackAndHud();
+      paintTrainerStaff(tk, t, p, { ok: true });
+      revealCorrectKey(tk, p);
+    } else {
+      renderTrainingActiveDOM();
+    }
+    t.advanceTimer = setTimeout(() => loadNextTrainingPrompt(), TIMEOUT_REVEAL_MS);
+  }
+
+  /** Destaca na tela a tecla da nota pedida, com o nome dela. */
+  function revealCorrectKey(tk, target) {
+    const correctEl = tk.track.querySelector(`.piano-key[data-midi="${target.midi}"]`);
+    if (!correctEl) return;
+    correctEl.classList.add('highlight-sounding');
+    setTimeout(() => correctEl.classList.remove('highlight-sounding'), 1300);
+    showKeyFlag(tk, target.midi, promptDisplayName(target, modState.training.labelFormat), 'certa');
   }
 
   function loadNextTrainingPrompt(opts) {
     const t = modState.training;
     const leaving = opts && opts.leaving ? opts.leaving : null;
-    const keepFeedback = !!(opts && opts.keepFeedback);
-    const keepHint = !!(opts && opts.keepHint);
     stopPromptTimer();
     if (t.advanceTimer) {
       clearTimeout(t.advanceTimer);
       t.advanceTimer = null;
     }
     t.isAdvancing = false;
-    if (!keepFeedback) t.lastFeedback = null;
+    t.lastFeedback = null;
     t.lastPlayed = null;
 
     if (t.sessionLength !== 'unlimited' && t.respondidas >= t.sessionLength) {
@@ -4123,18 +4162,18 @@
     } else {
       t.flowQueue = [];
       t.currentPrompt = generateNextNotePrompt();
-      t.placedStep = t.clef === 'bass' ? -6 : (t.clef === 'treble' ? 4 : 0);
+      const pc = t.currentPrompt.clef;
+      t.placedStep = pc === 'bass' ? -6 : (pc === 'treble' ? 4 : 0);
       t.placedAcc = (t.keySigAffectsNotes && t.currentPrompt.accCount > 0) ? 'key' : 'natural';
     }
     t.promptStartedAt = Date.now();
     const tk = t.mode === 'teclado' ? getTecladoStage() : null;
     if (tk && tk.sig === trainerStageSig(t)) {
-      updateTecladoStage(tk, { leaving, keepHint });
+      updateTecladoStage(tk, { leaving });
     } else {
       renderTrainingActiveDOM();
     }
-    const dlg = typeof document !== 'undefined' ? document.getElementById('dialogo') : null;
-    if (t.timedTraining && !t.ended && !(dlg && dlg.open)) {
+    if (t.timedTraining && !t.ended && !promptClockBlocked()) {
       startPromptTimer();
     }
   }
@@ -4243,6 +4282,15 @@
         if (needsFullRange) t.pianoRange = 'full';
         else if (needsMediumRange && t.pianoRange === 'mobile') t.pianoRange = 'medium';
       }
+      if (t.clef === 'grand') {
+        // As notas que pedem uma clave só ficam para o fim, para a pauta trocar o mínimo possível
+        const crosses = (e) => {
+          const sp = splitRecordKey(e.key || e.label);
+          const m = sp.note.match(/^([A-G])[#b]?(-?\d+)$/);
+          return !!m && crossesGrandStaff('grand', sp.clef, (parseInt(m[2], 10) - 4) * 7 + (DIATONIC_OFFSETS[m[1]] ?? 0));
+        };
+        t.errorDrillQueue = t.errorDrillQueue.filter(e => !crosses(e)).concat(t.errorDrillQueue.filter(crosses));
+      }
     }
 
     renderTrainingActiveDOM();
@@ -4282,9 +4330,9 @@
       t.reactionSamples += 1;
     } else if (t.promptStartedAt > 0) {
       const dt = Date.now() - t.promptStartedAt;
-      if (dt > 50 && dt < 20000) {
-        ms = dt;
-        t.totalReactionMs += dt;
+      if (dt > 50) {
+        ms = Math.min(dt, MAX_REACTION_MS);
+        t.totalReactionMs += ms;
         t.reactionSamples += 1;
       }
     }
@@ -4363,7 +4411,11 @@
       }
     }
     const win = staffWindow(clef, noteSteps);
-    const xStart = clef === 'grand' ? 36 : 20;
+    // Nota de clave única dentro da pauta dupla: mantém a mesma caixa, para o teclado não mudar de lugar
+    const boxed = clef !== 'grand' && t.clef === 'grand';
+    const height = (win.hi - win.lo) * sp / 2;
+    const boxH = boxed ? Math.max(height, computeTrainerGeometry(t, null).height) : height;
+    const xStart = clef === 'grand' || boxed ? 36 : 20;
     const clefEnd = xStart + sp * 0.72 + Math.max(glyphWidthPx('gClef', sp), glyphWidthPx('fClef', sp));
     const keyStart = clefEnd + sp * 0.55;
     let accType = p && p.accType ? p.accType : 'none';
@@ -4383,8 +4435,8 @@
     return {
       clef, sp, win, xStart, keyStart, noteX, flowGap, xEnd,
       width: xEnd + 14,
-      height: (win.hi - win.lo) * sp / 2,
-      middleCY: win.hi * sp / 2,
+      height: boxH,
+      middleCY: win.hi * sp / 2 + (boxH - height) / 2,
       sig: trainerStageSig(t)
     };
   }
@@ -4446,10 +4498,12 @@
     }
 
     // Camada móvel: notas
+    // Se a clave mudou, a nota anterior não faz sentido na pauta nova: troca sem deslizar
+    const leaving = state.leaving && state.leaving.clef === clef ? state.leaving : null;
     const note = (cls, n) => `<g class="${cls}">${noteMarkup(Object.assign({ clef, middleCY, sp }, n))}</g>`;
     let html = '';
-    if (state.leaving) {
-      html += note('tk-leaving', { x: noteX - flowGap, step: state.leaving.step, accidental: state.leaving.drawAccidental, fill: 'var(--ok)', stroke: 'var(--ok)' });
+    if (leaving) {
+      html += note('tk-leaving', { x: noteX - flowGap, step: leaving.step, accidental: leaving.drawAccidental, fill: 'var(--ok)', stroke: 'var(--ok)' });
     }
     if (state.played) {
       const minClamped = Math.ceil(geo.win.lo + 2);
@@ -4478,7 +4532,7 @@
       stroke: answered ? 'var(--ok)' : undefined
     });
     upcoming.forEach((u, idx) => {
-      const isNew = !!state.leaving && idx === upcoming.length - 1;
+      const isNew = !!leaving && idx === upcoming.length - 1;
       html += note(isNew ? 'tk-next tk-entering' : 'tk-next', {
         x: noteX + (idx + 1) * flowGap, step: u.step, accidental: u.drawAccidental,
         fill: 'var(--tx)', stroke: 'var(--tx)', opacity: Math.max(0.5, 0.9 - idx * 0.1)
@@ -4487,7 +4541,7 @@
 
     g.innerHTML = html;
     g.style.transition = 'none';
-    if (state.leaving && !prefersReducedMotion()) {
+    if (leaving && !prefersReducedMotion()) {
       g.style.transform = `translateX(${flowGap.toFixed(1)}px)`;
       void g.getBoundingClientRect();
       requestAnimationFrame(() => {
@@ -4553,7 +4607,16 @@
     tk.whiteMidis = populateOctaveStrip(tk.strip, tk.track, t.labelFormat, t.showMiddleCMarker === true, clefRange);
   }
 
-  /** Centraliza o teclado proporcional na extensão da clave quando recenter === true, sem alterar --wk/--bk. */
+  const MAX_KEY_HEIGHT_VH = 0.38;
+
+  function trainerFitKey(W) {
+    return [W, window.innerHeight, document.body.classList.contains('modo-foco') ? 1 : 0].join('|');
+  }
+
+  /**
+   * Teclado do treino: parte da tecla padrão do CSS e, quando sobra largura, amplia todas as medidas
+   * na mesma proporção até preencher a tela. Com recenter === true, centraliza a extensão da clave.
+   */
   function fitTrainerKeyboard(tk, t, recenter) {
     if (!tk || !tk.scrollWrap || !tk.whiteMidis) return;
     const wrap = tk.scrollWrap;
@@ -4566,12 +4629,18 @@
     let hi = idxC4 >= 0 ? idxC4 + bounds.maxStep + 1 : whitesTotal - 1;
     lo = Math.max(0, lo);
     hi = Math.min(whitesTotal - 1, hi);
-    tk.track.style.removeProperty('--wk');
-    tk.board.style.removeProperty('--wk');
-    tk.track.style.removeProperty('--bk');
-    const cs = typeof getComputedStyle === 'function' ? getComputedStyle(tk.board) : null;
-    const parsedWk = cs ? parseFloat(cs.getPropertyValue('--wk')) : NaN;
-    const wk = Number.isFinite(parsedWk) && parsedWk > 0 ? parsedWk : 38;
+    const vars = ['--wk', '--wh', '--bk', '--bh'];
+    vars.forEach(v => tk.board.style.removeProperty(v));
+    const cs = getComputedStyle(tk.board);
+    const base = vars.map(v => parseFloat(cs.getPropertyValue(v)));
+    // A altura fica limitada a uma fração da tela, para a pauta continuar grande
+    const scale = Math.min(W / (whitesTotal * base[0]), window.innerHeight * MAX_KEY_HEIGHT_VH / base[1]);
+    if (scale > 1) {
+      // Arredonda para baixo: um pixel a mais criaria rolagem horizontal
+      vars.forEach((v, i) => tk.board.style.setProperty(v, `${Math.floor(base[i] * scale * 100) / 100}px`));
+    }
+    const wk = base[0] * Math.max(1, scale);
+    tk.fitKey = trainerFitKey(W);
     tk.fits = whitesTotal * wk <= W + 1;
     tk.fitW = W;
     if (recenter) {
@@ -4742,7 +4811,8 @@
     if (typeof ResizeObserver === 'function') {
       tk.ro = new ResizeObserver(() => {
         if (!tk.root.isConnected) { tk.ro.disconnect(); return; }
-        if (Math.abs(tk.scrollWrap.clientWidth - (tk.fitW || 0)) > 1) fitTrainerKeyboard(tk, t, true);
+        const W = tk.scrollWrap.clientWidth;
+        if (trainerFitKey(W) !== tk.fitKey) fitTrainerKeyboard(tk, t, Math.abs(W - (tk.fitW || 0)) > 1);
       });
       tk.ro.observe(tk.scrollWrap);
     }
@@ -4766,9 +4836,9 @@
       return;
     }
     paintTrainerStaff(tk, t, p, { leaving: opts.leaving || null });
-    if (t.respondidas === 0 && !opts.leaving && !opts.keepHint) {
+    if (t.respondidas === 0 && !opts.leaving) {
       setTrainerHint(tk, 'Toque no teclado a nota destacada na pauta.', 'neutro');
-    } else if (t.lastFeedback && !opts.keepHint) {
+    } else if (t.lastFeedback) {
       setTrainerHint(tk, t.lastFeedback.text, t.lastFeedback.ok ? 'ok' : 'erro');
     }
   }
@@ -4844,7 +4914,7 @@
 
     if (ok && trainerFlowOn(t)) {
       // Fluxo: a próxima nota já vale; a acertada sai deslizando pela esquerda
-      const leaving = { step: target.step, drawAccidental: target.drawAccidental };
+      const leaving = { step: target.step, drawAccidental: target.drawAccidental, clef: target.clef };
       loadNextTrainingPrompt({ leaving });
       return;
     }
@@ -4855,12 +4925,7 @@
     } else {
       t.lastPlayed = buildPlayedNoteForStaff(pressedMidi, target);
       paintTrainerStaff(tk, t, target, { played: t.lastPlayed || { step: target.step } });
-      const correctEl = tk.track.querySelector(`.piano-key[data-midi="${target.midi}"]`);
-      if (correctEl) {
-        correctEl.classList.add('highlight-sounding');
-        setTimeout(() => correctEl.classList.remove('highlight-sounding'), 1300);
-        showKeyFlag(tk, target.midi, targetName, 'certa');
-      }
+      revealCorrectKey(tk, target);
       tk.staffBox.classList.remove('staff-hit-err');
       void tk.staffBox.offsetWidth;
       tk.staffBox.classList.add('staff-hit-err');
@@ -5201,7 +5266,7 @@
     card.className = 'treino-prompt-card' + (t.mode === 'teclado' ? ' treino-stage-card' : '');
 
     if (t.mode === 'escrita') {
-      const clefLabel = t.clef === 'treble' ? 'Clave de Sol' : (t.clef === 'bass' ? 'Clave de Fá' : 'Ambas as Claves');
+      const clefLabel = p.clef === 'treble' ? 'Clave de Sol' : (p.clef === 'bass' ? 'Clave de Fá' : 'Ambas as Claves');
       const keyInfo = TONALITIES.find(k => k.id === p.keySigId);
       const hasActiveKeySig = t.keySigAffectsNotes && p.accCount > 0;
       const inactiveKeyNote = (!t.keySigAffectsNotes && t.keySigMode !== 'c-major' && keyInfo)
