@@ -435,6 +435,7 @@
       reactionSamples: 0,
       ended: false,
       isAdvancing: false,
+      waitingToStart: true,
       advanceTimer: null,
       missedItems: [],
       errorDrillQueue: [],
@@ -1217,10 +1218,6 @@
       filteredKeys = ALL_KEYS.filter(k => k.midi >= 36 && k.midi <= 96);
     }
 
-    const isMobile = typeof window !== 'undefined' && window.innerWidth <= 600;
-    const whiteKeyWidth = isMobile ? 34 : 42;
-    const blackKeyWidth = isMobile ? 22 : 26;
-
     const writtenMidi = opts.writtenMidi || 60;
     const soundingMidi = opts.soundingMidi || 60;
     const chordNotes = opts.chordNotes || [];
@@ -1270,7 +1267,7 @@
           el.classList.add('highlight-sounding');
           const badge = document.createElement('div');
           badge.className = 'key-role-badge exact-badge';
-          badge.textContent = isMobile ? 'NOTA' : 'ESCRITA/TOCADA';
+          badge.textContent = 'NOTA';
           el.appendChild(badge);
         } else if (isWritten) {
           el.classList.add('highlight-written');
@@ -1320,10 +1317,8 @@
       if (!key.isBlack) {
         whiteCount++;
       } else {
-        // Teclado ajustável (treino): a posição acompanha a largura definida por CSS (--wk/--bk)
-        const leftPos = opts.fluid
-          ? `calc(var(--wk) * ${whiteCount} - var(--bk) / 2)`
-          : (whiteCount * whiteKeyWidth) - (blackKeyWidth / 2);
+        // A posição acompanha a largura proporcional definida por CSS (--wk/--bk)
+        const leftPos = `calc(var(--wk) * ${whiteCount} - var(--bk) / 2)`;
         trackEl.appendChild(createKeyEl(key, leftPos));
       }
     });
@@ -1959,6 +1954,7 @@
           modState.activeTrainingRoot &&
           modState.activeTrainingRoot.isConnected &&
           tr.timedTraining &&
+          !tr.waitingToStart &&
           !tr.ended &&
           !tr.isAdvancing &&
           tr.currentPrompt
@@ -2194,6 +2190,19 @@
       }
 
       modState.midi.lastNote = { midi, velocity, timestamp: Date.now() };
+      const dlg = typeof document !== 'undefined' ? document.getElementById('dialogo') : null;
+      if (
+        modState.activeViewType === 'training' &&
+        modState.activeTrainingRoot &&
+        document.contains(modState.activeTrainingRoot) &&
+        modState.training.waitingToStart &&
+        !modState.training.ended &&
+        !(dlg && dlg.open)
+      ) {
+        beginTrainingRun();
+        return;
+      }
+
       let keyEl = (activeRoot && document.contains(activeRoot))
         ? activeRoot.querySelector(`.piano-key[data-midi="${midi}"]`)
         : document.querySelector(`.piano-key[data-midi="${midi}"]`);
@@ -2339,16 +2348,6 @@
     board.appendChild(track);
     scrollWrap.appendChild(board);
 
-    let lastIsMobile = typeof window !== 'undefined' && window.innerWidth <= 600;
-    const syncBoardMetrics = () => {
-      const isMob = typeof window !== 'undefined' && window.innerWidth <= 600;
-      const wk = isMob ? 34 : 42;
-      board.style.setProperty('--wk', `${wk}px`);
-      board.style.setProperty('--bk', `${isMob ? 22 : 26}px`);
-      return isMob;
-    };
-    syncBoardMetrics();
-
     const legend = mode !== 'training' ? document.createElement('div') : null;
     const renderLegend = (showC4) => {
       if (!legend) return;
@@ -2377,25 +2376,12 @@
     if (legend) renderLegend(showMiddleC === true);
 
     track._afterRender = () => {
-      lastIsMobile = syncBoardMetrics();
       const opts = track._renderOpts || {};
       const fmt = opts.labelFormat || labelFormat;
       const showC4 = opts.showMiddleC === true;
       populateOctaveStrip(strip, track, fmt, showC4);
       renderLegend(showC4);
     };
-
-    if (typeof ResizeObserver === 'function') {
-      const ro = new ResizeObserver(() => {
-        if (!panel.isConnected) { ro.disconnect(); return; }
-        const nowMob = syncBoardMetrics();
-        if (nowMob !== lastIsMobile && track._renderOpts) {
-          lastIsMobile = nowMob;
-          renderPianoTrackKeys(track, track._renderOpts);
-        }
-      });
-      ro.observe(scrollWrap);
-    }
 
     centerBtn.addEventListener('click', () => centerKeyboardOnC4(scrollWrap, false));
     wireOctaveStripScroll(strip, scrollWrap);
@@ -4018,8 +4004,14 @@
     const root = modState.activeTrainingRoot;
     const bar = root ? root.querySelector('[data-role="timed-bar"]') : null;
     const fill = root ? root.querySelector('[data-role="timer-fill"]') : null;
-    if (!t.timedTraining || t.ended || t.isAdvancing || !t.currentPrompt) {
-      if (bar && !t.timedTraining) bar.hidden = true;
+    if (t.waitingToStart || !t.timedTraining || t.ended || t.isAdvancing || !t.currentPrompt) {
+      if (bar) {
+        bar.hidden = !t.timedTraining;
+        if (t.timedTraining && t.waitingToStart) {
+          bar.setAttribute('aria-valuenow', '100');
+          if (fill) fill.style.width = '100%';
+        }
+      }
       return;
     }
     const totalMs = Math.max(1000, (t.timedSeconds || 5) * 1000);
@@ -4058,7 +4050,7 @@
 
   function handlePromptTimeout() {
     const t = modState.training;
-    if (!t.timedTraining || t.isAdvancing || t.ended || !t.currentPrompt) return;
+    if (t.waitingToStart || !t.timedTraining || t.isAdvancing || t.ended || !t.currentPrompt) return;
     stopPromptTimer();
     const root = modState.activeTrainingRoot;
     const fill = root ? root.querySelector('[data-role="timer-fill"]') : null;
@@ -4147,6 +4139,13 @@
     }
   }
 
+  function beginTrainingRun() {
+    const t = modState.training;
+    if (!t.waitingToStart || t.ended) return;
+    t.waitingToStart = false;
+    loadNextTrainingPrompt();
+  }
+
   function startTrainingSession(opts = {}) {
     const t = modState.training;
     stopPromptTimer();
@@ -4173,16 +4172,23 @@
     t.errosCount = 0;
     t.streak = 0;
     t.bestStreak = 0;
+    t.promptStartedAt = 0;
     t.totalReactionMs = 0;
     t.reactionSamples = 0;
     t.ended = false;
     t.isAdvancing = false;
+    t.waitingToStart = true;
     t.missedItems = [];
     t.sessionLog = [];
     t.flowQueue = [];
     t.stepBag = null;
     t.currentPrompt = null;
     t.lastFeedback = null;
+    t.lastPlayed = null;
+    t.builderType = 'none';
+    t.builderCount = 0;
+    t.placedStep = t.clef === 'bass' ? -6 : (t.clef === 'treble' ? 4 : 0);
+    t.placedAcc = 'natural';
     t.errorDrillQueue = t.focusErrors
       ? buildTargetedErrorQueue(t.mode === 'armaduras' ? 'armadura' : 'nota')
       : [];
@@ -4239,11 +4245,12 @@
       }
     }
 
-    loadNextTrainingPrompt();
+    renderTrainingActiveDOM();
   }
 
   function finishTrainingSession() {
     const t = modState.training;
+    t.waitingToStart = false;
     stopPromptTimer();
     if (t.advanceTimer) {
       clearTimeout(t.advanceTimer);
@@ -4335,7 +4342,7 @@
 
   /** Geometria da pauta do treino: travada pela clave e extensão da sessão, nunca expande em erros de oitava. */
   function computeTrainerGeometry(t, p) {
-    const clef = p.clef || t.clef;
+    const clef = (p && p.clef) || t.clef;
     const sp = 15;
     const bounds = getClefStepBounds(clef, t.pianoRange);
     const noteSteps = [bounds.minStep, bounds.maxStep];
@@ -4359,9 +4366,16 @@
     const xStart = clef === 'grand' ? 36 : 20;
     const clefEnd = xStart + sp * 0.72 + Math.max(glyphWidthPx('gClef', sp), glyphWidthPx('fClef', sp));
     const keyStart = clefEnd + sp * 0.55;
+    let accType = p && p.accType ? p.accType : 'none';
+    let accCount = p && p.accCount ? p.accCount : 0;
+    if (!p && t.keySigAffectsNotes && t.keySigMode !== 'random') {
+      const activeKey = getActiveTrainingTonality();
+      accType = activeKey.accType;
+      accCount = activeKey.accCount;
+    }
     // No modo armadura aleatória reserva o espaço de 7 acidentes, para a nota não mudar de lugar
-    const reserveCount = t.keySigMode === 'random' ? 7 : (p.accCount || 0);
-    const reserveType = p.accType && p.accType !== 'none' ? p.accType : '#';
+    const reserveCount = t.keySigMode === 'random' ? 7 : accCount;
+    const reserveType = accType && accType !== 'none' ? accType : '#';
     const keyEnd = keyStart + keySigWidth(reserveType, reserveCount, sp);
     const noteX = Math.max(clefEnd + sp * 3.8, keyEnd + sp * 3.4);
     const flowGap = sp * 4.6;
@@ -4382,31 +4396,53 @@
    *   leaving: {...}→ acerto em fluxo: a nota acertada sai pela esquerda e a fila desliza
    */
   function paintTrainerStaff(tk, t, p, state = {}) {
-    if (!tk || !p) return;
-    const upcoming = trainerUpcoming(t, p);
+    if (!tk) return;
+    const isWaiting = !p || t.waitingToStart;
+    const clefTarget = (p && p.clef) || t.clef;
+    const upcoming = isWaiting ? [] : trainerUpcoming(t, p);
     let geo = tk.geo;
-    if (!geo || geo.clef !== (p.clef || t.clef) || geo.sig !== trainerStageSig(t)) {
-      geo = tk.geo = computeTrainerGeometry(t, p);
+    if (!geo || geo.clef !== clefTarget || geo.sig !== trainerStageSig(t)) {
+      geo = tk.geo = computeTrainerGeometry(t, p || null);
       tk.svg.setAttribute('viewBox', `0 0 ${geo.width.toFixed(1)} ${geo.height.toFixed(1)}`);
     }
     const { sp, noteX, flowGap, middleCY, clef } = geo;
 
+    let accType = 'none';
+    let accCount = 0;
+    if (p) {
+      accType = p.accType || 'none';
+      accCount = p.accCount || 0;
+    } else if (t.keySigAffectsNotes && t.keySigMode !== 'random') {
+      const activeKey = getActiveTrainingTonality();
+      accType = activeKey.accType;
+      accCount = activeKey.accCount;
+    }
+
     // Camada fixa: pauta, clave, armadura e a faixa que marca a posição da nota atual
     const sys = staffSystemMarkup({ clef, xStart: geo.xStart, xEnd: geo.xEnd, middleCY, sp, midCStrong: false });
     let stat = sys.html;
-    if (p.accCount > 0 && p.accType && p.accType !== 'none') {
-      stat += renderKeySigAccidentalsMarkup(clef, p.accType, p.accCount, geo.keyStart, middleCY, sp);
+    if (accCount > 0 && accType && accType !== 'none') {
+      stat += renderKeySigAccidentalsMarkup(clef, accType, accCount, geo.keyStart, middleCY, sp);
     }
-    const bandTop = (clef === 'bass' ? sys.bTop : sys.tTop) - sp * 1.6;
-    const bandBot = (clef === 'treble' ? sys.tBot : sys.bBot) + sp * 1.6;
-    stat += `<rect class="tk-band" x="${(noteX - sp * 2.1).toFixed(1)}" y="${bandTop.toFixed(1)}" width="${(sp * 4.2).toFixed(1)}" height="${(bandBot - bandTop).toFixed(1)}" rx="${(sp * 0.6).toFixed(1)}"/>`;
-    // Segundo sinal da nota atual, além da cor: uma seta acima da faixa
-    const cy = bandTop - sp * 0.15;
-    stat += `<path class="tk-caret" d="M${(noteX - sp * 0.5).toFixed(1)} ${(cy - sp * 0.55).toFixed(1)} L${(noteX + sp * 0.5).toFixed(1)} ${(cy - sp * 0.55).toFixed(1)} L${noteX.toFixed(1)} ${cy.toFixed(1)} Z"/>`;
-    const statKey = stat.length + '|' + p.accType + p.accCount + '|' + clef;
+    if (!isWaiting) {
+      const bandTop = (clef === 'bass' ? sys.bTop : sys.tTop) - sp * 1.6;
+      const bandBot = (clef === 'treble' ? sys.tBot : sys.bBot) + sp * 1.6;
+      stat += `<rect class="tk-band" x="${(noteX - sp * 2.1).toFixed(1)}" y="${bandTop.toFixed(1)}" width="${(sp * 4.2).toFixed(1)}" height="${(bandBot - bandTop).toFixed(1)}" rx="${(sp * 0.6).toFixed(1)}"/>`;
+      // Segundo sinal da nota atual, além da cor: uma seta acima da faixa
+      const cy = bandTop - sp * 0.15;
+      stat += `<path class="tk-caret" d="M${(noteX - sp * 0.5).toFixed(1)} ${(cy - sp * 0.55).toFixed(1)} L${(noteX + sp * 0.5).toFixed(1)} ${(cy - sp * 0.55).toFixed(1)} L${noteX.toFixed(1)} ${cy.toFixed(1)} Z"/>`;
+    }
+    const statKey = stat.length + '|' + accType + accCount + '|' + clef + '|' + (t.waitingToStart ? 1 : 0);
     if (tk.statKey !== statKey) {
       tk.staticG.innerHTML = stat;
       tk.statKey = statKey;
+    }
+
+    const g = tk.notesG;
+    if (isWaiting) {
+      g.innerHTML = '';
+      g.style.transform = '';
+      return;
     }
 
     // Camada móvel: notas
@@ -4449,7 +4485,6 @@
       });
     });
 
-    const g = tk.notesG;
     g.innerHTML = html;
     g.style.transition = 'none';
     if (state.leaving && !prefersReducedMotion()) {
@@ -4518,7 +4553,7 @@
     tk.whiteMidis = populateOctaveStrip(tk.strip, tk.track, t.labelFormat, t.showMiddleCMarker === true, clefRange);
   }
 
-  /** Ajusta a largura das teclas para caber a extensão da clave na tela e centraliza essa região. */
+  /** Centraliza o teclado proporcional na extensão da clave quando recenter === true, sem alterar --wk/--bk. */
   function fitTrainerKeyboard(tk, t, recenter) {
     if (!tk || !tk.scrollWrap || !tk.whiteMidis) return;
     const wrap = tk.scrollWrap;
@@ -4531,18 +4566,13 @@
     let hi = idxC4 >= 0 ? idxC4 + bounds.maxStep + 1 : whitesTotal - 1;
     lo = Math.max(0, lo);
     hi = Math.min(whitesTotal - 1, hi);
-    const count = Math.max(1, hi - lo + 1);
-    const focus = document.body.classList.contains('modo-foco');
-    // No celular, teclas com largura de dedo (o teclado rola e acompanha a nota quando não cabe)
-    const minWk = W < 520 ? 34 : 30;
-    const maxWk = focus ? 76 : 58;
-    let wk = Math.max(minWk, Math.min(maxWk, W / count));
-    if (wk * whitesTotal < W) wk = W / whitesTotal; // nunca deixa sobra à direita
-    wk = Math.floor(wk * 100) / 100;
-    tk.track.style.setProperty('--wk', `${wk}px`);
-    tk.board.style.setProperty('--wk', `${wk}px`);
-    tk.track.style.setProperty('--bk', `${(wk * 0.6).toFixed(2)}px`);
-    tk.fits = wk * count <= W + 1;
+    tk.track.style.removeProperty('--wk');
+    tk.board.style.removeProperty('--wk');
+    tk.track.style.removeProperty('--bk');
+    const cs = typeof getComputedStyle === 'function' ? getComputedStyle(tk.board) : null;
+    const parsedWk = cs ? parseFloat(cs.getPropertyValue('--wk')) : NaN;
+    const wk = Number.isFinite(parsedWk) && parsedWk > 0 ? parsedWk : 38;
+    tk.fits = whitesTotal * wk <= W + 1;
     tk.fitW = W;
     if (recenter) {
       const center = (lo + hi + 1) / 2 * wk;
@@ -4639,6 +4669,13 @@
       ${trainingHudMarkup(t)}
       <div class="tk-staff">
         <svg data-role="trainer-staff-svg" role="img" aria-label="Nota para identificar e tocar no teclado" preserveAspectRatio="xMidYMid meet"><g data-role="tk-static"></g><g data-role="tk-notes" class="tk-notes"></g></svg>
+        <div class="tk-start-overlay" data-role="tk-start-overlay"${t.waitingToStart ? '' : ' hidden'}>
+          <button id="btnStartTraining" type="button" class="btn primario tk-start-btn" data-role="tk-start">
+            <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><polygon points="6,4 20,12 6,20" fill="currentColor" stroke="none"/></svg>
+            <span>Iniciar treino</span>
+          </button>
+          <span class="tk-start-cap">Toque para iniciar ou pressione qualquer tecla MIDI</span>
+        </div>
       </div>
       <p class="tk-hint" data-role="training-feedback" aria-live="polite"></p>
       <div class="tk-keyboard piano-panel piano-panel-stage">
@@ -4675,11 +4712,12 @@
     stage._tk = tk;
 
     wireTrainingHud(el, 'teclado');
+    el.querySelector('#btnStartTraining').addEventListener('click', beginTrainingRun);
     el.querySelector('[data-role="tk-center-c4"]').addEventListener('click', () => {
-      centerKeyboardOnC4(tk.scrollWrap, tk.track, false);
+      centerKeyboardOnC4(tk.scrollWrap, false);
     });
     el.querySelector('[data-role="tk-skip"]').addEventListener('click', () => {
-      if (t.isAdvancing || t.ended) return;
+      if (t.waitingToStart || t.isAdvancing || t.ended) return;
       setTrainerHint(tk, '', '');
       loadNextTrainingPrompt();
     });
@@ -4716,8 +4754,17 @@
   function updateTecladoStage(tk, opts = {}) {
     const t = modState.training;
     const p = t.currentPrompt;
-    if (!tk || !p) return;
+    if (!tk || (!p && !t.waitingToStart)) return;
     renderTrainingFeedbackAndHud();
+    const overlay = tk.root.querySelector('[data-role="tk-start-overlay"]');
+    if (overlay) overlay.hidden = !t.waitingToStart;
+    const skipBtn = tk.root.querySelector('[data-role="tk-skip"]');
+    if (skipBtn) skipBtn.disabled = !!t.waitingToStart;
+    if (t.waitingToStart || !p) {
+      paintTrainerStaff(tk, t, null, {});
+      setTrainerHint(tk, 'Aguardando início: pressione Iniciar treino ou uma tecla MIDI.', 'neutro');
+      return;
+    }
     paintTrainerStaff(tk, t, p, { leaving: opts.leaving || null });
     if (t.respondidas === 0 && !opts.leaving && !opts.keepHint) {
       setTrainerHint(tk, 'Toque no teclado a nota destacada na pauta.', 'neutro');
@@ -4746,7 +4793,7 @@
 
   function evaluateKeyboardAnswer(pressedMidi, keyElOrNull, source = 'pointer') {
     const t = modState.training;
-    if (!t.currentPrompt || t.currentPrompt.kind !== 'nota' || t.isAdvancing || t.ended) return;
+    if (t.waitingToStart || !t.currentPrompt || t.currentPrompt.kind !== 'nota' || t.isAdvancing || t.ended) return;
 
     const target = t.currentPrompt;
     stopPromptTimer();
@@ -4825,7 +4872,7 @@
 
   function evaluateEscritaAnswer() {
     const t = modState.training;
-    if (!t.currentPrompt || t.currentPrompt.kind !== 'nota' || t.isAdvancing || t.ended) return;
+    if (t.waitingToStart || !t.currentPrompt || t.currentPrompt.kind !== 'nota' || t.isAdvancing || t.ended) return;
 
     const target = t.currentPrompt;
     stopPromptTimer();
@@ -4862,7 +4909,7 @@
 
   function evaluateArmaduraChoice(choiceId) {
     const t = modState.training;
-    if (!t.currentPrompt || t.currentPrompt.kind !== 'armadura' || t.isAdvancing || t.ended) return;
+    if (t.waitingToStart || !t.currentPrompt || t.currentPrompt.kind !== 'armadura' || t.isAdvancing || t.ended) return;
 
     const p = t.currentPrompt;
     stopPromptTimer();
@@ -4898,7 +4945,7 @@
 
   function evaluateArmaduraBuilder() {
     const t = modState.training;
-    if (!t.currentPrompt || t.currentPrompt.kind !== 'armadura' || t.isAdvancing || t.ended) return;
+    if (t.waitingToStart || !t.currentPrompt || t.currentPrompt.kind !== 'armadura' || t.isAdvancing || t.ended) return;
 
     const k = t.currentPrompt.tonality;
     stopPromptTimer();
@@ -4951,6 +4998,18 @@
         ? Math.min(100, (t.respondidas % 20) * 5)
         : Math.min(100, Math.round((t.respondidas / t.sessionLength) * 100));
       progBar.style.width = `${barPct}%`;
+    }
+
+    const hudEl = root.querySelector('.tk-hud');
+    if (hudEl) hudEl.classList.toggle('has-timer', !!t.timedTraining);
+    const timedBar = root.querySelector('[data-role="timed-bar"]');
+    const timerFill = root.querySelector('[data-role="timer-fill"]');
+    if (timedBar) {
+      timedBar.hidden = !t.timedTraining;
+      if (t.waitingToStart) {
+        timedBar.setAttribute('aria-valuenow', '100');
+        if (timerFill) timerFill.style.width = '100%';
+      }
     }
 
     const fbBox = root.querySelector('[data-role="training-feedback"]');
@@ -5095,7 +5154,7 @@
     }
 
     // 2. Teclado: palco persistente (pauta fixa + teclado de borda a borda)
-    if (t.mode === 'teclado' && t.currentPrompt) {
+    if (t.mode === 'teclado' && (t.currentPrompt || t.waitingToStart)) {
       mountTecladoStage(stage);
       return;
     }
@@ -5107,6 +5166,32 @@
     wireTrainingHud(hud, 'treino');
     stage.appendChild(hud);
     renderTrainingFeedbackAndHud();
+
+    if (t.waitingToStart) {
+      const waitCard = document.createElement('div');
+      waitCard.className = 'treino-prompt-card treino-wait-card';
+      const clefLabel = t.clef === 'treble' ? 'Clave de Sol' : (t.clef === 'bass' ? 'Clave de Fá' : 'Pauta dupla (Sol e Fá)');
+      const subObj = ARM_SUBMODES.find(s => s.id === t.armaduraSubMode);
+      const waitTitle = t.mode === 'escrita'
+        ? `Escrita na pauta · ${clefLabel}`
+        : `Armaduras de clave · ${subObj ? subObj.label : 'Identificação'}`;
+      const waitDesc = t.mode === 'escrita'
+        ? 'A primeira nota será exibida somente quando você iniciar. Acione Iniciar treino ou pressione qualquer tecla do controlador MIDI.'
+        : 'O primeiro exercício de armadura será exibido somente quando você iniciar. Acione Iniciar treino ou pressione qualquer tecla do controlador MIDI.';
+      waitCard.innerHTML = `
+        <p class="treino-wait-title">${waitTitle}</p>
+        <p class="treino-wait-desc">${waitDesc}</p>
+        <div class="treino-wait-actions">
+          <button id="btnStartTraining" type="button" class="btn primario tk-start-btn" data-role="tk-start">
+            <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><polygon points="6,4 20,12 6,20" fill="currentColor" stroke="none"/></svg>
+            <span>Iniciar treino</span>
+          </button>
+        </div>
+      `;
+      waitCard.querySelector('#btnStartTraining').addEventListener('click', beginTrainingRun);
+      stage.appendChild(waitCard);
+      return;
+    }
 
     const p = t.currentPrompt;
     if (!p) return;
@@ -5569,8 +5654,10 @@
         respondidas: t.respondidas,
         acertos: t.acertos,
         errosCount: t.errosCount,
+        promptStartedAt: t.promptStartedAt || 0,
         ended: t.ended,
         isAdvancing: t.isAdvancing,
+        waitingToStart: !!t.waitingToStart,
         showKeyLabels: t.showKeyLabels,
         showMiddleCMarker: t.showMiddleCMarker,
         placedStep: t.placedStep,

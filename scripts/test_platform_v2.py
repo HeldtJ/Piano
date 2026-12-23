@@ -610,6 +610,21 @@ def set_theme(page, theme):
     close_settings(page)
 
 
+def start_training(page, wait_ms=150):
+    """Starts an awaiting Practical Training session via #btnStartTraining if waitingToStart is True."""
+    st = get_train_state(page)
+    if st and st.get("waitingToStart"):
+        btn = page.locator("#btnStartTraining, [data-role='tk-start']").first
+        if btn.count() > 0:
+            btn.click()
+            if wait_ms > 0:
+                page.wait_for_timeout(wait_ms)
+            page.wait_for_function(
+                "() => { const s = window.PianoModules.getState(); return s && s.training && !s.training.waitingToStart && (s.training.currentPrompt !== null || s.training.ended); }",
+                timeout=6000,
+            )
+
+
 def find_target_prompt(page, predicate, max_steps=60, clef=None, key_sig=None, key_affects=None, include_acc=None):
     """Configures training options and steps through prompts until predicate(training_state) is True."""
     wait_not_advancing(page)
@@ -622,6 +637,7 @@ def find_target_prompt(page, predicate, max_steps=60, clef=None, key_sig=None, k
         cfg_check(page, "chkKeySigAffectsNotes", key_affects, 150)
     if include_acc is not None:
         cfg_check(page, "chkIncludeAccidentals", include_acc, 150)
+    start_training(page)
 
     for _ in range(max_steps):
         wait_not_advancing(page)
@@ -703,6 +719,7 @@ def test_6_practical_training_and_c4_fix(browser, runner: TestRunner):
     # Verify unlimited session; scrolling the keyboard (drag/tap on the octave strip) does NOT score.
     # Keys themselves answer synchronously on press (pointerdown), like a real piano.
     cfg_select(page, "Quantidade de itens na sessão", "unlimited")
+    start_training(page)
 
     resp_before = get_train_state(page).get("respondidas", 0)
     strip = page.locator(".tk-oct-strip").first
@@ -811,7 +828,7 @@ def test_6_practical_training_and_c4_fix(browser, runner: TestRunner):
     st_c4_2 = find_target_prompt(
         page,
         lambda s: (s.get("currentPrompt") or {}).get("midi") == 60,
-        max_steps=45,
+        max_steps=150,
         clef="treble",
         key_sig="c-major",
     )
@@ -889,6 +906,7 @@ def test_6_practical_training_and_c4_fix(browser, runner: TestRunner):
 
     # Session length 5 completion test
     cfg_select(page, "Quantidade de itens na sessão", "5")
+    start_training(page)
     expected_hits = 0
     for idx in range(5):
         wait_not_advancing(page)
@@ -914,6 +932,7 @@ def test_6_practical_training_and_c4_fix(browser, runner: TestRunner):
 
     # Early termination ("Encerrar") test in keyboard mode
     cfg_select(page, "Quantidade de itens na sessão", "10", 250)
+    start_training(page)
     for idx in range(2):
         wait_not_advancing(page)
         st_q = get_train_state(page)
@@ -937,6 +956,7 @@ def test_6_practical_training_and_c4_fix(browser, runner: TestRunner):
     # Check G Major + keySigAffectsNotes shows 'Armadura' and 'Bequadro'
     cfg_select(page, "Armadura de clave ativa no treino", "g-major")
     cfg_check(page, "chkKeySigAffectsNotes", True)
+    start_training(page)
     acc_area_text = page.locator("#principal").inner_text()
     runner.check(
         "Escrita mode with G Major shows 'Armadura' and 'Bequadro' options",
@@ -947,6 +967,7 @@ def test_6_practical_training_and_c4_fix(browser, runner: TestRunner):
     # Reset to C Major, session length 5
     cfg_select(page, "Armadura de clave ativa no treino", "c-major", 150)
     cfg_select(page, "Quantidade de itens na sessão", "5")
+    start_training(page)
 
     # Test staff click + Subir / Descer + Confirmar Posição
     prompt_txt = page.locator("#principal").inner_text()
@@ -958,6 +979,7 @@ def test_6_practical_training_and_c4_fix(browser, runner: TestRunner):
 
     # Regression: clicking directly on SVG staff <line> elements & dashed C4 line in escrita -> pauta
     cfg_select(page, "Selecionar clave", "treble", 150)
+    start_training(page)
     page.locator("#principal svg:not(.ic)").first.scroll_into_view_if_needed()
     page.wait_for_timeout(100)
     treble_targets = page.evaluate("""() => {
@@ -984,6 +1006,7 @@ def test_6_practical_training_and_c4_fix(browser, runner: TestRunner):
 
     # Also test grand staff dashed Middle C line (step 0)
     cfg_select(page, "Selecionar clave", "grand", 150)
+    start_training(page)
     page.locator("#principal svg:not(.ic)").first.scroll_into_view_if_needed()
     page.wait_for_timeout(100)
     c4_line_pt = page.evaluate("""() => {
@@ -1002,6 +1025,7 @@ def test_6_practical_training_and_c4_fix(browser, runner: TestRunner):
         f"got placedStep={get_train_state(page).get('placedStep')}",
     )
     cfg_select(page, "Selecionar clave", "treble", 150)
+    start_training(page)
 
     step_after_click = get_train_state(page).get("placedStep")
     page.locator("button[data-role='esc-up']").first.click()
@@ -1044,6 +1068,7 @@ def test_6_practical_training_and_c4_fix(browser, runner: TestRunner):
         ("contagem", "choice"),
     ):
         cfg_select(page, "Vertente do treino de armaduras", submode)
+        start_training(page)
         if action == "choice":
             opts = page.locator(".armadura-choice-btn")
             runner.check(f"{submode} shows multiple-choice buttons", opts.count() >= 4)
@@ -1067,6 +1092,7 @@ def test_6_practical_training_and_c4_fix(browser, runner: TestRunner):
     runner.check("window.PianoModules.cleanup is exposed", has_cleanup)
     page.locator("button[data-tmode='teclado']").first.click()
     page.wait_for_timeout(200)
+    start_training(page)
     tmidi_cl = get_train_state(page)["currentPrompt"]["midi"]
     k_cl = page.locator(f".piano-key[data-midi='{tmidi_cl}']").first
     k_cl.scroll_into_view_if_needed()
@@ -1124,6 +1150,7 @@ def test_7_persistence_export_clear_and_error_drill(browser, runner: TestRunner)
     runner.check("Error Notebook has 'Treinar Notas Mais Erradas' button", drill_btn.count() == 1)
     drill_btn.click()
     page.wait_for_timeout(350)
+    start_training(page)
 
     drill_state = get_train_state(page)
     runner.check(
@@ -1169,6 +1196,7 @@ def test_7_persistence_export_clear_and_error_drill(browser, runner: TestRunner)
     goto_hash(page, "#/erros", 300)
     page.locator("button:has-text('Treinar Notas Mais Erradas'), a:has-text('Treinar Notas Mais Erradas')").first.click()
     page.wait_for_timeout(350)
+    start_training(page)
     wait_not_advancing(page)
     cross_state = get_train_state(page)
     runner.check(
@@ -1384,6 +1412,7 @@ def test_8_web_midi_and_degradation(browser, runner: TestRunner):
         "CASIO USB-MIDI" in json.dumps(m_stat),
         str(m_stat),
     )
+    start_training(p_midi)
 
     # 1) Send noteOn with velocity === 0 -> MUST NOT score
     resp_0 = get_train_state(p_midi).get("respondidas", 0)
@@ -1410,7 +1439,7 @@ def test_8_web_midi_and_degradation(browser, runner: TestRunner):
     st_c4_midi = find_target_prompt(
         p_midi,
         lambda s: (s.get("currentPrompt") or {}).get("midi") == 60,
-        max_steps=45,
+        max_steps=150,
         clef="treble",
         key_sig="c-major",
     )
@@ -1480,6 +1509,7 @@ def test_9_stable_training_stage(browser, runner: TestRunner):
         page.locator("button[data-tmode='teclado']").first.click()
         page.wait_for_timeout(250)
         cfg_select(page, "Quantidade de itens na sessão", "unlimited", 200)
+        start_training(page)
         wait_not_advancing(page)
 
         page.evaluate("""() => {
@@ -1628,6 +1658,7 @@ def test_10_r2_no_autoscroll_and_octave_ruler(browser, runner: TestRunner):
     page.locator("button[data-tmode='teclado']").first.click()
     page.wait_for_timeout(250)
     cfg_select(page, "Quantidade de itens na sessão", "unlimited", 200)
+    start_training(page)
     wait_not_advancing(page)
 
     strip = page.locator(".tk-oct-strip").first
@@ -1773,9 +1804,24 @@ def test_11_audio_latency_and_async_persist(browser, runner: TestRunner):
     goto_hash(page, "#/treino", 350)
     wait_not_advancing(page)
 
-    # 1) Cold-start suspended AudioContext: very first user gesture on the page is key pointerdown
-    #    (no prior button clicks that would pre-unlock installUnlock)
-    page.evaluate("() => { window.__audioSpy.resetEvents(); window.__lsSetCalls.length = 0; }")
+    # 1) Cold-start suspended AudioContext: start the awaiting session via MIDI with midiEchoAudio
+    #    temporarily muted (zero DOM pointerdown/click/keydown, zero AudioContext init/unlock),
+    #    so the very first DOM user gesture on the page is the piano key pointerdown below.
+    page.evaluate(
+        """async (k) => {
+            if (window.S && window.S.cfg) window.S.cfg.midiEchoAudio = false;
+            await window.PianoModules.initMidi();
+            window.__fireMidi([0x90, 60, 90]);
+            if (window.S && window.S.cfg) window.S.cfg.midiEchoAudio = true;
+            window.__audioSpy.resetEvents();
+            window.__lsSetCalls.length = 0;
+        }""",
+        STORAGE_KEY,
+    )
+    page.wait_for_function(
+        "() => { const s = window.PianoModules.getState(); return s && s.training && !s.training.waitingToStart && s.training.currentPrompt !== null; }",
+        timeout=4000,
+    )
     t1_midi = get_train_state(page)["currentPrompt"]["midi"]
     k1 = page.locator(f".piano-key[data-midi='{t1_midi}']").first
     k1.scroll_into_view_if_needed()
@@ -1862,6 +1908,7 @@ def test_11_audio_latency_and_async_persist(browser, runner: TestRunner):
     page.locator("#btnConnectMidi").first.click()
     page.wait_for_timeout(250)
     close_settings(page)
+    start_training(page)
     keys_before_midi = page.locator(".piano-key").count()
     page.evaluate("() => window.__audioSpy.resetEvents()")
     # Send C2 (MIDI 36), which forces revealMidiKey to expand range to full (88 keys)
@@ -1914,6 +1961,7 @@ def test_12_staff_vertical_lock_focus_touch_and_targets(browser, runner: TestRun
     page.locator("button[data-tmode='teclado']").first.click()
     page.wait_for_timeout(250)
     cfg_select(page, "Quantidade de itens na sessão", "unlimited", 200)
+    start_training(page)
     wait_not_advancing(page)
 
     # 1) Gear consolidation in normal mode
@@ -1948,6 +1996,7 @@ def test_12_staff_vertical_lock_focus_touch_and_targets(browser, runner: TestRun
     # 3) Staff vertical lock (Delta kbTop === 0 px) on octave errors in normal mode (treble & bass)
     def assert_octave_error_locks_staff(mode_label: str, clef_name: str, wrong_midi: int):
         cfg_select(page, "Selecionar clave", clef_name, 200)
+        start_training(page)
         wait_not_advancing(page)
         before = page.evaluate("""() => {
             const svg = document.querySelector('[data-role="trainer-staff-svg"]');
@@ -1980,6 +2029,7 @@ def test_12_staff_vertical_lock_focus_touch_and_targets(browser, runner: TestRun
 
     # 4) Real touchscreen.tap at 390x844 in normal mode
     cfg_select(page, "Selecionar clave", "treble", 200)
+    start_training(page)
     wait_not_advancing(page)
     page.evaluate("() => window.__audioSpy.resetEvents()")
     t_norm = get_train_state(page)
@@ -2109,6 +2159,7 @@ def _is_ledger_step(step: int, clef: str) -> bool:
 def _collect_note_prompts(page, mode: str, clef: str, count: int) -> list:
     skip_sel = "[data-role='tk-skip']" if mode == "teclado" else "[data-role='esc-next']"
     cfg_select(page, "Selecionar clave", clef, 150)
+    start_training(page)
     wait_not_advancing(page)
     return page.evaluate(
         """({ mode, skipSel, count }) => {
@@ -2242,6 +2293,7 @@ def test_13_ledger_lines_settings_layout_and_frequency(browser, runner: TestRunn
     goto_hash(page, "#/erros", 300)
     page.locator("button:has-text('Treinar Notas Mais Erradas'), a:has-text('Treinar Notas Mais Erradas')").first.click()
     page.wait_for_timeout(350)
+    start_training(page)
     wait_not_advancing(page)
 
     e6_state = get_train_state(page)
@@ -2292,6 +2344,7 @@ def test_13_ledger_lines_settings_layout_and_frequency(browser, runner: TestRunn
     goto_hash(page, "#/erros", 300)
     page.locator("button:has-text('Treinar Notas Mais Erradas'), a:has-text('Treinar Notas Mais Erradas')").first.click()
     page.wait_for_timeout(350)
+    start_training(page)
     wait_not_advancing(page)
 
     cb2_state = get_train_state(page)
@@ -2415,6 +2468,7 @@ def test_13_ledger_lines_settings_layout_and_frequency(browser, runner: TestRunn
 
     for clef_name, wrong_midi in (("treble", 36), ("bass", 84), ("grand", 36)):
         cfg_select(mpage, "Selecionar clave", clef_name, 200)
+        start_training(mpage)
         wait_not_advancing(mpage)
         assert_no_horizontal_overflow(mpage, f"390x844 ledger {clef_name} teclado", runner)
 
@@ -2477,6 +2531,7 @@ def test_13_ledger_lines_settings_layout_and_frequency(browser, runner: TestRunn
     mpage.wait_for_timeout(200)
     for clef_name in ("treble", "bass", "grand"):
         cfg_select(mpage, "Selecionar clave", clef_name, 200)
+        start_training(mpage)
         assert_no_horizontal_overflow(mpage, f"390x844 ledger {clef_name} escrita", runner)
 
         # Verify ▲ Subir and ▼ Descer reach ledger-line steps
@@ -2511,6 +2566,7 @@ def test_13_ledger_lines_settings_layout_and_frequency(browser, runner: TestRunn
 
 def _prompt_seq(page, count: int) -> list:
     """Lê `count` notas seguidas do modo Teclado usando Pular (sem registrar tentativas)."""
+    start_training(page, wait_ms=80)
     wait_not_advancing(page)
     return page.evaluate(
         """(count) => {
@@ -2549,6 +2605,7 @@ def test_14_balanced_draw_and_weakness_notebook(browser, runner: TestRunner):
     for _ in range(12):
         page.locator("#btnRestartSession").first.click()
         page.wait_for_timeout(60)
+        start_training(page, wait_ms=40)
         firsts.append((get_train_state(page).get("currentPrompt") or {}).get("step"))
     runner.check("First note of a session is drawn, not always C4", len(set(firsts)) > 2, str(firsts))
 
@@ -2595,6 +2652,7 @@ def test_14_balanced_draw_and_weakness_notebook(browser, runner: TestRunner):
 
     # 6. Caderno: chave com a clave, precisão recente e saída após 3 acertos seguidos
     page.locator("#btnRestartSession").first.click()
+    start_training(page, wait_ms=80)
     wait_not_advancing(page)
     p0 = get_train_state(page)["currentPrompt"]
     wrong = 61 if p0["midi"] != 61 else 63
@@ -2619,6 +2677,7 @@ def test_14_balanced_draw_and_weakness_notebook(browser, runner: TestRunner):
     # Revisão de um item: só ele vem primeiro, na clave de Sol
     page.goto(url + item_href)
     page.wait_for_timeout(400)
+    start_training(page)
     st = get_train_state(page)
     runner.check("Single-item review serves that note in its clef", (st.get("currentPrompt") or {}).get("itemKey") == p0["itemKey"] and st.get("clef") == "treble" and st.get("drillItem") == key, str(st.get("currentPrompt")))
 
@@ -2639,6 +2698,7 @@ def test_14_balanced_draw_and_weakness_notebook(browser, runner: TestRunner):
     # 7. Fim de sessão: notas para revisar na pauta e 'Treinar estas agora'
     goto_hash(page, "#/treino?mode=teclado", 300)
     cfg_select(page, "Quantidade de itens na sessão", "5", 150)
+    start_training(page)
     wait_not_advancing(page)
     for i in range(5):
         wait_not_advancing(page)
@@ -2655,6 +2715,7 @@ def test_14_balanced_draw_and_weakness_notebook(browser, runner: TestRunner):
     if these.count():
         these.first.click()
         page.wait_for_timeout(300)
+        start_training(page)
         st = get_train_state(page)
         runner.check("'Treinar estas agora' starts a review session", st.get("focusErrors") is True and not st.get("ended"), str(st.get("currentPrompt")))
 
@@ -2812,6 +2873,7 @@ def test_15_bugfixes_ux_and_timed_training(browser, runner: TestRunner):
     # R1.2: Dual-clef error drill preserves sourceClef in grand staff and allows clef change in Settings
     page.locator("button:has-text('Treinar Notas Mais Erradas'), a:has-text('Treinar Notas Mais Erradas')").first.click()
     page.wait_for_timeout(350)
+    start_training(page)
     wait_not_advancing(page)
     st_dual = get_train_state(page)
     runner.check(
@@ -2887,6 +2949,7 @@ def test_15_bugfixes_ux_and_timed_training(browser, runner: TestRunner):
     page.locator("button[data-tmode='armaduras']").first.click()
     page.wait_for_timeout(250)
     cfg_select(page, "Vertente do treino de armaduras", "armadura_para_tonalidade", 150)
+    start_training(page)
     arm_labels = []
     arm_feedbacks = []
     for _ in range(8):
@@ -2981,6 +3044,7 @@ def test_15_bugfixes_ux_and_timed_training(browser, runner: TestRunner):
     )
 
     # Verify timer pauses while Settings dialog is open and resumes cleanly on close
+    start_training(page, wait_ms=50)
     open_settings(page, "treino")
     resp_while_open = get_train_state(page).get("respondidas", 0)
     page.wait_for_timeout(1300)
@@ -2998,6 +3062,7 @@ def test_15_bugfixes_ux_and_timed_training(browser, runner: TestRunner):
     # Also verify expiry in Escrita and Armaduras modes shows 'Tempo esgotado' and advances
     page.locator("button[data-tmode='escrita']").first.click()
     page.wait_for_timeout(150)
+    start_training(page, wait_ms=50)
     esc_r0 = get_train_state(page).get("respondidas", 0)
     page.wait_for_timeout(1200)
     esc_r1 = get_train_state(page).get("respondidas", 0)
@@ -3010,6 +3075,7 @@ def test_15_bugfixes_ux_and_timed_training(browser, runner: TestRunner):
 
     page.locator("button[data-tmode='armaduras']").first.click()
     page.wait_for_timeout(150)
+    start_training(page, wait_ms=50)
     arm_r0 = get_train_state(page).get("respondidas", 0)
     page.wait_for_timeout(1200)
     arm_r1 = get_train_state(page).get("respondidas", 0)
@@ -3084,12 +3150,13 @@ def test_15_bugfixes_ux_and_timed_training(browser, runner: TestRunner):
     close_settings(mpage)
 
     assert_no_horizontal_overflow(mpage, "390x844 timed training", runner)
+    mpage.evaluate("() => { const w = document.querySelector('.tk-scroll'); if (w) w.scrollLeft = 20; }")
+    start_training(mpage, wait_ms=30)
     bar_info = mpage.evaluate("""() => {
         const hud = document.querySelector('.tk-hud');
         const track = document.querySelector('[data-role="timed-bar"]');
         const fill = document.querySelector('[data-role="timer-fill"]');
         const w = document.querySelector('.tk-scroll');
-        w.scrollLeft = 20;
         const kb = document.querySelector('.tk-keyboard');
         const acProbe = document.createElement('span');
         acProbe.style.backgroundColor = 'var(--ac)';
@@ -3173,6 +3240,477 @@ def test_15_bugfixes_ux_and_timed_training(browser, runner: TestRunner):
     )
 
 
+def test_16_wait_state_start_and_proportional_keyboards(browser, runner: TestRunner):
+    print("\n[16] R1 Explicit Start/Play Wait State & MIDI Trigger + R2 Proportional Responsive Keyboards")
+    url = file_url(HTML_PATH)
+
+    # ---- Part A: R1 Wait State & Start/Play Button across all 3 modes (timed ON & OFF) ----
+    ctx = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    ctx.add_init_script("window.__spyInitialAudioState = 'running';")
+    ctx.add_init_script(AUDIO_SPY_INIT_JS)
+    page = ctx.new_page()
+    errors, ext_reqs = attach_monitors(page)
+    page.goto(url)
+    page.wait_for_timeout(350)
+    goto_hash(page, "#/treino", 300)
+
+    for timed_on in (False, True):
+        cfg_select(page, "Quantidade de itens na sessão", "unlimited", 120)
+        open_settings(page, "treino")
+        chk = page.locator("#dialogo #chkTimedTraining")
+        if chk.is_checked() != timed_on:
+            chk.click()
+            page.wait_for_timeout(120)
+        if timed_on:
+            page.evaluate("""() => {
+                const r = document.getElementById('rngTimedSeconds');
+                r.value = '1';
+                r.dispatchEvent(new Event('input', { bubbles: true }));
+                r.dispatchEvent(new Event('change', { bubbles: true }));
+            }""")
+            page.wait_for_timeout(100)
+        close_settings(page)
+
+        for mode in ("teclado", "escrita", "armaduras"):
+            page.locator(f"button[data-tmode='{mode}']").first.click()
+            page.wait_for_timeout(200)
+
+            st_wait = get_train_state(page)
+            runner.check(
+                f"[R1 390x844 timed={timed_on} {mode}] opens in waitingToStart=True, promptStartedAt=0, currentPrompt=None",
+                st_wait.get("waitingToStart") is True
+                and st_wait.get("promptStartedAt") == 0
+                and st_wait.get("currentPrompt") is None
+                and st_wait.get("respondidas") == 0,
+                str(st_wait),
+            )
+
+            start_btn = page.locator("#btnStartTraining[data-role='tk-start']").first
+            runner.check(f"[R1 timed={timed_on} {mode}] #btnStartTraining[data-role='tk-start'] visible", start_btn.is_visible())
+            sb = start_btn.bounding_box()
+            runner.check(
+                f"[R1 390x844 timed={timed_on} {mode}] #btnStartTraining touch target >= 44x44px",
+                sb is not None and sb["width"] >= 43.5 and sb["height"] >= 43.5,
+                str(sb),
+            )
+
+            if mode == "teclado":
+                runner.check(
+                    f"[R1 timed={timed_on} teclado] first note hidden, .tk-band/.tk-caret absent, [data-role='tk-skip'] disabled",
+                    page.locator(".tk-start-overlay").is_visible()
+                    and page.locator("[data-role='trainer-staff-svg'] .tk-notes .tk-current").count() == 0
+                    and page.locator("[data-role='trainer-staff-svg'] .tk-notes .tk-next").count() == 0
+                    and page.locator("[data-role='trainer-staff-svg'] .tk-band").count() == 0
+                    and page.locator("[data-role='trainer-staff-svg'] .tk-caret").count() == 0
+                    and page.locator("[data-role='tk-skip']").first.is_disabled(),
+                )
+            else:
+                runner.check(
+                    f"[R1 timed={timed_on} {mode}] .treino-wait-card visible and question elements hidden",
+                    page.locator(".treino-wait-card").is_visible()
+                    and page.locator(".treino-target-note, [data-role='escrita-staff-svg'], #btnConfirmStaffNote, .armadura-choice-btn, #btnConfirmArmadura, [data-role='arm-staff-svg']").count() == 0,
+                )
+
+            timed_bar = page.locator("[data-role='timed-bar']").first
+            if timed_on:
+                runner.check(
+                    f"[R1 timed=True {mode}] timed bar visible and static at 100%",
+                    timed_bar.is_visible() and timed_bar.get_attribute("aria-valuenow") == "100",
+                    timed_bar.get_attribute("aria-valuenow") or "",
+                )
+                page.wait_for_timeout(1250)
+                st_still = get_train_state(page)
+                runner.check(
+                    f"[R1 timed=True {mode}] countdown does NOT expire while waitingToStart=True",
+                    st_still.get("waitingToStart") is True
+                    and st_still.get("promptStartedAt") == 0
+                    and st_still.get("respondidas") == 0,
+                    str(st_still),
+                )
+            else:
+                runner.check(f"[R1 timed=False {mode}] timed bar hidden", timed_bar.is_hidden())
+
+            if mode == "teclado" and not timed_on:
+                # Non-restarting setting preserves waitingToStart
+                cfg_check(page, "chkFlowMode", False, 150)
+                st_non_restart = get_train_state(page)
+                runner.check(
+                    "[R1 teclado] changing non-restarting setting preserves waitingToStart=True and promptStartedAt=0",
+                    st_non_restart.get("waitingToStart") is True
+                    and st_non_restart.get("promptStartedAt") == 0
+                    and st_non_restart.get("currentPrompt") is None,
+                    str(st_non_restart),
+                )
+                cfg_check(page, "chkFlowMode", True, 150)
+
+                # Restarting setting preserves waitingToStart
+                cfg_select(page, "Selecionar clave", "bass", 150)
+                st_restart = get_train_state(page)
+                runner.check(
+                    "[R1 teclado] changing restarting setting keeps waitingToStart=True and promptStartedAt=0",
+                    st_restart.get("waitingToStart") is True
+                    and st_restart.get("promptStartedAt") == 0
+                    and st_restart.get("currentPrompt") is None,
+                    str(st_restart),
+                )
+                cfg_select(page, "Selecionar clave", "treble", 150)
+
+                # Tapping a piano key during wait state previews audio without starting or scoring
+                page.evaluate("() => window.__audioSpy.resetEvents()")
+                k_prev = page.locator(".piano-key[data-midi='60']").first
+                k_prev.dispatch_event("pointerdown", {"pointerId": 1, "pointerType": "mouse", "button": 0, "bubbles": True})
+                k_prev.dispatch_event("pointerup", {"pointerId": 1, "pointerType": "mouse", "button": 0, "bubbles": True})
+                page.wait_for_timeout(120)
+                osc_prev = page.evaluate("() => window.__audioSpy.events.filter(e => e.type === 'osc').length")
+                st_prev = get_train_state(page)
+                runner.check(
+                    "[R1 teclado] on-screen key preview plays audio without starting session",
+                    osc_prev >= 1 and st_prev.get("waitingToStart") is True and st_prev.get("respondidas") == 0,
+                    f"osc={osc_prev}, st={st_prev}",
+                )
+
+            if mode == "teclado":
+                pre_start = page.evaluate("""() => {
+                    const w = document.querySelector('.tk-scroll');
+                    w.scrollLeft = 22;
+                    const kb = document.querySelector('.tk-keyboard');
+                    return { scroll: w.scrollLeft, kbTop: kb.getBoundingClientRect().top };
+                }""")
+
+            start_btn.click()
+            page.wait_for_timeout(80)
+            st_started = get_train_state(page)
+            runner.check(
+                f"[R1 timed={timed_on} {mode}] clicking #btnStartTraining reveals question and sets promptStartedAt > 0",
+                st_started.get("waitingToStart") is False
+                and (st_started.get("promptStartedAt") or 0) > 0
+                and st_started.get("currentPrompt") is not None
+                and st_started.get("respondidas") == 0,
+                str(st_started),
+            )
+
+            if mode == "teclado":
+                post_start = page.evaluate("""() => {
+                    const w = document.querySelector('.tk-scroll');
+                    const kb = document.querySelector('.tk-keyboard');
+                    const ov = document.querySelector('.tk-start-overlay');
+                    return {
+                        scroll: w.scrollLeft,
+                        kbTop: kb.getBoundingClientRect().top,
+                        visibleOverlayCount: document.querySelectorAll('.tk-start-overlay:not([hidden])').length,
+                        overlayHidden: ov ? !!ov.hidden : true,
+                        overlayDisplay: ov ? getComputedStyle(ov).display : 'none',
+                        curCount: document.querySelectorAll('[data-role="trainer-staff-svg"] .tk-notes .tk-current').length,
+                        skipDisabled: document.querySelector('[data-role="tk-skip"]').disabled
+                    };
+                }""")
+                runner.check(
+                    f"[R1 timed={timed_on} teclado] start preserves Delta kbTop=0 & Delta scrollLeft=0, mounts note, hides overlay & enables skip",
+                    abs(post_start["kbTop"] - pre_start["kbTop"]) == 0
+                    and post_start["scroll"] == pre_start["scroll"]
+                    and post_start["visibleOverlayCount"] == 0
+                    and post_start["overlayHidden"] is True
+                    and post_start["overlayDisplay"] == "none"
+                    and post_start["curCount"] == 1
+                    and post_start["skipDisabled"] is False,
+                    f"pre={pre_start}, post={post_start}",
+                )
+            elif mode == "escrita":
+                runner.check(
+                    f"[R1 timed={timed_on} escrita] question elements appear after start",
+                    page.locator(".treino-target-note").is_visible()
+                    and page.locator("[data-role='escrita-staff-svg']").is_visible()
+                    and page.locator("#btnConfirmStaffNote").is_visible(),
+                )
+            else:
+                runner.check(
+                    f"[R1 timed={timed_on} armaduras] question options appear after start",
+                    page.locator(".armadura-choice-btn, #btnConfirmArmadura").count() >= 1,
+                )
+
+            if timed_on:
+                page.wait_for_timeout(1150)
+                st_exp = get_train_state(page)
+                fb_txt = page.locator("[data-role='training-feedback']").first.inner_text()
+                runner.check(
+                    f"[R1 timed=True {mode}] countdown runs after Start and expires with 'Tempo esgotado'",
+                    st_exp.get("respondidas", 0) >= 1 and "Tempo esgotado" in fb_txt,
+                    f"resp={st_exp.get('respondidas')}, fb={fb_txt}",
+                )
+
+    # Check #btnStartTraining touch target & zero clipping in 844x390 landscape (normal + modo-foco)
+    cfg_check(page, "chkTimedTraining", False, 120)
+    page.set_viewport_size({"width": 844, "height": 390})
+    page.locator("button[data-tmode='teclado']").first.click()
+    page.wait_for_timeout(200)
+    for focus_on, lbl in ((False, "844x390 normal"), (True, "844x390 modo-foco")):
+        if focus_on:
+            page.locator("#btnFocusMode").first.click()
+            page.wait_for_timeout(250)
+        assert_no_horizontal_overflow(page, lbl + " wait state", runner)
+        fit_info = page.evaluate("""() => {
+            const staff = document.querySelector('.tk-staff');
+            const btn = document.querySelector('#btnStartTraining');
+            if (!staff || !btn) return null;
+            const sr = staff.getBoundingClientRect();
+            const br = btn.getBoundingClientRect();
+            return {
+                bw: br.width, bh: br.height,
+                fitsVert: br.top >= sr.top - 2 && br.bottom <= sr.bottom + 2,
+                fitsHoriz: br.left >= sr.left - 2 && br.right <= sr.right + 2,
+                sr: { t: sr.top, b: sr.bottom, l: sr.left, r: sr.right },
+                br: { t: br.top, b: br.bottom, l: br.left, r: br.right }
+            };
+        }""")
+        runner.check(
+            f"[R1 {lbl}] #btnStartTraining >= 44x44px and fits inside .tk-staff without clipping",
+            fit_info is not None
+            and fit_info["bw"] >= 43.5
+            and fit_info["bh"] >= 43.5
+            and fit_info["fitsVert"]
+            and fit_info["fitsHoriz"],
+            str(fit_info),
+        )
+    page.locator("#btnStartTraining").first.click()
+    page.wait_for_timeout(150)
+    runner.check("[R1 844x390 modo-foco] start works cleanly", get_train_state(page).get("waitingToStart") is False)
+    page.locator("[data-role='tk-exit']").first.click()
+    page.wait_for_timeout(200)
+    runner.check("Section 16 Part A: zero console/page errors", not errors, "; ".join(errors[:5]))
+    runner.check("Section 16 Part A: zero external requests", not ext_reqs, "; ".join(ext_reqs[:5]))
+    ctx.close()
+
+    # ---- Part B: R1 MIDI Trigger across all 3 modes ----
+    mctx = browser.new_context(viewport={"width": 1280, "height": 850})
+    mctx.add_init_script("""
+      (() => {
+        const listeners = [];
+        const fakeInput = {
+          id: 'casio-r1-usb', name: 'CASIO USB-MIDI', manufacturer: 'CASIO', type: 'input',
+          state: 'connected', connection: 'open', onmidimessage: null,
+          addEventListener(t, fn) { if (t === 'midimessage') listeners.push(fn); },
+          removeEventListener() {}
+        };
+        navigator.requestMIDIAccess = async () => ({ inputs: new Map([[fakeInput.id, fakeInput]]), outputs: new Map(), onstatechange: null });
+        window.__fireMidi = (bytes) => {
+          const ev = { data: new Uint8Array(bytes), timeStamp: performance.now(), target: fakeInput };
+          if (typeof fakeInput.onmidimessage === 'function') fakeInput.onmidimessage(ev);
+          listeners.forEach(fn => fn(ev));
+        };
+      })();
+    """)
+    mpage = mctx.new_page()
+    m_errs, m_ext = attach_monitors(mpage)
+    mpage.goto(url)
+    mpage.wait_for_timeout(350)
+    goto_hash(mpage, "#/treino", 300)
+    mpage.locator("button[data-tmode='teclado']").first.click()
+    mpage.wait_for_timeout(200)
+    cfg_select(mpage, "Extensão do teclado", "mobile", 150)
+    cfg_select(mpage, "Quantidade de itens na sessão", "unlimited", 150)
+    open_settings(mpage, "midi")
+    mpage.locator("#btnConnectMidi").first.click()
+    mpage.wait_for_timeout(250)
+    close_settings(mpage)
+
+    # Ignore velocity===0 (noteOff) and 0xB0 (CC) while waiting
+    mpage.evaluate("() => window.__fireMidi([0x90, 60, 0])")
+    mpage.wait_for_timeout(120)
+    mpage.evaluate("() => window.__fireMidi([0xB0, 64, 127])")
+    mpage.wait_for_timeout(120)
+    st_ignored = get_train_state(mpage)
+    runner.check(
+        "[R1 MIDI] velocity===0 and 0xB0 CC do NOT start waiting session",
+        st_ignored.get("waitingToStart") is True and st_ignored.get("promptStartedAt") == 0,
+        str(st_ignored),
+    )
+
+    # Ignore noteOn while #dialogo is open
+    open_settings(mpage, "treino")
+    mpage.evaluate("() => window.__fireMidi([0x90, 60, 90])")
+    mpage.wait_for_timeout(150)
+    st_dlg = get_train_state(mpage)
+    runner.check(
+        "[R1 MIDI] noteOn while #dialogo is open does NOT start waiting session",
+        st_dlg.get("waitingToStart") is True and st_dlg.get("promptStartedAt") == 0,
+        str(st_dlg),
+    )
+    close_settings(mpage)
+
+    # Out-of-range MIDI triggers (C2=36 & C6=84) on mobile range start session, discard trigger, preserve scrollLeft/kbTop/range
+    for trigger_midi, label in ((36, "C2/36"), (84, "C6/84")):
+        if not get_train_state(mpage).get("waitingToStart"):
+            mpage.locator("#btnRestartSession").first.click()
+            mpage.wait_for_timeout(150)
+        pre_m = mpage.evaluate("""() => {
+            const w = document.querySelector('.tk-scroll');
+            w.scrollLeft = 16;
+            const kb = document.querySelector('.tk-keyboard');
+            return { scroll: w.scrollLeft, kbTop: kb.getBoundingClientRect().top, keys: document.querySelectorAll('.piano-key').length };
+        }""")
+        mpage.evaluate("(m) => window.__fireMidi([0x90, m, 92])", trigger_midi)
+        mpage.wait_for_timeout(150)
+        post_m = mpage.evaluate("""() => {
+            const w = document.querySelector('.tk-scroll');
+            const kb = document.querySelector('.tk-keyboard');
+            return { scroll: w.scrollLeft, kbTop: kb.getBoundingClientRect().top, keys: document.querySelectorAll('.piano-key').length };
+        }""")
+        st_m = get_train_state(mpage)
+        runner.check(
+            f"[R1 MIDI teclado {label}] noteOn starts session, discards initial note, preserves range/Delta scrollLeft=0/Delta kbTop=0",
+            st_m.get("waitingToStart") is False
+            and (st_m.get("promptStartedAt") or 0) > 0
+            and st_m.get("currentPrompt") is not None
+            and st_m.get("respondidas") == 0
+            and st_m.get("acertos") == 0
+            and st_m.get("errosCount") == 0
+            and mpage.evaluate("() => window.PianoModules.getState().tool.pianoRange") == "mobile"
+            and post_m["keys"] == pre_m["keys"]
+            and post_m["scroll"] == pre_m["scroll"]
+            and abs(post_m["kbTop"] - pre_m["kbTop"]) == 0,
+            f"st={st_m}, pre={pre_m}, post={post_m}",
+        )
+
+    # MIDI trigger also starts escrita and armaduras cleanly without scoring
+    for mode in ("escrita", "armaduras"):
+        mpage.locator(f"button[data-tmode='{mode}']").first.click()
+        mpage.wait_for_timeout(150)
+        runner.check(f"[R1 MIDI {mode}] starts in waitingToStart=True", get_train_state(mpage).get("waitingToStart") is True)
+        mpage.evaluate("() => window.__fireMidi([0x90, 60, 90])")
+        mpage.wait_for_timeout(150)
+        st_mod = get_train_state(mpage)
+        runner.check(
+            f"[R1 MIDI {mode}] noteOn starts session and discards initial note",
+            st_mod.get("waitingToStart") is False
+            and (st_mod.get("promptStartedAt") or 0) > 0
+            and st_mod.get("currentPrompt") is not None
+            and st_mod.get("respondidas") == 0
+            and st_mod.get("acertos") == 0
+            and st_mod.get("errosCount") == 0,
+            str(st_mod),
+        )
+
+    runner.check("Section 16 Part B: zero console/page errors", not m_errs, "; ".join(m_errs[:5]))
+    runner.check("Section 16 Part B: zero external requests", not m_ext, "; ".join(m_ext[:5]))
+    mctx.close()
+
+    # ---- Part C: R2 Proportional & Responsive Keyboards across ALL keyboards & viewports ----
+    kctx = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    kpage = kctx.new_page()
+    k_errs, k_ext = attach_monitors(kpage)
+    kpage.goto(url)
+    kpage.wait_for_timeout(350)
+
+    keyboard_routes = (
+        ("treino-teclado", "#/treino", ".tk-scroll", ".tk-board"),
+        ("x-partitura", "#/x-partitura", ".piano-scroll-container", ".piano-board"),
+        ("x-acordes", "#/x-acordes", ".piano-scroll-container", ".piano-board"),
+        ("x-tonalidades", "#/x-tonalidades", ".piano-scroll-container", ".piano-board"),
+        ("x-transposicao", "#/x-transposicao", ".piano-scroll-container", ".piano-board"),
+        ("topico-ferramenta", "#/topico/leitura-claves/ferramenta", ".piano-scroll-container", ".piano-board"),
+    )
+    viewports = (
+        ("360x740", 360, 740, False),
+        ("390x844", 390, 844, False),
+        ("430x932", 430, 932, False),
+        ("844x390", 844, 390, False),
+        ("844x390-foco", 844, 390, True),
+    )
+
+    baseline_dims = {}
+    visible_counts = {name: {} for name, _, _, _ in keyboard_routes}
+
+    for vp_name, vw, vh, want_focus in viewports:
+        kpage.set_viewport_size({"width": vw, "height": vh})
+        kpage.wait_for_timeout(150)
+
+        for kb_name, route_hash, scroll_sel, board_sel in keyboard_routes:
+            if want_focus and kb_name != "treino-teclado":
+                continue
+            goto_hash(kpage, route_hash, 260)
+            if kb_name == "treino-teclado":
+                kpage.locator("button[data-tmode='teclado']").first.click()
+                kpage.wait_for_timeout(150)
+                if want_focus:
+                    kpage.locator("#btnFocusMode").first.click()
+                    kpage.wait_for_timeout(200)
+
+            assert_no_horizontal_overflow(kpage, f"R2 {kb_name} @ {vp_name}", runner)
+
+            metrics = kpage.evaluate(
+                """({ scrollSel, boardSel }) => {
+                    const wrap = document.querySelector(scrollSel);
+                    const board = document.querySelector(boardSel);
+                    if (!wrap || !board) return null;
+                    const wk = board.querySelector('.key-white');
+                    const bk = board.querySelector('.key-black');
+                    const strip = board.querySelector('.tk-oct-strip');
+                    if (!wk || !bk) return null;
+                    const wr = wrap.getBoundingClientRect();
+                    const wkr = wk.getBoundingClientRect();
+                    const bkr = bk.getBoundingClientRect();
+                    const sr = strip ? strip.getBoundingClientRect() : null;
+                    return {
+                        wkW: wkr.width, wkH: wkr.height,
+                        bkW: bkr.width, bkH: bkr.height,
+                        ratio: wkr.height / wkr.width,
+                        stripH: sr ? sr.height : 0,
+                        scrollW: wrap.scrollWidth,
+                        clientW: wrap.clientWidth,
+                        visibleWhites: wr.width / wkr.width
+                    };
+                }""",
+                {"scrollSel": scroll_sel, "boardSel": board_sel},
+            )
+            runner.check(
+                f"[R2 {kb_name} @ {vp_name}] realistic piano key proportions (~38x160 white, ~23x99 black, strip >= 44px)",
+                metrics is not None
+                and 37.0 <= metrics["wkW"] <= 39.0
+                and 158.0 <= metrics["wkH"] <= 162.0
+                and 3.5 <= metrics["ratio"] <= 4.8
+                and 22.0 <= metrics["bkW"] <= 24.0
+                and 97.0 <= metrics["bkH"] <= 101.0
+                and metrics["stripH"] >= 44.0,
+                str(metrics),
+            )
+            if vp_name in ("360x740", "390x844", "430x932"):
+                runner.check(
+                    f"[R2 {kb_name} @ {vp_name}] overflows inside scroll container (scrollWidth > clientWidth)",
+                    metrics["scrollW"] > metrics["clientW"],
+                    f"scrollW={metrics['scrollW']}, clientW={metrics['clientW']}",
+                )
+
+            if kb_name not in baseline_dims:
+                baseline_dims[kb_name] = metrics
+            else:
+                b = baseline_dims[kb_name]
+                runner.check(
+                    f"[R2 {kb_name} @ {vp_name}] preserves key dimensions & aspect ratio within <= 1px",
+                    abs(metrics["wkW"] - b["wkW"]) <= 1.0
+                    and abs(metrics["wkH"] - b["wkH"]) <= 1.0
+                    and abs(metrics["bkW"] - b["bkW"]) <= 1.0
+                    and abs(metrics["bkH"] - b["bkH"]) <= 1.0,
+                    f"base=({b['wkW']}x{b['wkH']}, {b['bkW']}x{b['bkH']}) vs cur=({metrics['wkW']}x{metrics['wkH']}, {metrics['bkW']}x{metrics['bkH']})",
+                )
+            visible_counts[kb_name][vp_name] = metrics["visibleWhites"]
+
+            if want_focus:
+                kpage.locator("[data-role='tk-exit']").first.click()
+                kpage.wait_for_timeout(150)
+
+    for kb_name, _, _, _ in keyboard_routes:
+        vc = visible_counts[kb_name]
+        runner.check(
+            f"[R2 {kb_name}] wider viewports show more keys simultaneously",
+            vc["844x390"] > vc["430x932"] >= vc["390x844"] >= vc["360x740"],
+            str(vc),
+        )
+
+    runner.check("Section 16 Part C: zero console/page errors", not k_errs, "; ".join(k_errs[:5]))
+    runner.check("Section 16 Part C: zero external requests", not k_ext, "; ".join(k_ext[:5]))
+    kctx.close()
+
+
 def main():
     runner = TestRunner()
     test_1_integrity_and_backup(runner)
@@ -3194,6 +3732,7 @@ def main():
             test_13_ledger_lines_settings_layout_and_frequency(browser, runner)
             test_14_balanced_draw_and_weakness_notebook(browser, runner)
             test_15_bugfixes_ux_and_timed_training(browser, runner)
+            test_16_wait_state_start_and_proportional_keyboards(browser, runner)
         finally:
             browser.close()
 
