@@ -1039,7 +1039,7 @@ body.modo-foco .treino-wrap { max-width: 1100px; margin: 0 auto; }
 .tk-hint.ok { color: var(--ok); font-weight: 650; }
 .tk-hint.erro { color: var(--no); font-weight: 650; }
 
-/* Teclado de borda a borda: largura das teclas calculada pela tela (--wk) */
+/* Teclado de borda a borda: quando sobra largura, fitTrainerKeyboard amplia as teclas na mesma proporção */
 .tk-keyboard {
   padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; gap: 0;
 }
@@ -1209,20 +1209,28 @@ body.modo-foco .tk-center { flex: 0 0 auto; }
 @media (orientation: landscape) and (max-height: 520px) {
   .tk-start-overlay { padding: .15rem .5rem; gap: 0; }
   .tk-start-cap { display: none; }
-  /* Celular deitado: Pular sobe para a linha do feedback sem distorcer o teclado */
+  /* Celular deitado: aviso e botões vão para os lados da pauta, que fica com toda a altura livre.
+     Teclas menores, na mesma proporção 4,21:1 */
+  body.modo-foco .tk-board { --wk: 32px; --wh: 135px; --bk: 19.4px; --bh: 83.4px; }
   body.modo-foco .tk-stage {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: auto minmax(0, 1fr) auto auto;
-    grid-template-areas: "hud hud" "staff staff" "hint skip" "kb kb";
+    grid-template-columns: minmax(7rem, 1fr) minmax(0, 2.4fr) minmax(7rem, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas: "hud hud hud" "hint staff skip" "kb kb kb";
     padding: max(.25rem, env(safe-area-inset-top)) 0 max(.25rem, env(safe-area-inset-bottom));
   }
   body.modo-foco .tk-hud { grid-area: hud; padding-bottom: 0; }
-  body.modo-foco .tk-staff { grid-area: staff; padding-top: 0; }
-  body.modo-foco .tk-hint { grid-area: hint; padding: .25rem 1rem; margin-bottom: .5rem; text-align: left; }
+  body.modo-foco .tk-staff { grid-area: staff; padding: 0 .25rem; }
+  body.modo-foco .tk-hint {
+    grid-area: hint; align-self: center; height: auto; max-height: 100%; margin: 0; white-space: normal; text-align: left;
+    padding: .25rem .25rem .25rem max(.75rem, env(safe-area-inset-left));
+  }
   body.modo-foco .tk-keyboard { grid-area: kb; }
-  body.modo-foco .tk-actions { grid-area: skip; flex-wrap: nowrap; gap: .4rem; padding: .15rem max(.75rem, env(safe-area-inset-right)) .2rem .5rem; }
-  body.modo-foco .tk-center { min-height: 44px; padding: .35rem .85rem; }
-  body.modo-foco .tk-skip { min-height: 44px; flex: 0 0 auto; width: auto; min-width: 7rem; padding: .35rem 1.1rem; }
+  body.modo-foco .tk-actions {
+    grid-area: skip; align-self: center; flex-flow: column-reverse nowrap; align-items: stretch; gap: .35rem;
+    padding: .15rem max(.75rem, env(safe-area-inset-right)) .15rem .25rem;
+  }
+  body.modo-foco .tk-center { min-height: 44px; padding: .3rem .4rem; }
+  body.modo-foco .tk-skip { min-height: 44px; flex: 0 0 auto; width: auto; padding: .3rem .6rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .tk-leaving, .tk-entering, .tk-flag { animation-duration: .01s; }

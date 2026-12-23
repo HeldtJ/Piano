@@ -3662,6 +3662,19 @@ def test_16_wait_state_start_and_proportional_keyboards(browser, runner: TestRun
                 }""",
                 {"scrollSel": scroll_sel, "boardSel": board_sel},
             )
+            if want_focus:
+                runner.check(
+                    f"[R2 {kb_name} @ {vp_name}] smaller keys keep the 38x160 proportion",
+                    metrics is not None
+                    and 30.0 <= metrics["wkW"] < 38.0
+                    and abs(metrics["ratio"] - 160 / 38) <= 0.06
+                    and abs(metrics["bkW"] / metrics["wkW"] - 23 / 38) <= 0.02
+                    and metrics["stripH"] >= 44.0,
+                    str(metrics),
+                )
+                kpage.locator("[data-role='tk-exit']").first.click()
+                kpage.wait_for_timeout(150)
+                continue
             runner.check(
                 f"[R2 {kb_name} @ {vp_name}] realistic piano key proportions (~38x160 white, ~23x99 black, strip >= 44px)",
                 metrics is not None
@@ -3694,10 +3707,6 @@ def test_16_wait_state_start_and_proportional_keyboards(browser, runner: TestRun
                 )
             visible_counts[kb_name][vp_name] = metrics["visibleWhites"]
 
-            if want_focus:
-                kpage.locator("[data-role='tk-exit']").first.click()
-                kpage.wait_for_timeout(150)
-
     for kb_name, _, _, _ in keyboard_routes:
         vc = visible_counts[kb_name]
         runner.check(
@@ -3709,6 +3718,160 @@ def test_16_wait_state_start_and_proportional_keyboards(browser, runner: TestRun
     runner.check("Section 16 Part C: zero console/page errors", not k_errs, "; ".join(k_errs[:5]))
     runner.check("Section 16 Part C: zero external requests", not k_ext, "; ".join(k_ext[:5]))
     kctx.close()
+
+
+def test_17_notebook_integrity_and_adaptive_keyboard(browser, runner: TestRunner):
+    print("\n[17] Notebook integrity (background, >20 s, reading clef) and adaptive training keyboard")
+    url = file_url(HTML_PATH)
+    SET_HIDDEN = """(v) => {
+        Object.defineProperty(document, 'hidden', { get: () => v, configurable: true });
+        document.dispatchEvent(new Event('visibilitychange'));
+    }"""
+    PRESS = """(m) => {
+        window.PianoModules.handleMidiMessage({ data: [0x90, m, 90] });
+        window.PianoModules.handleMidiMessage({ data: [0x80, m, 0] });
+    }"""
+
+    def miss(label, clef):
+        return {"label": label, "tipo": "nota", "hits": 0, "misses": 3, "recent": "000", "streak": 0,
+                "lastMiss": "2026-12-20T00:00:00Z", "clef": clef}
+
+    all_errors = []
+
+    def open_training(w=1280, h=850, erros=None, cfg=None, treino=None, route="#/treino", focus=False):
+        ctx = browser.new_context(viewport={"width": w, "height": h})
+        page = ctx.new_page()
+        errs, ext = attach_monitors(page)
+        all_errors.append((errs, ext))
+        page.clock.install()
+        page.goto(url)
+        page.clock.run_for(400)
+        page.evaluate(
+            """([erros, cfg, treino]) => {
+                if (erros) S.treino.erros = erros;
+                S.cfg = Object.assign({}, S.cfg, cfg || {});
+                if (treino) S.cfg.treino = Object.assign({}, S.cfg.treino, treino);
+            }""",
+            [erros, cfg, treino],
+        )
+        page.evaluate("(r) => { location.hash = r; }", route)
+        page.wait_for_timeout(120)
+        page.clock.run_for(300)
+        if focus:
+            page.locator("#btnFocusMode").first.click()
+            page.wait_for_timeout(200)
+        page.locator("#btnStartTraining").click()
+        page.clock.run_for(60)
+        return ctx, page
+
+    def erros_of(page):
+        return page.evaluate("() => S.treino.erros")
+
+    # Segundo plano: o treino temporizado pausa e recomeça a nota com o tempo inteiro
+    ctx, page = open_training(treino={"timedTraining": True, "timedSeconds": 3, "sessionLength": "unlimited"})
+    page.clock.run_for(2000)
+    page.evaluate(SET_HIDDEN, True)
+    page.clock.run_for(60000)
+    runner.check("Timed training pauses while the app is hidden", get_train_state(page)["respondidas"] == 0 and erros_of(page) == {})
+    page.evaluate(SET_HIDDEN, False)
+    page.clock.run_for(2500)
+    still = get_train_state(page)["respondidas"]
+    page.clock.run_for(700)
+    runner.check("Timer restarts in full when the app is visible again", still == 0 and get_train_state(page)["respondidas"] == 1)
+
+    # Tempo esgotado: pausa com a tecla certa destacada, depois avança
+    st = get_train_state(page)
+    runner.check(
+        "Timeout highlights the correct key before advancing",
+        st["isAdvancing"] and page.locator(f".tk-board .highlight-sounding[data-midi='{st['currentPrompt']['midi']}']").count() == 1,
+        str(st),
+    )
+    page.clock.run_for(1200)
+    runner.check("Timeout advances after the pause", not get_train_state(page)["isAdvancing"] and get_train_state(page)["respondidas"] == 1)
+    ctx.close()
+
+    # Sem temporizador, o tempo fora do app ou nas Configurações não vira nota lenta
+    ctx, page = open_training()
+    page.evaluate(SET_HIDDEN, True)
+    page.clock.run_for(12000)
+    page.evaluate(SET_HIDDEN, False)
+    page.evaluate("() => window.PianoModules.openSettingsDialog('treino')")
+    page.clock.run_for(12000)
+    page.evaluate("() => window.PianoShell.fecharDialogo()")
+    page.wait_for_timeout(150)
+    page.clock.run_for(500)
+    page.evaluate(PRESS, get_train_state(page)["currentPrompt"]["midi"])
+    entry = list(erros_of(page).values())[0]
+    runner.check("Time away or in Settings is not counted as reaction time", entry["avgMs"] < 3000, str(entry))
+    ctx.close()
+
+    # Mais de 20 s nunca conta como resposta rápida
+    ctx, page = open_training(treino={"sessionLength": "unlimited"})
+    prompt = get_train_state(page)["currentPrompt"]
+    page.clock.run_for(25000)
+    page.evaluate(PRESS, prompt["midi"])
+    entry = erros_of(page)["sol:" + prompt["itemKey"]]
+    runner.check("A >20 s answer is recorded as slow, not fast", entry["fastStreak"] == 0 and entry["avgMs"] == 20000, str(entry))
+    ctx.close()
+
+    # Pauta dupla: a nota que cairia na outra clave aparece na clave de origem, sem mexer no layout
+    layout_js = "() => ['.tk-keyboard', '.tk-staff svg'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.top, r.height]; })"
+    ctx, page = open_training(390, 844, erros={"fa:D4": miss("D4", "bass"), "sol:G4": miss("G4", "treble")}, route="#/treino?focus=errors")
+    first, before = get_train_state(page), page.evaluate(layout_js)
+    page.evaluate(PRESS, first["currentPrompt"]["midi"])
+    page.clock.run_for(400)
+    second, after = get_train_state(page), page.evaluate(layout_js)
+    runner.check(
+        "Grand review shows a bass-clef D4 in the bass clef, after the notes that fit the grand staff",
+        first["currentPrompt"]["itemKey"] == "G4" and first["currentPrompt"]["clef"] == "grand"
+        and second["clef"] == "grand" and second["currentPrompt"]["itemKey"] == "D4" and second["currentPrompt"]["clef"] == "bass",
+        f"{first['currentPrompt']} / {second['currentPrompt']}",
+    )
+    runner.check("Switching clef inside the review does not move the layout", before == after, f"{before} / {after}")
+    page.evaluate(PRESS, 62)
+    runner.check("fa:D4 is credited when read in the bass clef", erros_of(page)["fa:D4"]["hits"] == 1)
+    ctx.close()
+
+    # Clave trocada à mão na revisão: credita a clave lida
+    ctx, page = open_training(erros={"sol:D4": miss("D4", "treble")}, route="#/treino?focus=errors")
+    page.evaluate("() => window.PianoModules.openSettingsDialog('treino')")
+    page.get_by_label("Selecionar clave").select_option("bass")
+    page.evaluate("() => window.PianoShell.fecharDialogo()")
+    page.wait_for_timeout(150)
+    page.locator("#btnStartTraining").click()
+    page.clock.run_for(100)
+    page.evaluate(PRESS, 62)
+    er = erros_of(page)
+    runner.check("Manual clef change credits the clef actually read", er["sol:D4"]["hits"] == 0 and er.get("fa:D4", {}).get("hits") == 1, str(er))
+    ctx.close()
+
+    # Teclado portátil ampliado pela revisão continua ampliado após abrir as Configurações
+    ctx, page = open_training(erros={"fa:E2": miss("E2", "bass"), "fa:D2": miss("D2", "bass")}, cfg={"pianoRange": "mobile"}, route="#/treino?focus=errors")
+    page.evaluate("() => window.PianoModules.openSettingsDialog('treino')")
+    page.evaluate("() => window.PianoShell.fecharDialogo()")
+    page.wait_for_timeout(150)
+    page.evaluate(PRESS, get_train_state(page)["currentPrompt"]["midi"])
+    page.clock.run_for(400)
+    midi = get_train_state(page)["currentPrompt"]["midi"]
+    runner.check("Review keeps the asked note on the keyboard after Settings", page.locator(f".tk-board .piano-key[data-midi='{midi}']").count() == 1, str(midi))
+    ctx.close()
+
+    # Tela grande: borda a borda, na mesma proporção. Celular deitado: pauta com mais altura
+    for label, w, h, rng, focus in (("1920x1080 foco", 1920, 1080, "medium", True), ("1440x900", 1440, 900, "mobile", False)):
+        ctx, page = open_training(w, h, cfg={"pianoRange": rng}, focus=focus)
+        m = page.evaluate("""() => {
+            const s = document.querySelector('.tk-scroll'), k = document.querySelector('.tk-board .key-white').getBoundingClientRect();
+            return { gap: s.clientWidth - document.querySelector('.tk-board').getBoundingClientRect().width, over: s.scrollWidth - s.clientWidth, ratio: k.height / k.width, w: k.width };
+        }""")
+        runner.check(f"[{label}] keyboard spans edge to edge with 4.21:1 keys", 0 <= m["gap"] <= 2 and m["over"] <= 0 and abs(m["ratio"] - 160 / 38) <= 0.03 and m["w"] > 38, str(m))
+        ctx.close()
+    ctx, page = open_training(844, 390, treino={"clef": "grand", "timedTraining": True, "timedSeconds": 10}, focus=True)
+    staff_h = page.evaluate("() => document.querySelector('.tk-staff svg').getBoundingClientRect().height")
+    runner.check("[844x390 foco] staff keeps at least 130 px of height", staff_h >= 130, str(staff_h))
+    ctx.close()
+
+    runner.check("Section 17: zero console/page errors", not any(e for e, _ in all_errors), str(all_errors))
+    runner.check("Section 17: zero external requests", not any(x for _, x in all_errors), str(all_errors))
 
 
 def main():
@@ -3733,6 +3896,7 @@ def main():
             test_14_balanced_draw_and_weakness_notebook(browser, runner)
             test_15_bugfixes_ux_and_timed_training(browser, runner)
             test_16_wait_state_start_and_proportional_keyboards(browser, runner)
+            test_17_notebook_integrity_and_adaptive_keyboard(browser, runner)
         finally:
             browser.close()
 
